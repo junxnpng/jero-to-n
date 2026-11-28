@@ -44,16 +44,30 @@ done
 [ -f "$DIST/MANIFEST" ] || { echo "link: $DIST/MANIFEST missing; run ./update.sh first" >&2; exit 1; }
 
 abspath() { case "$1" in /*) printf '%s\n' "${1%/}" ;; *) printf '%s/%s\n' "$PWD" "${1%/}" ;; esac; }
+physical() {  # the folder's name on disk: no symlinks, and the stored spelling on a
+  # case-insensitive file system (bash's own pwd keeps the spelling that was typed)
+  (cd "$1" && env pwd -P)
+}
 resolve() {  # physical path of $1, or of its deepest existing parent plus the rest
   local p="$1" rest=""
   while [ ! -d "$p" ]; do rest="/$(basename "$p")$rest"; p="$(dirname "$p")"; done
-  printf '%s%s\n' "$(cd "$p" && pwd -P)" "$rest"
+  printf '%s%s\n' "$(physical "$p")" "$rest"
+}
+# Portability (macOS: bash 3.2, BSD find, no getent): an empty array is expanded as
+# ${a[@]+"${a[@]}"} (plain "${a[@]}" is an error under set -u before bash 4.4), and find
+# is used without -printf.
+passwd_home() {  # this user's home in the user database
+  if command -v getent >/dev/null 2>&1; then
+    getent passwd "$(id -un)" | cut -d: -f6 || true
+  else
+    python3 -c 'import os, pwd; print(pwd.getpwuid(os.getuid()).pw_dir)' 2>/dev/null || true
+  fi
 }
 protected=()
 IFS=: read -r -a extra <<< "${AI_TOOLS_PROTECT_HOMES:-}"
-for h in "${HOME:-}" "$(getent passwd "$(id -un)" | cut -d: -f6)" "${extra[@]}"; do
+for h in "${HOME:-}" "$(passwd_home)" ${extra[@]+"${extra[@]}"}; do
   [ -n "$h" ] && [ -d "$h" ] || continue
-  protected+=("$(cd "$h" && pwd -P)")
+  protected+=("$(physical "$h")")
 done
 refuse() { echo "link refused: $*" >&2; exit 1; }
 guard() {  # $1 = the folder (or link path) we will write in/at
@@ -61,10 +75,13 @@ guard() {  # $1 = the folder (or link path) we will write in/at
   p="$(abspath "$1")"
   if [ -L "$p" ] && [ "$p" != "$(abspath "$AGENTS")" ]; then refuse "$p is a symlink; give the real folder"; fi
   if [ -L "$(dirname "$p")" ]; then refuse "$(dirname "$p") is a symlink; give the real folder"; fi
-  r="$(resolve "$(dirname "$p")")/$(basename "$p")"
+  # An existing folder is compared under its physical name: on a case-insensitive file
+  # system (macOS) ~/.CLAUDE is ~/.claude. A link path (--agents-skills) keeps its own name.
+  if [ -d "$p" ] && [ ! -L "$p" ]; then r="$(resolve "$p")"
+  else r="$(resolve "$(dirname "$p")")/$(basename "$p")"; fi
   # --check writes nothing, so it may inspect a real home (plan 1-2); linking still refuses.
   if [ "$REAL_OK" -eq 1 ] || [ "$CHECK" -eq 1 ]; then return 0; fi
-  for h in "${protected[@]}"; do
+  for h in ${protected[@]+"${protected[@]}"}; do
     case "$r/" in
       "$h/"|"$h/.claude/"*|"$h/.codex/"*|"$h/.agents/"*)
         refuse "$p is in the real home $h (pass --allow-real-home at cut-over only)" ;;
@@ -81,12 +98,14 @@ add_dir() {  # $1 = folder to fill, $2 = dist subfolder
   guard "$dir"
   FILLED+=("$dir"); FILLED_SUB+=("$2")
   while IFS= read -r -d '' e; do
+    e="${e##*/}"
+    [ "$e" != .DS_Store ] || continue  # Finder metadata, never an entry
     if [ -d "$DIST/$2/$e" ] && [ ! -L "$DIST/$2/$e" ] && [[ " ${PER_ENTRY[*]} " == *" $e "* ]]; then
       add_dir "$dir/$e" "$2/$e"
       continue
     fi
     LINKS+=("$dir/$e"); DESTS+=("$DIST/$2/$e")
-  done < <(find "$DIST/$2" -mindepth 1 -maxdepth 1 -printf '%f\0' | sort -z)
+  done < <(find "$DIST/$2" -mindepth 1 -maxdepth 1 -print0 | sort -z)
 }
 if [ -n "$CLAUDE" ]; then
   [ -d "$DIST/.claude" ] || refuse "$DIST/.claude missing (nothing generated for Claude yet)"
@@ -112,7 +131,7 @@ for k in "${!FILLED[@]}"; do
     t="$(readlink "$l")"
     [ "$t" = "$DIST/${FILLED_SUB[$k]}/$(basename "$l")" ] || continue
     planned=0
-    for x in "${LINKS[@]}"; do [ "$x" = "$l" ] && planned=1 && break; done
+    for x in ${LINKS[@]+"${LINKS[@]}"}; do [ "$x" = "$l" ] && planned=1 && break; done
     [ "$planned" -eq 1 ] || STALE+=("$l")
   done < <(find "$dir" -mindepth 1 -maxdepth 1 -type l -print0)
 done
@@ -127,20 +146,20 @@ for i in "${!LINKS[@]}"; do
 done
 
 if [ "$CHECK" -eq 1 ]; then
-  for i in "${todo[@]}"; do echo "missing: ${LINKS[$i]}"; done
-  for p in "${problems[@]}"; do echo "$p"; done
-  for s in "${STALE[@]}"; do echo "stale: $s -> $(readlink "$s")"; done
+  for i in ${todo[@]+"${todo[@]}"}; do echo "missing: ${LINKS[$i]}"; done
+  for p in ${problems[@]+"${problems[@]}"}; do echo "$p"; done
+  for s in ${STALE[@]+"${STALE[@]}"}; do echo "stale: $s -> $(readlink "$s")"; done
   n=$(( ${#todo[@]} + ${#problems[@]} + ${#STALE[@]} ))
   if [ "$n" -eq 0 ]; then echo "link --check: ok (${#LINKS[@]} link(s))"; exit 0; fi
   exit 1
 fi
 if [ "${#problems[@]}" -gt 0 ]; then
-  for p in "${problems[@]}"; do echo "link refused: $p (move it away first)" >&2; done
+  for p in ${problems[@]+"${problems[@]}"}; do echo "link refused: $p (move it away first)" >&2; done
   echo "link: nothing changed" >&2
   exit 1
 fi
-for s in "${STALE[@]}"; do rm -- "$s"; echo "removed stale: $s"; done
-for i in "${todo[@]}"; do
+for s in ${STALE[@]+"${STALE[@]}"}; do rm -- "$s"; echo "removed stale: $s"; done
+for i in ${todo[@]+"${todo[@]}"}; do
   mkdir -p "$(dirname "${LINKS[$i]}")"
   ln -s "${DESTS[$i]}" "${LINKS[$i]}"
   echo "linked: ${LINKS[$i]} -> ${DESTS[$i]}"

@@ -21,6 +21,8 @@ from pathlib import Path
 # Fallback only (no git): names never treated as sources.
 IGNORE_PARTS = {".git", ".venv", "node_modules", "__pycache__", ".pytest_cache", "out"}
 IGNORE_GLOBS = ("*.pyc", "*.log")
+# Never a source, with or without git: Finder metadata (macOS writes it into any folder).
+NEVER_SOURCES = {".DS_Store"}
 
 
 class SourceError(Exception):
@@ -41,7 +43,7 @@ def git_toplevel(repo):
 def _ignored(rel):
     """Fallback rule for one repo-relative path, as _walk applies it on the way down."""
     n = rel.name
-    return (any(part in IGNORE_PARTS for part in rel.parts)
+    return (n in NEVER_SOURCES or any(part in IGNORE_PARTS for part in rel.parts)
             or any(fnmatch.fnmatch(n, g) for g in IGNORE_GLOBS))
 
 
@@ -51,7 +53,8 @@ def _walk(repo, d):
         links = [n for n in dns if os.path.islink(os.path.join(dp, n))]
         dns[:] = sorted(n for n in dns if n not in IGNORE_PARTS and n not in links)
         for n in fns + links:
-            if n in IGNORE_PARTS or any(fnmatch.fnmatch(n, g) for g in IGNORE_GLOBS):
+            if (n in IGNORE_PARTS or n in NEVER_SOURCES
+                    or any(fnmatch.fnmatch(n, g) for g in IGNORE_GLOBS)):
                 continue
             out.append((Path(dp) / n).relative_to(repo).as_posix())
     return out
@@ -86,6 +89,8 @@ def list_files(repo, dirs):
             raise SourceError(f"{rel.rstrip('/')}: nested repository or submodule; not supported")
         if not os.path.lexists(p):
             continue  # deleted in the working tree, not yet committed
+        if p.name in NEVER_SOURCES:
+            continue
         out.append(rel)
     return sorted(set(out))
 

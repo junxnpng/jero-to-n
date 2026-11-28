@@ -61,7 +61,10 @@ import srcfiles
 try:
     import tomllib
 except ModuleNotFoundError:  # Python < 3.11
-    import tomli as tomllib
+    try:
+        import tomli as tomllib
+    except ModuleNotFoundError:
+        tomllib = None  # needed for codex/config.toml only: see concat_toml
 
 HEADER = distctl.HEADER
 SKILL_TARGETS = {"claude": ".claude/skills", "codex": ".agents/skills"}
@@ -106,6 +109,8 @@ def concat_agents(jun_text, ov_text, sources):
 
 
 def concat_toml(jun_text, ov_text, sources, overlay="the overlay"):
+    if tomllib is None:
+        raise MergeError("config.toml: no TOML module; use Python 3.11 or later, or 'pip install tomli'")
     jun = tomllib.loads(jun_text or "")
     ov = tomllib.loads(ov_text or "")
     clash = sorted(set(jun) & set(ov))
