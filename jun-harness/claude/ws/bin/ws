@@ -1,0 +1,1156 @@
+#!/usr/bin/env python3
+"""ws: the ledger tool of the session structure (plan 2-6). Standard library only.
+
+Identity (never from the working folder): a session with a marker file acts as its role;
+a session listed in the config's operators, or a shell without CLAUDE_CODE_SESSION_ID
+(a person, cron) is an operator; any other session may only read.
+Exit codes: 0 done, 2 usage or no config, 3 refused by a check, 4 not allowed for this
+identity, 5 fingerprint or SHA stale.
+Config: $WS_CONFIG, else ~/.config/ws/config.json. Run `ws help` for the commands.
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+
+sys.dont_write_bytecode = True  # never leave __pycache__ in the installed (dist) tree
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "lib"))
+import wsledger as L  # noqa: E402
+
+READ_CMDS = {"status", "show", "check", "flow", "whoami", "help"}
+SESSION_CMDS = {"inbox", "handled", "reconcile", "checkpoint", "wait", "request", "effect",
+                "pr-open", "done", "result"}
+
+
+def die(code, msg):
+    raise L.WsError(msg, code)
+
+
+def need_op(ident):
+    if not ident.is_op:
+        die(4, f"ws: {ident.who} may not do this (chief or operator only)")
+
+
+def need_session(ident):
+    if ident.who not in ("session", "chief") or not ident.task:
+        die(4, f"ws: {ident.who} has no task here (a session with a marker only)")
+
+
+# ---------------------------------------------------------------- helpers
+
+def current(st, ident):
+    """(task, attempt n) after checking, inside the lock, that this marker is the task's
+    current attempt (exit 4 otherwise, e.g. after ws relaunch)."""
+    return L.check_current(st, ident)
+
+
+def need_reconcile(t, n):
+    if n >= 2 and not [e for e in t.evs("reconcile") if e.get("n") == n]:
+        die(3, f"ws: attempt {n} has no reconcile; run ws reconcile first")
+
+
+def read_board(path):
+    rows = []
+    try:
+        with open(path, encoding="utf-8") as f:
+            for raw in f:
+                try:
+                    o = json.loads(raw)
+                    if isinstance(o, dict):
+                        rows.append(o)
+                except ValueError:
+                    continue
+    except OSError as e:
+        die(3, f"ws: board {path} unreadable: {e}")
+    return rows
+
+
+def board_check(cfg, qid, q, source, value):
+    """The board line `source` must be the user's, name the qid, and carry exactly one
+    `<qid>=<value>` marker whose value is one of the options and equals --value."""
+    if not cfg.board_path:
+        die(3, "ws: config has no board_path")
+    rows = [r for r in read_board(cfg.board_path) if str(r.get("id")) == source]
+    if not rows:
+        die(3, f"ws: board has no line {source}")
+    r = rows[-1]
+    if r.get("ws") != "사용자":
+        die(3, f"ws: board line {source} is not the user's (ws={r.get('ws')})")
+    text = f"{r.get('title', '')}\n{r.get('body', '')}"
+    if not re.search(rf"(?<![A-Za-z0-9]){re.escape(qid)}(?![0-9])", text):
+        die(3, f"ws: board line {source} does not name {qid}")
+    marks = [v for k, v in re.findall(r"(?<![A-Za-z0-9])(Q[0-9]+)=([A-Za-z0-9_-]+)", text) if k == qid]
+    if len(marks) != 1:
+        die(3, f"ws: board line {source} has {len(marks)} {qid}=<value> marker(s); need exactly one")
+    if marks[0] not in (q.get("options") or []):
+        die(3, f"ws: {qid}={marks[0]} is not one of {q.get('options')}")
+    if marks[0] != value:
+        die(3, f"ws: board says {qid}={marks[0]}, not {value}")
+    # The answer line keeps a fingerprint of the board line it was read from.
+    return hashlib.sha256(json.dumps(r, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def parse_target_header(path):
+    """The first three lines of a review result: verdict:, open_high:, target:."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            head = [f.readline().strip() for _ in range(3)]
+    except OSError as e:
+        die(3, f"ws: result file unreadable: {e}")
+    out = {}
+    for ln in head:
+        k, sep, v = ln.partition(":")
+        if sep:
+            out[k.strip()] = v.strip()
+    if set(out) != {"verdict", "open_high", "target"}:
+        die(3, "ws: result file must start with the lines verdict:, open_high:, target:")
+    return out
+
+
+# ---------------------------------------------------------------- operator commands
+
+def cmd_plan_add(cfg, ident, a):
+    need_op(ident)
+    if not a.legacy and (not a.done or not a.paths or not a.risk):
+        die(3, "ws: plan add needs --done, --paths and --risk")
+    if a.risk and a.risk not in L.RISKS:
+        die(2, f"ws: --risk must be one of {L.RISKS}")
+    work_root = None
+    if a.rehearsal:
+        if not a.work_root:
+            die(2, "ws: --rehearsal needs --work-root")
+        work_root = os.path.realpath(a.work_root)
+        if work_root not in [os.path.realpath(r) for r in cfg.rehearsal_roots]:
+            die(3, f"ws: {a.work_root} is not one of the config's rehearsal_roots")
+    plan_model, why = a.plan_model, a.why
+    if a.risk == "high" and not plan_model:
+        plan_model, why = "fable", "high-risk"
+    if plan_model and why not in ("high-risk", "unclear-deps", "no-verification"):
+        die(2, "ws: --plan-model needs --why high-risk|unclear-deps|no-verification")
+    allow = dict(zip(a.allow_overlap[::2], a.allow_overlap[1::2])) if a.allow_overlap else {}
+
+    def build(st):
+        if a.id in st.plans:
+            # A plan line without its task line: an earlier run died between the two lines;
+            # write the task line (its key is the same) and nothing else.
+            pl = st.plans[a.id]["line"]
+            same = (pl.get("goal"), pl.get("paths"), pl.get("risk"), bool(pl.get("legacy"))) == \
+                (a.goal, a.paths or [], a.risk or "normal", bool(a.legacy))
+            if (f"plan:{a.id}:task" in st.keys or f"{a.id}.plan" in st.tasks or not same
+                    or pl.get("key") != f"plan:{a.id}" or st.plans[a.id]["status"] != "open"):
+                die(3, f"ws: plan {a.id} exists (use a new plan id)")
+            return [L.mk("task", f"plan:{a.id}:task", task=f"{a.id}.plan", plan=a.id, type="plan",
+                         role="plan", risk=pl.get("risk"), target={"doc": "plan.md"}, input=[],
+                         output="plan.md", parent=None, engine="claude", model=pl.get("plan_model"),
+                         effort=None, hold=bool(pl.get("hold")), legacy=bool(pl.get("legacy")))]
+        for d in a.deps or []:
+            if d not in st.plans:
+                die(3, f"ws: no plan {d} (dependency)")
+        if L.dep_cycle(st, a.id, a.deps or []):
+            die(3, "ws: dependency cycle")
+        ov = [o for o in L.overlaps(st, a.paths or []) if o[0] not in allow]
+        if ov:
+            die(3, "ws: paths overlap: " + "; ".join(f"{p}: {m} ~ {t}" for p, m, t in ov))
+        hold = bool(a.hold or a.legacy)
+        repo = {"url": a.repo, "base": a.base or "main"} if a.repo else None
+        plan = L.mk("plan", f"plan:{a.id}", plan=a.id, goal=a.goal, done_when=a.done or [],
+                    paths=a.paths or [], deps=a.deps or [], risk=a.risk or "normal", order=a.order,
+                    repo=repo, plan_model=plan_model, plan_model_why=why, hold=hold,
+                    legacy=bool(a.legacy), rehearsal=bool(a.rehearsal), work_root=work_root,
+                    allow_overlap=[{"plan": k, "why": v} for k, v in allow.items()])
+        task = L.mk("task", f"plan:{a.id}:task", task=f"{a.id}.plan", plan=a.id, type="plan",
+                    role="plan", risk=a.risk or "normal", target={"doc": "plan.md"}, input=[],
+                    output="plan.md", parent=None, engine="claude", model=plan_model, effort=None,
+                    hold=hold, legacy=bool(a.legacy))
+        return [plan, task]
+
+    L.commit(cfg, build, ident.by())
+    print(f"plan {a.id} registered (task {a.id}.plan)")
+
+
+def cmd_task_add(cfg, ident, a):
+    need_op(ident)
+    if a.type not in L.TASK_TYPES:
+        die(2, f"ws: --type must be one of {L.TASK_TYPES}")
+
+    def build(st):
+        if a.task in st.tasks:
+            die(3, f"ws: task {a.task} exists")
+        if a.plan not in st.plans:
+            die(3, f"ws: no plan {a.plan}")
+        p = st.plans[a.plan]["line"]
+        tgt = {"doc": a.doc} if a.doc else {"repo": (p.get("repo") or {}).get("url"),
+                                            "base": (p.get("repo") or {}).get("base")}
+        return [L.mk("task", f"task:{a.task}", task=a.task, plan=a.plan, type=a.type,
+                     role=a.role or a.type, risk=a.risk or p.get("risk"), target=tgt,
+                     input=a.input or [], output=a.output, parent=a.parent,
+                     engine=a.engine or "claude", model=a.model, effort=a.effort,
+                     hold=bool(a.hold), legacy=False)]
+
+    L.commit(cfg, build, ident.by())
+    print(f"task {a.task} registered")
+
+
+def cmd_answer(cfg, ident, a):
+    need_op(ident)
+    res = {}
+
+    def build(st):
+        q = st.questions.get(a.qid)
+        if not q:
+            die(3, f"ws: no question {a.qid}")
+        if a.qid in st.dup_qids:
+            die(3, f"ws: question id {a.qid} is written twice in the ledger; reconcile by hand first")
+        if q["expired"]:
+            die(3, f"ws: {a.qid} is expired")
+        ql = q["line"]
+        what = ql.get("what")
+        ans = q["answer"]
+        if ans:
+            # Already answered. The same input again finishes what a run that died after the
+            # answer line left out; any other input is refused and the stored answer is shown.
+            stored = f"value={ans.get('value')} source={ans.get('source')} head={ans.get('head')}"
+            if (ans.get("value"), ans.get("source"), ans.get("head")) != (a.value, a.source, a.head):
+                die(3, f"ws: {a.qid} is already answered ({stored}); not changed")
+            if what in ("pr-go", "no-cross") and board_check(cfg, a.qid, ql, a.source, a.value) != ans.get("source_fp"):
+                die(3, f"ws: board line {a.source} changed since {a.qid} was answered ({stored})")
+            res["stored"] = stored
+        elif what in ("pr-go", "no-cross"):
+            if not a.source:
+                die(2, "ws: --source <board id> is required")
+            res["source_fp"] = board_check(cfg, a.qid, ql, a.source, a.value)
+        elif a.value not in (ql.get("options") or [a.value]):
+            die(3, f"ws: {a.value} is not one of {ql.get('options')}")
+        lines = []
+        if what == "pr-go":
+            qt = L.go_target(q)
+            if a.head != qt.get("head"):
+                die(5, f"ws: --head {a.head} is not the question's head {qt.get('head')}")
+            t = st.task(ql["task"])
+            now = L.current_target(cfg, st, t)
+            if not L.same_target(qt, now):
+                # repo, base SHA or HEAD moved since the review: the approval is stale
+                return L.Out(L.head_changed_lines(cfg, st, t, now), rc=5,
+                             msg=f"ws: the target is now head {now.get('head')} base {now.get('base_sha')}, "
+                                 f"not head {qt.get('head')} base {qt.get('base_sha')}; {a.qid} expired")
+            if ans:
+                if ans.get("value") == "go" and t.state == "go-asked":
+                    lines.append(L.st_line(t.id, "go-asked", "go-given", f"{a.qid}=go ({a.source})",
+                                           f"{a.qid}:go-given"))
+                return lines
+            lines.append(L.mk("answer", f"{a.qid}:answer", qid=a.qid, task=t.id, value=a.value,
+                              source=a.source, source_fp=res.get("source_fp"), head=a.head,
+                              req=ql.get("req")))
+            if a.value == "go" and t.state == "go-asked":
+                lines.append(L.st_line(t.id, "go-asked", "go-given", f"{a.qid}=go ({a.source})",
+                                       f"{a.qid}:go-given"))
+            return lines
+        if not ans:
+            lines.append(L.mk("answer", f"{a.qid}:answer", qid=a.qid, task=ql.get("task"),
+                              value=a.value, source=a.source, source_fp=res.get("source_fp"),
+                              head=a.head, req=ql.get("req")))
+        return lines
+
+    out = L.commit(cfg, build, ident.by())
+    if out.rc:
+        die(out.rc, out.msg)
+    if res.get("stored"):
+        print(f"{a.qid} was already answered ({res['stored']}); finished")
+    else:
+        print(f"{a.qid} answered: {a.value}")
+
+
+def cmd_release(cfg, ident, a):
+    need_op(ident)
+
+    def build(st):
+        if a.task in st.plans and a.task not in st.tasks:
+            p = st.plans[a.task]
+            if p["line"].get("legacy"):
+                die(3, f"ws: {a.task} is a legacy plan; stage 1 cannot release it "
+                       "(cancel it, then register the work under a new plan id with ws plan add)")
+            if not p["hold"]:
+                die(3, f"ws: plan {a.task} is not on hold")
+            return [L.ev("release", f"{L.new_id('K')}:unhold", plan=a.task)]
+        t = st.task(a.task)
+        if t.legacy:
+            die(3, f"ws: {t.id} is legacy; stage 1 cannot release it "
+                   "(cancel it, then register the work under a new plan id with ws plan add)")
+        lines = []
+        if t.state == "blocked":
+            if L.unresolved_effects(st, t.id):
+                die(3, f"ws: {t.id} has unresolved external effects; ws effect resolve first")
+            lines.append(L.st_line(t.id, "blocked", t.prev or "active", "released",
+                                   f"{L.new_id('K')}:release"))
+        elif t.hold:
+            lines.append(L.ev("release", f"{L.new_id('K')}:unhold", task=t.id))
+        else:
+            die(3, f"ws: {t.id} is {t.state}, nothing to release")
+        return lines
+
+    L.commit(cfg, build, ident.by())
+    print(f"{a.task} released")
+
+
+def cmd_cancel(cfg, ident, a):
+    need_op(ident)
+
+    def build(st):
+        ids = st.plans[a.id]["tasks"] if a.id in st.plans else [st.task(a.id).id]
+        lines = []
+        for tid in ids:
+            t = st.tasks[tid]
+            if t.state not in L.TERMINAL:
+                lines.append(L.st_line(tid, t.state, "cancelled", a.why or "cancelled",
+                                       f"{tid}:cancel"))
+        if a.id in st.plans:
+            lines.append(L.ev("close", f"plan:{a.id}:cancel", plan=a.id, status="cancelled",
+                              why=a.why or "cancelled"))
+        return lines
+
+    L.commit(cfg, build, ident.by())
+    print(f"{a.id} cancelled")
+
+
+def cmd_close(cfg, ident, a):
+    need_op(ident)
+
+    def build(st):
+        if a.plan not in st.plans:
+            die(3, f"ws: no plan {a.plan}")
+        lines = []
+        for tid in st.plans[a.plan]["tasks"]:
+            t = st.tasks[tid]
+            if t.state not in L.TERMINAL:
+                lines.append(L.st_line(tid, t.state, "closed", a.why, f"{tid}:close"))
+        for q in st.questions.values():
+            ql = q["line"]
+            if (ql.get("task") or "").startswith(a.plan + ".") and not q["answer"] and not q["expired"]:
+                lines.append(L.mk("question-expired", f"{ql['qid']}:expired", qid=ql["qid"],
+                                  task=ql.get("task"), why="plan closed"))
+        lines.append(L.ev("close", f"plan:{a.plan}:close", plan=a.plan, status="closed", why=a.why))
+        return lines
+
+    L.commit(cfg, build, ident.by())
+    print(f"plan {a.plan} closed")
+
+
+def short_id(cfg, sid):
+    """`claude stop` takes the session list's short `id`, not the full sessionId (a full id
+    gives rc 0 and "No session matching"). Returns (short id or None, why)."""
+    try:
+        r = subprocess.run([cfg.claude_bin, "agents", "--json", "--all"], capture_output=True,
+                           text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return None, f"claude agents failed: {e}"[:300]
+    if r.returncode != 0:
+        return None, f"claude agents rc {r.returncode}: {(r.stdout + r.stderr).strip()}"[:300]
+    try:
+        data = json.loads(r.stdout)
+    except ValueError:
+        return None, "claude agents output is not JSON"
+    hits = [d.get("id") for d in data if isinstance(d, dict) and d.get("sessionId") == sid
+            and d.get("id")] if isinstance(data, list) else []
+    if len(hits) != 1:
+        return None, f"{len(hits)} entries with sessionId {sid} in claude agents"
+    return str(hits[0]), ""
+
+
+def cmd_stop(cfg, ident, a):
+    need_op(ident)
+    st = L.load(cfg)
+    t = st.task(a.task)
+    sid = (t.attempt or {}).get("sid")
+    if not sid:
+        die(3, f"ws: {t.id} has no session to stop")
+    short, why = short_id(cfg, sid)
+    if short is None:
+        rc, raw = -1, why
+    else:
+        try:
+            r = subprocess.run([cfg.claude_bin, "stop", short], capture_output=True, text=True,
+                               timeout=30)
+            rc, raw = r.returncode, (r.stdout + r.stderr).strip()[:300]
+        except (OSError, subprocess.TimeoutExpired) as e:
+            rc, raw = -1, str(e)[:300]
+        if rc == 0 and "no session matching" in raw.lower():
+            rc = 1  # claude stop answers rc 0 when it found nothing to stop
+    # A confirmed stop is reason operator (no flow action); a failed one is reason failure,
+    # which the flow table escalates.
+    L.commit(cfg, lambda st: [L.ev("stop", f"{L.new_id('K')}:stop", task=t.id, sid=sid,
+                                   short_id=short, reason="operator" if rc == 0 else "failure",
+                                   raw=f"rc={rc} {raw}")], ident.by())
+    if rc != 0:
+        die(3, f"ws: claude stop for {sid} ({short}) failed (rc {rc}): {raw}")
+    print(f"stopped {sid} ({short}, {t.id})")
+
+
+def cmd_relaunch(cfg, ident, a):
+    need_op(ident)
+
+    def build(st):
+        t = st.task(a.task)
+        if t.state in L.TERMINAL:
+            die(3, f"ws: {t.id} is {t.state}")
+        # Unresolved effects do not stop a relaunch: the next attempt's ws reconcile refuses and
+        # escalates, so the effect is never redone without chief's ws effect resolve.
+        k = L.new_id("K")
+        lines = [L.ev("relaunch", f"{k}:relaunch", task=t.id, model=a.model,
+                      unresolved=L.unresolved_effects(st, t.id))]
+        if t.state != "registered":
+            lines.append(L.st_line(t.id, t.state, "registered", "relaunch", f"{k}:relaunch:state"))
+        return lines
+
+    L.commit(cfg, build, ident.by())
+    print(f"{a.task} will be launched again on the next tick")
+
+
+def cmd_event_add(cfg, ident, a):
+    need_op(ident)
+
+    def build(st):
+        t = st.task(a.task)
+        return [L.ev(a.ev, f"{L.new_id('K')}:{a.ev}", task=t.id, file=a.file, text=a.text)]
+
+    L.commit(cfg, build, ident.by())
+    print(f"event {a.ev} added to {a.task}")
+
+
+def cmd_import_legacy(cfg, ident, a):
+    """JSON: {"plans": [{"plan", "goal", "paths", "deps", "risk", "repo",
+    "tasks": [{"task", "type", "role", "state", "why", "engine", "target", "question"}]}]}."""
+    need_op(ident)
+    with open(a.file, encoding="utf-8") as f:
+        data = json.load(f)
+
+    def build(st):
+        lines = []
+        seen = set()
+        for p in data.get("plans", []):
+            for tk in p.get("tasks", []):
+                q = tk.get("question")
+                if not q:
+                    continue
+                qid = q.get("qid")
+                if not isinstance(qid, str) or not L.QID_RE.match(qid):
+                    die(3, f"ws: legacy question id {qid!r} is not Q<n>")
+                if qid in st.questions or qid in seen:
+                    die(3, f"ws: legacy question id {qid} is already used")
+                seen.add(qid)
+        for p in data.get("plans", []):
+            pid = p["plan"]
+            lines.append(L.mk("plan", f"plan:{pid}", plan=pid, goal=p.get("goal"),
+                              done_when=p.get("done_when", []), paths=p.get("paths", []),
+                              deps=p.get("deps", []), risk=p.get("risk", "normal"), order=p.get("order"),
+                              repo=p.get("repo"), plan_model=None, plan_model_why=None, hold=True,
+                              legacy=True, rehearsal=False, work_root=None))
+            for tk in p.get("tasks", []):
+                tid = tk["task"]
+                lines.append(L.mk("task", f"task:{tid}", task=tid, plan=pid, type=tk.get("type", "impl"),
+                                  role=tk.get("role", tk.get("type", "impl")), risk=p.get("risk", "normal"),
+                                  target=tk.get("target") or {}, input=[], output=None, parent=None,
+                                  engine=tk.get("engine", "claude"), model=None, effort=None,
+                                  hold=True, legacy=True))
+                s = tk.get("state", "registered")
+                if s not in L.STATES:
+                    die(3, f"ws: {tid}: unknown state {s}")
+                if s != "registered":
+                    lines.append(L.st_line(tid, "registered", s, tk.get("why", "legacy"),
+                                           f"task:{tid}:legacy-state", legacy=True))
+                q = tk.get("question")
+                if q:
+                    lines.append(L.mk("question", f"task:{tid}:legacy-q", qid=q["qid"], to="user",
+                                      task=tid, what=q.get("what", "pr-go"),
+                                      options=q.get("options", ["go", "hold"]),
+                                      default=q.get("default", "hold"), target=q.get("target"),
+                                      legacy=True))
+        return lines
+
+    out = L.commit(cfg, build, ident.by())
+    print(f"imported {len(out.written)} line(s)")
+
+
+def cmd_gpt_window(cfg, ident, a):
+    need_op(ident)
+    if not a.evidence.strip():
+        die(2, "ws: --evidence must carry the model line copied from the window")
+    rec = {"t": L.now_iso(), "model": a.model, "effort": a.effort, "evidence": a.evidence,
+           "by": ident.by()}
+    os.makedirs(cfg.run, exist_ok=True)
+    p = os.path.join(cfg.run, f"{cfg.get('gpt_session', 'gpt-rv')}.model")
+    tmp = p + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(rec, f, ensure_ascii=False)
+        f.write("\n")
+    os.replace(tmp, p)
+    L.commit(cfg, lambda st: [L.ev("gpt-window", f"{L.new_id('K')}:gpt-window", model=a.model,
+                                   effort=a.effort, evidence=a.evidence)], ident.by())
+    print(f"gpt window recorded: {a.model} {a.effort}")
+
+
+# ---------------------------------------------------------------- session commands
+
+def cmd_inbox(cfg, ident, a):
+    """Events for this session's task. Every event without msg-done or msg-drop is shown again
+    on each call (msg-ack is written once), so a session that died after reading, or the next
+    attempt, can still read the body. A session without a marker attaches only to a launch
+    the delivery script recorded for this folder (see attach)."""
+    if ident.readonly and not os.environ.get("CLAUDE_CODE_SESSION_ID"):
+        die(4, "ws: inbox is for sessions")
+    if ident.is_op and not ident.task:
+        die(4, "ws: an operator has no inbox; use ws status")
+    shown, new, pending = [], set(), {}
+
+    def attach(st):
+        """No marker.
+        (a) Recover: this session id is already the current attempt of an open task (an
+        earlier ws inbox, or the hook, wrote the attempt line and the run died before the rest
+        or the marker was lost). Fill only what that attempt lacks (its ack, reserved ->
+        active) and write the marker again with the attempt's own n. Works after the ack too.
+        (b) Attach: an open launch reservation whose `launch` line (written by the delivery
+        script) has the same rid, name, task and try, this folder as cwd, and exactly this
+        full session id (`sid`). A launch line without it, or with another one, attaches
+        nothing (exit 4); the delivery script's no-ack path reports that to chief. A chief
+        reservation never attaches."""
+        real = os.path.realpath(os.getcwd())
+        for t in st.tasks.values():
+            a0 = t.attempt
+            if (not a0 or a0.get("sid") != ident.sid or t.relaunched or t.state in L.TERMINAL
+                    or t.role == "chief"):
+                continue
+            by = {"who": "session", "role": t.role, "sid": ident.sid}
+            lines = []
+            rid = a0.get("rid")
+            r = st.reserves.get(rid) if rid else None
+            if r is not None and not r["ack"]:
+                lines.append(L.ev("ack", f"{rid}:ack", rid=rid, task=t.id, sid=ident.sid, by=by))
+            if t.state == "reserved":
+                lines.append(L.st_line(t.id, "reserved", "active", "ack (ws inbox)",
+                                       f"{rid or a0['key']}:active"))
+                lines[-1]["by"] = by
+            pending["marker"] = {"role": t.role, "task": t.id, "plan": t.plan, "n": a0["n"],
+                                 "name": a0.get("name"), "cwd": a0.get("cwd") or real}
+            pending["key"] = a0["key"]
+            return lines, t
+        hits = []
+        for r in st.open_reserves("launch"):
+            rl, ln = r["line"], r["launch"]
+            if not ln or any(ln.get(k) != rl.get(k) for k in ("rid", "name", "task", "try")):
+                continue
+            t = st.tasks.get(rl.get("task") or "")
+            if t is None or t.role == "chief" or rl.get("name") == "chief":
+                continue
+            if not ln.get("cwd") or os.path.realpath(ln["cwd"]) != real:
+                continue
+            if not ln.get("sid") or ln["sid"] != ident.sid:
+                continue
+            hits.append((rl, t))
+        if len(hits) != 1:
+            die(4, f"ws: no marker, and {len(hits)} launch record(s) for this folder naming this "
+                   "session id")
+        rl, t = hits[0]
+        n = len(t.attempts) + 1
+        by = {"who": "session", "role": t.role, "sid": ident.sid}
+        lines = [L.mk("attempt", f"{rl['rid']}:attempt", task=t.id, n=n, name=rl.get("name"),
+                      sid=ident.sid, rid=rl["rid"], engine="claude", model=None,
+                      agent_type=f"ws-{t.role}", cwd=real, source="inbox", by=by),
+                 L.ev("ack", f"{rl['rid']}:ack", rid=rl["rid"], task=t.id, sid=ident.sid, by=by)]
+        if t.state == "reserved":
+            lines.append(L.st_line(t.id, "reserved", "active", "ack (ws inbox)", f"{rl['rid']}:active"))
+            lines[-1]["by"] = by
+        pending["marker"] = {"role": t.role, "task": t.id, "plan": t.plan, "n": n,
+                             "name": rl.get("name"), "cwd": real}
+        pending["key"] = f"{rl['rid']}:attempt"
+        return lines, t
+
+    def build(st):
+        lines = []
+        if ident.readonly:
+            lines, t = attach(st)
+        else:
+            t, _n = current(st, ident)
+        # a wake reservation for this session id that the hook did not close
+        for r in st.open_reserves("wake"):
+            rl = r["line"]
+            if rl.get("sid") == ident.sid:
+                lines.append(L.ev("wake-ack", f"{rl['rid']}:wake-ack", rid=rl["rid"], sid=ident.sid,
+                                  task=t.id))
+        cur = None
+        for eid, m in st.msgs.items():
+            ml = m["line"]
+            if ml.get("task") != t.id or m["done"] or m["drop"]:
+                continue
+            tg = ml.get("target") or {}
+            if tg.get("head") or tg.get("fp"):
+                cur = cur or L.current_target(cfg, st, t)
+                if L.msg_stale(tg, cur):
+                    lines.append(L.ev("msg-drop", f"{eid}:drop", task=t.id, eid=eid, why="stale"))
+                    continue
+            shown.append(ml)
+            if not m["ack"]:
+                new.add(eid)
+                lines.append(L.ev("msg-ack", f"{eid}:ack", task=t.id, eid=eid))
+        if shown and t.state in ("waiting", "fix", "stopped-limit"):
+            lines.append(L.st_line(t.id, t.state, "active", "events received",
+                                   f"{shown[-1]['eid']}:active"))
+        return lines
+
+    by = ident.by() if not ident.readonly else {"who": "session", "role": None, "sid": ident.sid}
+    out = L.commit(cfg, build, by)
+    if pending:
+        # The marker is written only after the attempt line is in the ledger.
+        if pending["key"] not in out.state.keys:
+            die(3, "ws: the attempt line was not written; no marker")
+        L.write_marker(cfg, ident.sid, pending["marker"])
+        ident.__init__("session", ident.sid, pending["marker"], "attached by inbox")
+    print(f"task {ident.task} ({ident.role}), attempt {ident.n}")
+    if not shown:
+        print("no events")
+    for m in shown:
+        print(f"- {m['eid']}{'' if m['eid'] in new else ' (again)'}: {m.get('text')}"
+              + (f" (file {m['file']})" if m.get("file") else "")
+              + (f" (target {L.target_word(m['target'])})" if m.get("target") else ""))
+    if shown:
+        print("Handle each, then: ws handled <eid>")
+
+
+def cmd_handled(cfg, ident, a):
+    need_session(ident)
+
+    def build(st):
+        current(st, ident)
+        m = st.msgs.get(a.eid)
+        if not m or m["line"].get("task") != ident.task:
+            die(3, f"ws: no event {a.eid} for {ident.task}")
+        return [L.ev("msg-done", f"{a.eid}:done", task=ident.task, eid=a.eid)]
+
+    L.commit(cfg, build, ident.by())
+    print(f"{a.eid} handled")
+
+
+def cmd_reconcile(cfg, ident, a):
+    need_session(ident)
+
+    def build(st):
+        t, n = current(st, ident)
+        bad = L.unresolved_effects(st, t.id, before_n=n)
+        if bad:
+            return L.Out(L.b_escalate(st, "effect-unclear", ",".join(sorted(bad)), task=t.id,
+                                      block=True, cause="an earlier attempt began an external "
+                                      "effect without effect done"), rc=3,
+                         msg=f"ws: unresolved external effect(s) {bad} from an earlier attempt; "
+                             "do not redo them. Stop here; chief resolves.")
+        head = L.git_head(os.path.join(L.task_dir(cfg, st, t), "repo"))
+        return [L.ev("reconcile", f"{t.id}:{n}:reconcile", task=t.id, n=n, head=head, dirty=a.dirty)]
+
+    out = L.commit(cfg, build, ident.by())
+    if out.rc:
+        die(out.rc, out.msg)
+    print("reconciled")
+
+
+def cmd_checkpoint(cfg, ident, a):
+    need_session(ident)
+    res = {}
+
+    def build(st):
+        t, n = current(st, ident)
+        need_reconcile(t, n)
+        tgt = L.current_target(cfg, st, t)
+        if L.target_word(tgt) is None or (not L.is_doc(tgt) and tgt.get("base_sha") is None):
+            die(3, f"ws: cannot compute the target ({tgt})")
+        d = L.task_dir(cfg, st, t)
+        cid = L.new_id("C")
+        res.update(cid=cid, tgt=tgt)
+        return [L.ev("checkpoint", f"{cid}:checkpoint", task=t.id, n=n, cid=cid, target=tgt,
+                     state_fp=L.doc_fp(os.path.join(d, "STATE.md")), evidence=a.evidence)]
+
+    L.commit(cfg, build, ident.by())
+    print(f"checkpoint {res['cid']} at {L.target_word(res['tgt'])}")
+
+
+def cmd_wait(cfg, ident, a):
+    need_session(ident)
+
+    def build(st):
+        t, _n = current(st, ident)
+        k = L.new_id("K")
+        lines = [L.ev("wait", f"{k}:wait", task=t.id, reason=a.reason)]
+        if t.state in ("active", "pr-open"):
+            lines.append(L.st_line(t.id, t.state, "waiting", a.reason, f"{k}:wait:state"))
+        return lines
+
+    L.commit(cfg, build, ident.by())
+    print(f"waiting ({a.reason}); stop now")
+
+
+def cmd_request(cfg, ident, a):
+    need_session(ident)
+    if a.what == "question":
+        if not a.to or not a.file:
+            die(2, "ws: request question needs --to user|chief --file")
+
+        def qbuild(st):
+            t, _n = current(st, ident)
+            return [L.mk("question", f"{L.new_id('K')}:question", qid=L.next_qid(st), to=a.to, task=t.id,
+                         what="other", options=a.options or [], default=None, file=a.file, target=None)]
+
+        out = L.commit(cfg, qbuild, ident.by())
+        print(f"question {out.written[0]['qid']} recorded")
+        return
+
+    def build(st):
+        t, n = current(st, ident)
+        if t.state != "active":
+            die(3, f"ws: {t.id} is {t.state}; a review is requested from active")
+        need_reconcile(t, n)
+        tgt = L.current_target(cfg, st, t)
+        cps = [c for c in t.evs("checkpoint") if L.same_target(c.get("target"), tgt)]
+        if not cps:
+            die(3, f"ws: no checkpoint at the current target {L.target_word(tgt)}; run ws checkpoint")
+        k = f"{cps[-1]['cid']}:request"
+        return [L.ev("request", k, task=t.id, what="review", target=tgt, packet=None,
+                     rejected_high=a.rejected_high, rebuttal=a.rebuttal, cid=cps[-1]["cid"],
+                     need=L.need_for(st, t)),
+                L.st_line(t.id, "active", "review-requested", "review requested", f"{k}:state")]
+
+    L.commit(cfg, build, ident.by())
+    print("review requested; stop now")
+
+
+def cmd_effect(cfg, ident, a):
+    if a.op == "resolve":
+        need_op(ident)
+
+        def rbuild(st):
+            f = st.effects.get(a.fid)
+            if not f or not f["begin"]:
+                die(3, f"ws: no effect {a.fid}")
+            return [L.ev("effect-resolve", f"{a.fid}:resolve", task=f["begin"].get("task"), fid=a.fid,
+                         outcome=a.outcome, evidence=a.evidence)]
+
+        L.commit(cfg, rbuild, ident.by())
+        print(f"{a.fid} resolved: {a.outcome}")
+        return
+    need_session(ident)
+    res = {}
+
+    def build(st):
+        t, n = current(st, ident)
+        if a.op == "begin":
+            bad = L.unresolved_effects(st, t.id, before_n=n)
+            if bad:
+                return L.Out(L.b_escalate(st, "effect-unclear", ",".join(sorted(bad)), task=t.id,
+                                          block=True), rc=3,
+                             msg=f"ws: an earlier attempt's effect {bad} is unresolved; do not redo it")
+            if t.hold:
+                die(3, f"ws: {t.id} is on hold; no external effects")
+            if t.state not in L.EFFECT_STATES:
+                die(3, f"ws: {t.id} is {t.state}; external effects only in {', '.join(L.EFFECT_STATES)}")
+            open_fid = L.open_effect(st, t.id, a.what, a.ref)
+            if open_fid:
+                die(3, f"ws: effect {open_fid} ({a.what} {a.ref}) is still open; "
+                       f"ws effect done {open_fid} first")
+            extra = {}
+            if a.what == "pr-create":
+                # The user's GO for this request and this head, checked against HEAD now.
+                if t.state != "go-given":
+                    die(3, f"ws: {t.id} is {t.state}, not go-given; no PR without the user's GO")
+                q = L.approved_go(st, t)
+                if not q:
+                    die(3, "ws: no valid PR GO answer for the current request")
+                qt = L.go_target(q)
+                now = L.current_target(cfg, st, t)
+                if not L.same_target(qt, now):
+                    return L.Out(L.head_changed_lines(cfg, st, t, now), rc=5,
+                                 msg=f"ws: the target (head {now.get('head')}, base {now.get('base_sha')}) "
+                                     f"is not the approved one (head {qt.get('head')}, base "
+                                     f"{qt.get('base_sha')}); do not open the PR")
+                extra = {"qid": q["line"]["qid"], "repo": qt.get("repo"), "base_sha": qt.get("base_sha"),
+                         "head": qt.get("head")}
+            fid = L.new_id("F")
+            res["fid"] = fid
+            return [L.ev("effect-begin", f"{fid}:begin", task=t.id, fid=fid, what=a.what,
+                         ref=a.ref, n=n, sid=ident.sid, **extra)]
+        f = st.effects.get(a.fid)
+        if not f or not f["begin"] or f["begin"].get("task") != t.id:
+            die(3, f"ws: no effect {a.fid} for {t.id}")
+        b = f["begin"]
+        if b.get("sid") != ident.sid or b.get("n") != n:
+            die(4, f"ws: effect {a.fid} was begun by attempt {b.get('n')}; only that attempt marks "
+                   "it done (chief: ws effect resolve)")
+        res["fid"] = a.fid
+        return [L.ev("effect-done", f"{a.fid}:done", task=t.id, fid=a.fid, evidence=a.evidence)]
+
+    out = L.commit(cfg, build, ident.by())
+    if out.rc:
+        die(out.rc, out.msg)
+    print(res["fid"])
+
+
+def cmd_pr_open(cfg, ident, a):
+    need_session(ident)
+
+    res = {}
+
+    def build(st):
+        t, _n = current(st, ident)
+        q = L.approved_go(st, t)
+        if not q:
+            die(3, "ws: no valid PR GO answer for the current request")
+        qid = q["line"]["qid"]
+        qt = L.go_target(q)
+        head = qt.get("head")
+        # The PR record and its state line are keyed by the approval (qid). Running again
+        # with the same approval must name the same PR and target; it fills only what is missing.
+        prev = [e for e in t.evs("pr-open") if e.get("qid") == qid]
+        if prev:
+            p0 = prev[-1]
+            if (str(p0.get("pr")), p0.get("head"), p0.get("base_sha")) != (str(a.pr), head, qt.get("base_sha")):
+                die(3, f"ws: {qid} already has PR {p0.get('pr')} recorded (head {p0.get('head')}, base "
+                       f"{p0.get('base_sha')}); not changed")
+            res["again"] = True
+            if t.state != "go-given":
+                return []
+            return [L.st_line(t.id, "go-given", "pr-open", f"PR {a.pr}", f"{qid}:pr-open:state")]
+        if t.state != "go-given":
+            die(3, f"ws: {t.id} is {t.state}, not go-given")
+        now = L.current_target(cfg, st, t)
+        if not L.same_target(qt, now):
+            return L.Out(L.head_changed_lines(cfg, st, t, now), rc=5,
+                         msg=f"ws: the target (head {now.get('head')}, base {now.get('base_sha')}) is not "
+                             f"the approved one (head {head}, base {qt.get('base_sha')}); do not open the PR")
+        return [L.ev("pr-open", f"{qid}:pr-open", task=t.id, qid=qid, head=head,
+                     base_sha=qt.get("base_sha"), pr=a.pr),
+                L.st_line(t.id, "go-given", "pr-open", f"PR {a.pr}", f"{qid}:pr-open:state")]
+
+    out = L.commit(cfg, build, ident.by())
+    if out.rc:
+        die(out.rc, out.msg)
+    print(f"PR {a.pr} recorded" + (" (already recorded for this approval)" if res.get("again") else ""))
+
+
+def cmd_done(cfg, ident, a):
+    need_session(ident)
+
+    def build(st):
+        t, _n = current(st, ident)
+        return [L.ev("close", f"{t.id}:done", task=t.id, why="done"),
+                L.st_line(t.id, t.state, "closed", "done", f"{t.id}:done:state")]
+
+    L.commit(cfg, build, ident.by())
+    print("closed")
+
+
+def cmd_result(cfg, ident, a):
+    need_session(ident)
+    hdr = parse_target_header(a.file)
+    if a.open_high < 0 or not re.fullmatch(r"[0-9]+", hdr["open_high"]):
+        die(3, "ws: open_high must be an integer >= 0")
+    if hdr["verdict"] != a.verdict or int(hdr["open_high"]) != a.open_high:
+        die(3, "ws: --verdict/--open-high differ from the result file's header")
+    if a.verdict == "pass" and a.open_high != 0:
+        die(3, "ws: a pass with open High items is not a pass; write fix")
+
+    def build(st):
+        rt, _n = current(st, ident)
+        if rt.type != "review" or ident.role != "review":
+            die(4, "ws: only a review session writes a result")
+        tgt = rt.target or {}
+        if hdr["target"] != L.target_word(tgt):
+            die(3, f"ws: header target {hdr['target']} is not the review target {L.target_word(tgt)}")
+        lines = [L.ev("result", f"{rt.id}:result", task=rt.parent, review=rt.id, req=rt.req,
+                      verdict=a.verdict, open_high=a.open_high, target=tgt, file=os.path.abspath(a.file),
+                      cross=rt.line.get("cross", True))]
+        if rt.state in L.SESSION_CLOSE_FROM:
+            lines.append(L.st_line(rt.id, rt.state, "closed", "result written", f"{rt.id}:result:state"))
+        return lines
+
+    L.commit(cfg, build, ident.by())
+    print("result recorded; stop now")
+
+
+# ---------------------------------------------------------------- read commands
+
+def cmd_whoami(cfg, ident, a):
+    print(json.dumps(ident.as_dict(), ensure_ascii=False))
+
+
+def summary(cfg, st):
+    out = {"plans": [], "questions": [], "escalates": [], "broken": len(st.broken)}
+    for pid, p in st.plans.items():
+        pl = p["line"]
+        tasks = []
+        for tid in p["tasks"]:
+            t = st.tasks[tid]
+            cp = t.last("checkpoint")
+            shown = "reviewed" if (t.type == "plan" and t.state == "passed") else t.state
+            tasks.append({"task": tid, "type": t.type, "state": shown, "attempt": (t.attempt or {}).get("n"),
+                          "checkpoint": L.target_word((cp or {}).get("target")), "hold": t.hold,
+                          "legacy": bool(t.legacy)})
+        out["plans"].append({"plan": pid, "status": p["status"], "risk": pl.get("risk"),
+                             "deps": pl.get("deps"), "hold": p["hold"], "legacy": pl.get("legacy"),
+                             "tasks": tasks})
+    for qid, q in st.questions.items():
+        if not q["answer"] and not q["expired"]:
+            ql = q["line"]
+            out["questions"].append({"qid": qid, "to": ql.get("to"), "task": ql.get("task"),
+                                     "what": ql.get("what"), "t": ql.get("t"),
+                                     "head": (ql.get("target") or {}).get("head")})
+    released = {e.get("task") for e in st.lines if e.get("ev") == "state" and e.get("from") == "blocked"}
+    for e in st.escalates:
+        out["escalates"].append({"t": e.get("t"), "reason": e.get("reason"), "ref": e.get("ref"),
+                                 "task": e.get("task"), "released": e.get("task") in released})
+    return out
+
+
+def cmd_status(cfg, ident, a):
+    board = os.path.join(HERE, "status.py")
+    if not a.json and os.path.isfile(board):
+        # The delivery bundle's status board (heartbeat, hook errors, limits, sessions, queue).
+        return subprocess.run([sys.executable, board]).returncode
+    st = L.load(cfg)
+    s = summary(cfg, st)
+    if a.json:
+        print(json.dumps(s, ensure_ascii=False, indent=1))
+        return
+    if st.broken:
+        print(f"LEDGER BROKEN: {len(st.broken)} line(s), first at {st.broken[0][0]}")
+    for p in s["plans"]:
+        print(f"{p['plan']} [{p['status']}] risk={p['risk']}" + (" hold" if p["hold"] else "")
+              + (" legacy" if p["legacy"] else "") + (f" deps={p['deps']}" if p["deps"] else ""))
+        for t in p["tasks"]:
+            print(f"  {t['task']:<32} {t['state']:<16} attempt={t['attempt']} cp={t['checkpoint']}")
+    for q in s["questions"]:
+        print(f"question {q['qid']} -> {q['to']} {q['what']} {q['task']} since {q['t']}"
+              + (f" head={q['head']}" if q["head"] else ""))
+    for e in s["escalates"]:
+        print(f"escalate {e['t']} {e['reason']} {e['ref']}")
+
+
+def cmd_show(cfg, ident, a):
+    st = L.load(cfg)
+    ids = st.plans[a.id]["tasks"] if a.id in st.plans else [st.task(a.id).id]
+    for tid in ids:
+        t = st.tasks[tid]
+        now = L.current_target(cfg, st, t)
+        print(f"{tid}: {t.state} type={t.type} role={t.role} risk={st.risk(t)}")
+        print(f"  target now: {L.target_word(now)}")
+        for name in ("checkpoint", "request"):
+            e = t.last(name)
+            if e:
+                fresh = L.same_target(e.get("target"), now)
+                print(f"  last {name}: {L.target_word(e.get('target'))} {'current' if fresh else 'STALE'}")
+        res = [e for e in st.lines if e.get("ev") == "result" and e.get("task") == tid]
+        if res:
+            fresh = L.same_target(res[-1].get("target"), now)
+            print(f"  last result: {res[-1].get('verdict')} {'current' if fresh else 'STALE'}")
+
+
+def cmd_check(cfg, ident, a):
+    rows = L.read_ledger(cfg.ledger)
+    st = L.fold(rows)
+    rc = 0
+    for lineno, raw in st.broken:
+        print(f"broken line {lineno}: {L.line_problem(raw) if not raw.startswith('cannot fold') else ''} "
+              f"{raw[:120]}")
+        rc = 3
+    # replay the transitions (legacy state lines are not checked)
+    replay = L.State()
+    for lineno, o, raw in rows:
+        if o is None:
+            continue
+        try:
+            L.check_transition(replay, o, o.get("by") or {})
+        except L.WsError as e:
+            print(f"line {lineno}: {e}")
+            rc = 3
+        try:
+            L._apply(replay, o, lineno)
+        except (KeyError, TypeError, AttributeError, ValueError):
+            pass
+    for lineno, msg in st.anomalies:
+        print(f"line {lineno}: {msg}")
+        rc = 3
+    if rc == 0:
+        print(f"ledger ok ({len(st.lines)} line(s))")
+    return rc
+
+
+def cmd_flow(cfg, ident, a):
+    flow = L.load_flow()
+    probs = L.flow_validate(flow)
+    print(json.dumps(flow, ensure_ascii=False, indent=1))
+    if probs:
+        for p in probs:
+            print(p, file=sys.stderr)
+        return 3
+    return 0
+
+
+# ---------------------------------------------------------------- parser
+
+def parser():
+    p = argparse.ArgumentParser(prog="ws", description=__doc__.split("\n")[0])
+    sub = p.add_subparsers(dest="cmd")
+    s = sub.add_parser("status")
+    s.add_argument("--json", action="store_true")
+    sub.add_parser("show").add_argument("id")
+    sub.add_parser("check")
+    sub.add_parser("flow")
+    sub.add_parser("whoami")
+    sub.add_parser("help")
+
+    s = sub.add_parser("plan")
+    ps = s.add_subparsers(dest="op", required=True)
+    s = ps.add_parser("add")
+    s.add_argument("id")
+    s.add_argument("--goal", required=True)
+    s.add_argument("--done", nargs="+")
+    s.add_argument("--paths", nargs="+")
+    s.add_argument("--risk")
+    s.add_argument("--deps", nargs="+")
+    s.add_argument("--repo")
+    s.add_argument("--base")
+    s.add_argument("--order", type=int)
+    s.add_argument("--plan-model")
+    s.add_argument("--why")
+    s.add_argument("--rehearsal", action="store_true")
+    s.add_argument("--work-root")
+    s.add_argument("--hold", action="store_true")
+    s.add_argument("--legacy", action="store_true")
+    s.add_argument("--allow-overlap", nargs=2, action="extend", metavar=("PLAN", "WHY"))
+
+    s = sub.add_parser("task")
+    ts = s.add_subparsers(dest="op", required=True)
+    s = ts.add_parser("add")
+    s.add_argument("task")
+    s.add_argument("--plan", required=True)
+    s.add_argument("--type", required=True)
+    s.add_argument("--role")
+    s.add_argument("--risk")
+    s.add_argument("--doc")
+    s.add_argument("--input", nargs="+")
+    s.add_argument("--output")
+    s.add_argument("--parent")
+    s.add_argument("--engine")
+    s.add_argument("--model")
+    s.add_argument("--effort")
+    s.add_argument("--hold", action="store_true")
+
+    s = sub.add_parser("answer")
+    s.add_argument("qid")
+    s.add_argument("--value", required=True)
+    s.add_argument("--source")
+    s.add_argument("--head")
+    s = sub.add_parser("release")
+    s.add_argument("task", help="a task id, or a plan id to release the plan's hold")
+    s = sub.add_parser("cancel")
+    s.add_argument("id")
+    s.add_argument("--why")
+    s = sub.add_parser("close")
+    s.add_argument("plan")
+    s.add_argument("--why", required=True)
+    sub.add_parser("stop").add_argument("task")
+    s = sub.add_parser("relaunch")
+    s.add_argument("task")
+    s.add_argument("--model")
+    s = sub.add_parser("event")
+    es = s.add_subparsers(dest="op", required=True)
+    s = es.add_parser("add")
+    s.add_argument("--task", required=True)
+    s.add_argument("--ev", required=True, choices=["pr-event", "merged", "wake"])
+    s.add_argument("--file")
+    s.add_argument("--text")
+    sub.add_parser("import-legacy").add_argument("file")
+    s = sub.add_parser("gpt-window")
+    gs = s.add_subparsers(dest="op", required=True)
+    s = gs.add_parser("set")
+    s.add_argument("model")
+    s.add_argument("effort")
+    s.add_argument("--evidence", required=True)
+
+    sub.add_parser("inbox")
+    sub.add_parser("handled").add_argument("eid")
+    s = sub.add_parser("reconcile")
+    s.add_argument("--dirty", required=True, choices=["none", "keep", "reverify", "discard"])
+    s = sub.add_parser("checkpoint")
+    s.add_argument("--evidence", required=True)
+    s = sub.add_parser("wait")
+    s.add_argument("--reason", required=True)
+    s = sub.add_parser("request")
+    s.add_argument("what", choices=["review", "question"])
+    s.add_argument("--rejected-high", type=int, default=0)
+    s.add_argument("--rebuttal")
+    s.add_argument("--to", choices=["user", "chief"])
+    s.add_argument("--file")
+    s.add_argument("--options", nargs="+")
+    s = sub.add_parser("effect")
+    fs = s.add_subparsers(dest="op", required=True)
+    s = fs.add_parser("begin")
+    s.add_argument("--what", required=True, choices=["push", "pr-create", "rig"])
+    s.add_argument("--ref", required=True)
+    s = fs.add_parser("done")
+    s.add_argument("fid")
+    s.add_argument("--evidence", required=True)
+    s = fs.add_parser("resolve")
+    s.add_argument("fid")
+    s.add_argument("--outcome", required=True, choices=["done", "not-done"])
+    s.add_argument("--evidence", required=True)
+    s = sub.add_parser("pr-open")
+    s.add_argument("--pr", required=True)
+    sub.add_parser("done")
+    s = sub.add_parser("result")
+    s.add_argument("--verdict", required=True, choices=["pass", "fix"])
+    s.add_argument("--open-high", type=int, required=True)
+    s.add_argument("--file", required=True)
+    return p
+
+
+DISPATCH = {
+    ("plan", "add"): cmd_plan_add, ("task", "add"): cmd_task_add, "answer": cmd_answer,
+    "release": cmd_release, "cancel": cmd_cancel, "close": cmd_close, "stop": cmd_stop,
+    "relaunch": cmd_relaunch, ("event", "add"): cmd_event_add, "import-legacy": cmd_import_legacy,
+    ("gpt-window", "set"): cmd_gpt_window, "inbox": cmd_inbox, "handled": cmd_handled,
+    "reconcile": cmd_reconcile, "checkpoint": cmd_checkpoint, "wait": cmd_wait,
+    "request": cmd_request, "effect": cmd_effect, "pr-open": cmd_pr_open, "done": cmd_done,
+    "result": cmd_result, "status": cmd_status, "show": cmd_show, "check": cmd_check,
+    "flow": cmd_flow, "whoami": cmd_whoami,
+}
+
+
+def main(argv):
+    p = parser()
+    try:
+        a = p.parse_args(argv)
+    except SystemExit as e:
+        return 2 if e.code else 0
+    if not a.cmd or a.cmd == "help":
+        p.print_help()
+        return 0 if a.cmd == "help" else 2
+    try:
+        cfg = L.load_config()
+    except L.ConfigMissing as e:
+        print(f"ws: no config (설정 없음): {e}", file=sys.stderr)
+        return 2
+    ident = L.identify(cfg)
+    if a.cmd not in READ_CMDS and ident.readonly and a.cmd != "inbox":
+        print(f"ws: {a.cmd} refused: {ident.why} (read commands only)", file=sys.stderr)
+        return 4
+    fn = DISPATCH.get((a.cmd, getattr(a, "op", None))) or DISPATCH.get(a.cmd)
+    if a.cmd == "effect":
+        fn = cmd_effect
+    try:
+        rc = fn(cfg, ident, a)
+    except L.WsError as e:
+        print(str(e), file=sys.stderr)
+        return e.code
+    return rc or 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

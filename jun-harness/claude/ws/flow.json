@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "doc": "Flow table (plan 2-4). The first rule whose 'on' matches the event context wins. Context keys: on (event), type, risk, verdict, what, value, engine, cross, state. hold/legacy tasks get no action (a legacy gpt task gets escalate); an event with no rule gets escalate. Action words: launch, review_gpt, review_claude, wake, pass_check, ask_user, judge, escalate, close_note.",
+  "rules": [
+    {"on": {"on": "registered", "type": "plan"}, "do": [{"action": "launch", "role": "plan", "model_from": "plan_model"}]},
+    {"on": {"on": "registered", "type": ["impl", "design", "eval", "probe", "web", "judge"]}, "do": [{"action": "launch", "role_from": "role"}]},
+
+    {"on": {"on": "request", "rejected_high_gt0": true}, "do": [{"action": "judge"}]},
+    {"on": {"on": "request", "type": ["plan", "design"], "risk": "normal"}, "do": [{"action": "review_gpt", "model": "Astra", "effort": "medium"}]},
+    {"on": {"on": "request", "type": ["plan", "design"], "risk": "high"}, "do": [{"action": "review_gpt", "model": "Astra", "effort": "medium"}, {"action": "review_claude", "model": "fable"}]},
+    {"on": {"on": "request", "type": "impl", "risk": "normal"}, "do": [{"action": "review_gpt", "model": "Sol", "effort": "high"}]},
+    {"on": {"on": "request", "type": "impl", "risk": "high"}, "do": [{"action": "review_gpt", "model": "Astra", "effort": "medium"}, {"action": "review_claude", "model": "fable"}]},
+
+    {"on": {"on": "gpt-review-failed", "risk": "normal"}, "do": [{"action": "review_claude", "model": "opus", "cross": false}]},
+    {"on": {"on": "gpt-review-failed", "risk": "high"}, "do": [{"action": "escalate", "reason": "gpt review failed on a high-risk task"}]},
+
+    {"on": {"on": "result", "verdict": "fix", "fix_count_gt2": true}, "do": [{"action": "escalate", "reason": "more than two fix rounds"}]},
+    {"on": {"on": "result", "verdict": "fix"}, "do": [{"action": "wake", "to": "author", "with": "result file"}]},
+    {"on": {"on": "result", "verdict": "pass"}, "do": [{"action": "pass_check", "then": {"plan": "launch impl", "impl": "ask_user pr-go head"}}]},
+
+    {"on": {"on": "answer", "what": "pr-go", "value": "go"}, "do": [{"action": "wake", "to": "impl", "text": "open the PR for <head>", "check_head": true}]},
+    {"on": {"on": "answer", "what": "pr-go"}, "do": []},
+    {"on": {"on": "answer", "what": "no-cross", "value": "yes"}, "do": [{"action": "pass_check"}]},
+    {"on": {"on": "answer"}, "do": [{"action": "wake", "to": "asker"}]},
+    {"on": {"on": "pr-event"}, "do": [{"action": "wake", "to": "impl"}]},
+    {"on": {"on": "wake"}, "do": [{"action": "wake", "to": "task"}]},
+    {"on": {"on": "merged", "next_pr": true}, "do": [{"action": "wake", "to": "impl"}]},
+    {"on": {"on": "merged"}, "do": [{"action": "close_note", "to": "chief"}]},
+
+    {"on": {"on": "idle-done", "state": "active", "nudged": false}, "do": [{"action": "wake", "text": "write STATE, then ws wait or ws request"}], "note": "active, session done, 10 min after the last line"},
+    {"on": {"on": "idle-done", "state": "active", "nudged": true}, "do": [{"action": "escalate", "reason": "no progress after a nudge"}]},
+    {"on": {"on": "limit-reset", "state": "stopped-limit"}, "do": [{"action": "wake"}], "note": "after the reset time (30 min when unknown); switching model is chief's ws relaunch --model"},
+    {"on": {"on": "stop", "reason": "operator"}, "do": [], "note": "ws stop by chief or an operator, confirmed by claude stop rc 0; a failed stop is written with reason failure"},
+    {"on": {"on": "stop", "reason": ["failure", "unknown"]}, "do": [{"action": "escalate", "reason": "session stopped by a failure"}]},
+    {"on": {"on": "stop", "reason": "limit"}, "do": []},
+    {"on": {"on": "reserved-stuck"}, "do": [{"action": "escalate", "reason": "reserved session blocked or done for 10 min"}]},
+    {"on": {"on": "waiting"}, "do": [], "note": "waiting(rig|ci|merge|user) never wakes itself; chief's ws event add or ws answer is the event"},
+
+    {"on": {"on": ["no-ack-3", "path-overlap", "no-recipient", "result-header-unreadable", "gpt-model-differs", "session-list-suspect", "stop-unconfirmed", "effect-unclear", "ledger-broken"]}, "do": [{"action": "escalate"}]}
+  ]
+}

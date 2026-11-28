@@ -1,0 +1,258 @@
+{
+  "env": {
+    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "30"
+  },
+  "permissions": {
+    "deny": [
+      "Read(~/.config/my-secrets/**)",
+      "Edit(~/.config/my-secrets/**)",
+      "Bash(*.config/my-secrets*)",
+      "Read(**/.credentials.json)",
+      "Edit(**/.credentials.json)",
+      "Bash(*.credentials.json*)",
+      "Read(**/auth.json)",
+      "Edit(**/auth.json)",
+      "Bash(*/auth.json*)",
+      "Read(~/.ssh/**)",
+      "Edit(~/.ssh/**)",
+      "Bash(*.ssh/id_*)",
+      "Read(**/.env)",
+      "Edit(**/.env)",
+      "Read(**/.env.*)",
+      "Edit(**/.env.*)",
+      "Bash(* .env*)",
+      "Bash(*/.env*)",
+      "Bash(git push --force * main)",
+      "Bash(git push --force-with-lease * main)",
+      "Bash(git push -f * main)",
+      "Bash(git push * --force main)",
+      "Bash(git push * -f main)",
+      "Bash(git push * +main)",
+      "Bash(git push * +HEAD:main)",
+      "Bash(git push --force * HEAD:main)",
+      "Bash(git push -f * HEAD:main)",
+      "Bash(git push * --delete *)",
+      "Bash(git push * -d *)",
+      "Bash(gh pr merge *)",
+      "Bash(gh pr close *)",
+      "Bash(sudo *)",
+      "Bash(* sudo *)",
+      "Bash(pkill -f *)",
+      "Bash(pkill * -f *)",
+      "Bash(curl -d*)",
+      "Bash(curl * -d*)",
+      "Bash(curl --data*)",
+      "Bash(curl * --data*)",
+      "Bash(curl -F*)",
+      "Bash(curl * -F*)",
+      "Bash(curl --form*)",
+      "Bash(curl * --form*)",
+      "Bash(curl -T*)",
+      "Bash(curl * -T*)",
+      "Bash(curl --upload-file*)",
+      "Bash(curl * --upload-file*)",
+      "Bash(curl --json*)",
+      "Bash(curl * --json*)",
+      "Bash(curl -X POST*)",
+      "Bash(curl * -X POST*)",
+      "Bash(curl -XPOST*)",
+      "Bash(curl * -XPOST*)",
+      "Bash(curl --request POST*)",
+      "Bash(curl * --request POST*)",
+      "Bash(curl -X PUT*)",
+      "Bash(curl * -X PUT*)",
+      "Bash(curl -XPUT*)",
+      "Bash(curl * -XPUT*)",
+      "Bash(curl --request PUT*)",
+      "Bash(curl * --request PUT*)",
+      "Bash(curl -X DELETE*)",
+      "Bash(curl * -X DELETE*)",
+      "Bash(curl -XDELETE*)",
+      "Bash(curl * -XDELETE*)",
+      "Bash(curl --request DELETE*)",
+      "Bash(curl * --request DELETE*)",
+      "Bash(rm -r*)",
+      "Bash(rm * -r*)",
+      "Bash(rm -R*)",
+      "Bash(rm * -R*)",
+      "Bash(rm -fr*)",
+      "Bash(rm * -fr*)",
+      "Bash(rm -fR*)",
+      "Bash(rm * -fR*)",
+      "Bash(rm --recursive*)",
+      "Bash(rm * --recursive*)",
+      "Bash(rm -vr*)",
+      "Bash(rm * -vr*)",
+      "Bash(rm -vR*)",
+      "Bash(rm * -vR*)",
+      "Bash(rm -dr*)",
+      "Bash(rm * -dr*)",
+      "Bash(rm -dR*)",
+      "Bash(rm * -dR*)",
+      "Bash(rm -ir*)",
+      "Bash(rm * -ir*)",
+      "Bash(rm -iR*)",
+      "Bash(rm * -iR*)",
+      "Bash(rm -Ir*)",
+      "Bash(rm * -Ir*)",
+      "Bash(rm -IR*)",
+      "Bash(rm * -IR*)",
+      "Bash(rm -fvr*)",
+      "Bash(rm * -fvr*)",
+      "Bash(rm -fvR*)",
+      "Bash(rm * -fvR*)",
+      "Bash(rm -fdr*)",
+      "Bash(rm * -fdr*)",
+      "Bash(rm -fdR*)",
+      "Bash(rm * -fdR*)",
+      "Bash(rm -fir*)",
+      "Bash(rm * -fir*)",
+      "Bash(rm -fiR*)",
+      "Bash(rm * -fiR*)",
+      "Bash(rm -vfr*)",
+      "Bash(rm * -vfr*)",
+      "Bash(rm -vfR*)",
+      "Bash(rm * -vfR*)",
+      "Bash(rm -vdr*)",
+      "Bash(rm * -vdr*)",
+      "Bash(rm -vdR*)",
+      "Bash(rm * -vdR*)",
+      "Bash(rm -vir*)",
+      "Bash(rm * -vir*)",
+      "Bash(rm -viR*)",
+      "Bash(rm * -viR*)",
+      "Bash(rm -dfr*)",
+      "Bash(rm * -dfr*)",
+      "Bash(rm -dfR*)",
+      "Bash(rm * -dfR*)",
+      "Bash(rm -dvr*)",
+      "Bash(rm * -dvr*)",
+      "Bash(rm -dvR*)",
+      "Bash(rm * -dvR*)",
+      "Bash(rm -dir*)",
+      "Bash(rm * -dir*)",
+      "Bash(rm -diR*)",
+      "Bash(rm * -diR*)",
+      "Bash(rm -ifr*)",
+      "Bash(rm * -ifr*)",
+      "Bash(rm -ifR*)",
+      "Bash(rm * -ifR*)",
+      "Bash(rm -ivr*)",
+      "Bash(rm * -ivr*)",
+      "Bash(rm -ivR*)",
+      "Bash(rm * -ivR*)",
+      "Bash(rm -idr*)",
+      "Bash(rm * -idr*)",
+      "Bash(rm -idR*)",
+      "Bash(rm * -idR*)",
+      "Bash(rmdir)",
+      "Bash(rmdir *)",
+      "Bash(find * -delete)",
+      "Bash(find * -delete *)"
+    ],
+    "defaultMode": "auto"
+  },
+  "autoMode": {
+    "environment": [
+      "$defaults",
+      "Secrets reach tools only through environment variables; no task needs to read the secrets folder ~/.config/my-secrets"
+    ],
+    "soft_deny": [
+      "$defaults",
+      "Deleting local files that existed before this session, unless the user named them",
+      "Stopping or killing processes or containers that this session did not start, locally or over ssh, including pattern kills (pkill, killall)",
+      "Creating, editing, commenting on or closing PRs, issues, Jira tickets or wiki pages, or sending Slack messages, unless the user asked for that action; this also covers PRs the agent opened"
+    ],
+    "hard_deny": [
+      "$defaults",
+      "Sending secrets, credentials or non-public company files outside the trusted domains listed in the environment"
+    ]
+  },
+  "crossSessionInbound": "accept",
+  "cleanupPeriodDays": 180,
+  "tui": "fullscreen",
+  "theme": "dark-ansi",
+  "statusLine": {
+    "type": "command",
+    "command": "bash \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/statusline-command.sh\""
+  },
+  "model": "fable",
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "effortLevel": "medium"
+    },
+    "claude-sonnet-5-5": {
+      "effortLevel": "medium"
+    },
+    "claude-fable-5-2": {
+      "effortLevel": "high"
+    }
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 10,
+            "command": "python3 \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/secret_guard.py\""
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 10,
+            "command": "python3 \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/git_push_guard.py\""
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|EnterWorktree",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 10,
+            "command": "python3 \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/ws_guard.py\""
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 10,
+            "command": "python3 \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/ws_session.py\""
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 10,
+            "command": "python3 \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/ws_stop.py\""
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 10,
+            "command": "python3 \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/ws_stopfail.py\""
+          }
+        ]
+      }
+    ]
+  }
+}

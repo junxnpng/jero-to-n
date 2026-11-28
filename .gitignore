@@ -1,0 +1,10 @@
+# build output (tools/merge.py)
+/dist/
+/dist.old/
+/.dist.build.*/
+# local noise
+.DS_Store
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/

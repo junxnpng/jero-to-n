@@ -1,0 +1,22 @@
+{
+  "enabled": false,
+  "data_root": "~/ws-data",
+  "work_root": "~/workstream",
+  "rehearsal_roots": ["~/tmp/ws-rehearsal/work"],
+  "operators": ["<session id of the current chief, during the switch only>"],
+  "board_path": "~/chief/board.jsonl",
+  "claude_bin": "~/.local/bin/claude",
+  "gpt_tools": "~/workstream/tools",
+  "gpt_root": "~/workstream",
+  "gpt_session": "gpt-rv",
+  "slots": {"plans": 2, "claude": 3},
+  "launch_extra_args": [],
+  "limit_floor_pct": 15,
+  "roles": {
+    "chief": {"cwd": "~/chief", "write": ["~/chief", "~/workstream/roles", "~/workstream/rules"]},
+    "plan": {"write": ["~/workstream/docs/plans"]},
+    "idea": {"write": ["~/workstream/docs/design"]},
+    "probe": {"write": ["~/workstream/codemap"]},
+    "web": {"write": ["~/vault"]}
+  }
+}
