@@ -102,6 +102,15 @@ n="--allow-real-home links the real home"
 run bash link.sh --allow-real-home --claude "$H/.claude"
 if [ "$RC" -eq 0 ] && [ -L "$H/.claude/settings.json" ]; then ok "$n"; else no "$n"; fi
 
+n="--entries-from plans against a build made elsewhere and works with --check only"
+python3 tools/merge.py --out "$TMP/elsewhere" >/dev/null
+echo extra > "$TMP/elsewhere/.claude/extra.txt"
+run bash link.sh --check --entries-from "$TMP/elsewhere" --claude "$T"
+plan_ok=0
+if [ "$RC" -eq 1 ] && [ "$OUT" = "missing: $T/extra.txt" ]; then plan_ok=1; fi
+run bash link.sh --entries-from "$TMP/elsewhere" --claude "$T"
+if [ "$plan_ok" -eq 1 ] && [ "$RC" -eq 2 ] && [ ! -e "$T/extra.txt" ]; then ok "$n"; else no "$n"; fi
+
 # --- rebuild -----------------------------------------------------------------------------
 n="a link whose dist entry is gone is removed as stale; other links stay"
 rm jun-harness/claude/agents/ws-web.md

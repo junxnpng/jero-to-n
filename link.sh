@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Link Claude Code / Codex config folders to this repo's dist/. Each part is independent.
-# Usage: ./link.sh [--check] [--allow-real-home] [--claude DIR] [--codex DIR] [--agents-skills PATH] [<home>]
+# Usage: ./link.sh [--check [--entries-from BUILD]] [--allow-real-home] [--claude DIR] [--codex DIR]
+#                  [--agents-skills PATH] [<home>]
 #   --claude DIR          DIR/<entry> -> dist/.claude/<entry>, one link per top-level entry
 #                         (DIR = the folder Claude Code reads: ~/.claude or $CLAUDE_CONFIG_DIR);
 #                         skills/ is a real folder with one link per skill, because the tool
@@ -16,6 +17,9 @@
 # i.e. DIR/<name> -> dist/<same folder>/<name> whose entry dist no longer has. Any other link
 # (a hand-made alias, even one into this dist/) is never touched.
 # --check   change nothing (not even a folder); list missing, wrong or stale links; exit 1 if any.
+# --entries-from BUILD   with --check only: take the entry list from BUILD (a build made
+#           elsewhere with tools/merge.py --out BUILD) while links still have to point into
+#           dist/. This shows what linking would do after the next build without touching dist/.
 # Refuses (exit 1): a DIR or PATH parent that is itself a symlink, and any target that resolves
 # to a real home or into its .claude, .codex or .agents, unless --allow-real-home (cut-over
 # only); --check skips that home refusal because it changes nothing. Real homes: $HOME, the passwd home, and the folders in $AI_TOOLS_PROTECT_HOMES
@@ -23,15 +27,18 @@
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 DIST="$REPO/dist"
-CHECK=0 REAL_OK=0 CLAUDE="" CODEX="" AGENTS=""
-usage() { echo "usage: $0 [--check] [--allow-real-home] [--claude DIR] [--codex DIR] [--agents-skills PATH] [<home>]" >&2; exit 2; }
+CHECK=0 REAL_OK=0 CLAUDE="" CODEX="" AGENTS="" ENTRIES=""
+usage() { echo "usage: $0 [--check [--entries-from BUILD]] [--allow-real-home] [--claude DIR] [--codex DIR] [--agents-skills PATH] [<home>]" >&2; exit 2; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --check) CHECK=1 ;;
     --allow-real-home) REAL_OK=1 ;;
-    --claude|--codex|--agents-skills)
+    --claude|--codex|--agents-skills|--entries-from)
       [ $# -ge 2 ] && [ -n "$2" ] || usage
-      case "$1" in --claude) CLAUDE="$2" ;; --codex) CODEX="$2" ;; *) AGENTS="$2" ;; esac
+      case "$1" in
+        --claude) CLAUDE="$2" ;; --codex) CODEX="$2" ;; --agents-skills) AGENTS="$2" ;;
+        *) ENTRIES="$2" ;;
+      esac
       shift ;;
     -*) echo "unknown option $1" >&2; usage ;;
     *)
@@ -41,7 +48,13 @@ while [ $# -gt 0 ]; do
   shift
 done
 [ -n "$CLAUDE$CODEX$AGENTS" ] || usage
-[ -f "$DIST/MANIFEST" ] || { echo "link: $DIST/MANIFEST missing; run ./update.sh first" >&2; exit 1; }
+SRC="$DIST"  # where the entry list is read; links always point into $DIST
+if [ -n "$ENTRIES" ]; then
+  [ "$CHECK" -eq 1 ] || { echo "link: --entries-from works with --check only" >&2; exit 2; }
+  [ -d "$ENTRIES" ] || { echo "link: $ENTRIES is not a folder" >&2; exit 1; }
+  SRC="$(cd "$ENTRIES" && pwd -P)"
+fi
+[ -f "$SRC/MANIFEST" ] || { echo "link: $SRC/MANIFEST missing; build first (./setup.sh, or tools/merge.py --out dist)" >&2; exit 1; }
 
 abspath() { case "$1" in /*) printf '%s\n' "${1%/}" ;; *) printf '%s/%s\n' "$PWD" "${1%/}" ;; esac; }
 physical() {  # the folder's name on disk: no symlinks, and the stored spelling on a
@@ -100,23 +113,23 @@ add_dir() {  # $1 = folder to fill, $2 = dist subfolder
   while IFS= read -r -d '' e; do
     e="${e##*/}"
     [ "$e" != .DS_Store ] || continue  # Finder metadata, never an entry
-    if [ -d "$DIST/$2/$e" ] && [ ! -L "$DIST/$2/$e" ] && [[ " ${PER_ENTRY[*]} " == *" $e "* ]]; then
+    if [ -d "$SRC/$2/$e" ] && [ ! -L "$SRC/$2/$e" ] && [[ " ${PER_ENTRY[*]} " == *" $e "* ]]; then
       add_dir "$dir/$e" "$2/$e"
       continue
     fi
     LINKS+=("$dir/$e"); DESTS+=("$DIST/$2/$e")
-  done < <(find "$DIST/$2" -mindepth 1 -maxdepth 1 -print0 | sort -z)
+  done < <(find "$SRC/$2" -mindepth 1 -maxdepth 1 -print0 | sort -z)
 }
 if [ -n "$CLAUDE" ]; then
-  [ -d "$DIST/.claude" ] || refuse "$DIST/.claude missing (nothing generated for Claude yet)"
+  [ -d "$SRC/.claude" ] || refuse "$SRC/.claude missing (nothing generated for Claude yet)"
   add_dir "$CLAUDE" .claude
 fi
 if [ -n "$CODEX" ]; then
-  [ -d "$DIST/.codex" ] || refuse "$DIST/.codex missing"
+  [ -d "$SRC/.codex" ] || refuse "$SRC/.codex missing"
   add_dir "$CODEX" .codex
 fi
 if [ -n "$AGENTS" ]; then
-  [ -d "$DIST/.agents/skills" ] || refuse "$DIST/.agents/skills missing (no skill has the codex target)"
+  [ -d "$SRC/.agents/skills" ] || refuse "$SRC/.agents/skills missing (no skill has the codex target)"
   guard "$AGENTS"
   LINKS+=("$(abspath "$AGENTS")"); DESTS+=("$DIST/.agents/skills")
 fi
