@@ -9,7 +9,7 @@
 #   --apply            build dist/ (tools/merge.py), then link DIR/<entry> -> dist/.claude/<entry>
 #                      (link.sh: one link per entry; nothing is overwritten).
 #   --backup-existing  with --apply: a file, folder or foreign link that is in the way of a link
-#                      is moved to DIR/backups/before-link-<time>/ first. Without this option
+#                      is moved to DIR/link-backups/<time>/ first. Without this option
 #                      such an entry stops the run before anything is changed.
 #   --reset-dist       with --apply: a dist/ that was changed after its build (a hand edit, or a
 #                      tool that saved settings through the settings.json link) is moved to
@@ -22,7 +22,10 @@
 # Works on Linux and macOS.
 set -euo pipefail
 
-REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+# env pwd: the name on disk (bash's own pwd keeps the typed spelling on a case-insensitive
+# file system, and every link holds this path).
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && env pwd -P)"
+export PYTHONDONTWRITEBYTECODE=1  # a dry run writes nothing, not even tools/__pycache__
 APPLY=0 CHECK=0 BACKUP=0 RESET=0 CLAUDE="${CLAUDE_CONFIG_DIR:-}"
 usage() {
   echo "usage: $0 [--check] [--claude DIR]" >&2
@@ -57,7 +60,9 @@ command -v "$PY" >/dev/null 2>&1 || { echo "setup: $PY not found" >&2; exit 1; }
 
 DIST="$REPO/dist"
 STAMP="$(date +%Y%m%d-%H%M%S)"
-TMP="$(cd "$(mktemp -d)" && pwd -P)"
+TMP="$(mktemp -d)"  # on its own line: a failure stops the script here
+if [ -z "$TMP" ] || [ ! -d "$TMP" ]; then echo "setup: mktemp gave no folder" >&2; exit 1; fi
+TMP="$(cd "$TMP" && env pwd -P)"
 trap 'rm -rf -- "$TMP"' EXIT
 indent() { sed 's/^/  /'; }
 
@@ -88,7 +93,20 @@ while IFS= read -r line; do
   case "$line" in
     "missing: "*|"stale: "*) link_todo=$((link_todo + 1)) ;;
     "not a link: "*) conflicts+=("${line#not a link: }") ;;
-    "wrong: "*) p="${line#wrong: }"; conflicts+=("${p%% -> *}") ;;
+    "not a folder: "*) conflicts+=("${line#not a folder: }") ;;
+    "wrong: "*)
+      # "wrong: <link> -> <its target> (want <dest>)": a name may hold " -> " itself, so
+      # take the split that names a link whose target gives back exactly this line.
+      rest="${line#wrong: }" p="" found=""
+      while case "$rest" in *" -> "*) true ;; *) false ;; esac; do
+        p="$p${rest%%" -> "*}"
+        rest="${rest#*" -> "}"
+        if [ -L "$p" ]; then
+          case "$line" in "wrong: $p -> $(readlink "$p") (want "*) found="$p"; break ;; esac
+        fi
+        p="$p -> "
+      done
+      if [ -n "$found" ]; then conflicts+=("$found"); else link_error=1; fi ;;
     "link --check: ok"*|"") ;;
     *) link_error=1 ;;
   esac
@@ -120,7 +138,7 @@ esac
 if [ "$link_rc" -eq 0 ]; then echo "setup: links are in place"
 else
   pending=1
-  echo "setup: links to make, replace (wrong, not a link) or remove (stale):"
+  echo "setup: links to make, entries in the way (wrong, not a link, not a folder), links to remove (stale):"
   printf '%s\n' "$link_out" | indent
 fi
 
@@ -145,10 +163,10 @@ fi
 if [ "${#conflicts[@]}" -gt 0 ] && [ "$BACKUP" -eq 0 ]; then
   echo "setup: refused, nothing changed: ${#conflicts[@]} existing entr(y/ies) in the way (listed above)." >&2
   echo "  Move them away, or run with --backup-existing to move them to" >&2
-  echo "  $CLAUDE/backups/before-link-<time>/." >&2
+  echo "  $CLAUDE/link-backups/<time>/." >&2
   exit 1
 fi
-BACKUP_DIR="$CLAUDE/backups/before-link-$STAMP"
+BACKUP_DIR="$CLAUDE/link-backups/$STAMP"
 REPLACED="$REPO/dist.replaced-$STAMP"
 if [ "${#conflicts[@]}" -gt 0 ]; then
   if [ -e "$BACKUP_DIR" ] || [ -L "$BACKUP_DIR" ]; then
@@ -173,17 +191,26 @@ if [ "$dist_state" = edited ]; then
   echo "setup: moved the changed dist/ to $REPLACED"
 fi
 "$PY" "$REPO/tools/merge.py" --repo "$REPO" --out "$DIST"
+moved=()
 if [ "${#conflicts[@]}" -gt 0 ]; then
   for p in "${conflicts[@]}"; do
     rel="${p#"$CLAUDE"/}"
     mkdir -p "$BACKUP_DIR/$(dirname "$rel")"
     mv -- "$p" "$BACKUP_DIR/$rel"
+    moved+=("$rel")
     echo "setup: moved $p -> $BACKUP_DIR/$rel"
   done
 fi
 if ! bash "$REPO/link.sh" --allow-real-home --claude "$CLAUDE"; then
-  echo "setup: linking failed after the build" >&2
-  if [ "${#conflicts[@]}" -gt 0 ]; then echo "  moved entries are in $BACKUP_DIR" >&2; fi
+  echo "setup: linking failed after the build; links printed above as \"linked:\" were made" >&2
+  for rel in ${moved[@]+"${moved[@]}"}; do  # put back what was moved, where its place is still free
+    if [ ! -e "$CLAUDE/$rel" ] && [ ! -L "$CLAUDE/$rel" ]; then
+      mv -- "$BACKUP_DIR/$rel" "$CLAUDE/$rel"
+      echo "setup: moved back $CLAUDE/$rel" >&2
+    else
+      echo "setup: $CLAUDE/$rel is taken now; its old entry stays in $BACKUP_DIR/$rel" >&2
+    fi
+  done
   exit 1
 fi
 bash "$REPO/link.sh" --check --claude "$CLAUDE"

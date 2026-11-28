@@ -11,8 +11,11 @@
 # Mirrored:     jun-harness/, jun-skills/ (deletions included) and skills.list (jun-scripts/).
 # Not mirrored: link.sh and tools/. This repo keeps its own versions (they also run on macOS).
 #               When the relay's versions change, every run says so until --scripts-seen.
+# Files that git ignores in the mirrored folders (a .venv, caches) are left alone: they are
+# not sources, and git could not bring them back.
 # Checked before anything is written:
-#   - the relay holds all three sources (a half-synced vault never deletes files here);
+#   - the relay holds its three folders and their key files. This catches a vault that is
+#     not synced at all, not every half-synced one: read the dry run's "deleting" lines;
 #   - no relay file holds a secret (the shapes of this repo's
 #     jun-harness/claude/hooks/secret_guard.py); this repo is public;
 #   - with --apply: the mirrored paths have no uncommitted change, so one command undoes a
@@ -22,7 +25,8 @@
 # Needs bash 3.2 or later, python3, rsync and git. Works on Linux and macOS.
 set -euo pipefail
 
-REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && env pwd -P)"
+export PYTHONDONTWRITEBYTECODE=1  # a dry run writes nothing, not even a bytecode cache
 MODE=dry RELAY="${JERO_RELAY:-}"
 usage() {
   echo "usage: $0 [--apply | --scripts-diff | --scripts-seen] [--relay DIR]" >&2
@@ -129,18 +133,52 @@ then
 fi
 
 # --- plan ----------------------------------------------------------------------------------
+TMP="$(mktemp -d)"  # on its own line: a failure stops the script here
+if [ -z "$TMP" ] || [ ! -d "$TMP" ]; then echo "sync: mktemp gave no folder" >&2; exit 1; fi
+TMP="$(cd "$TMP" && env pwd -P)"
+trap 'rm -rf -- "$TMP"' EXIT
+IN_GIT=0
+if git -C "$REPO" rev-parse --show-toplevel >/dev/null 2>&1; then IN_GIT=1; fi
+
+excludes_for() {  # $1 = mirrored folder: write $TMP/excl.$1, one rsync pattern per ignored path
+  : > "$TMP/excl.$1"
+  [ "$IN_GIT" -eq 1 ] || return 0
+  git -C "$REPO" ls-files -z --others --ignored --exclude-standard --directory -- "$1" > "$TMP/ign.$1"
+  "$PY" - "$1" "$TMP/ign.$1" > "$TMP/excl.$1" <<'PYEOF'
+import sys
+d = sys.argv[1]
+with open(sys.argv[2], "rb") as f:
+    raw = f.read()
+for item in raw.split(b"\0"):
+    if not item:
+        continue
+    rel = item.decode("utf-8", errors="surrogateescape")[len(d):]  # "/sub/.venv/": anchored
+    if any(c in rel for c in "*?[\\\n"):
+        sys.stderr.write(f"sync: refused: an ignored path holds a pattern character: {d}{rel!r}\n")
+        sys.exit(1)
+    print(rel)
+PYEOF
+}
+
 RSYNC=(rsync -rltc --delete --exclude .DS_Store --exclude __pycache__ --exclude '*.pyc'
   --exclude .pytest_cache)
 changes=0
-plan="$(
-  for d in "${DIRS[@]}"; do
-    # itemized lines that start with "." only say that a time stamp differs
-    "${RSYNC[@]}" -n -i "$RELAY/$d/" "$REPO/$d/" | grep -v '^\.' | sed "s|^\([^ ]*\) |\1 $d/|" || true
-  done
-)"
+: > "$TMP/plan"
+for d in "${DIRS[@]}"; do
+  excludes_for "$d"
+  if ! "${RSYNC[@]}" --exclude-from "$TMP/excl.$d" -n -i "$RELAY/$d/" "$REPO/$d/" \
+    > "$TMP/items" 2> "$TMP/rsync.err"; then
+    echo "sync: rsync failed for $d; nothing changed" >&2
+    sed 's/^/  /' "$TMP/rsync.err" >&2
+    exit 1
+  fi
+  # Itemized lines that start with "." only say that a time stamp differs. GNU rsync puts
+  # several blanks after "*deleting", openrsync one.
+  { grep -v '^\.' "$TMP/items" || true; } | sed -E "s|^([^ ]+) +|\\1 $d/|" >> "$TMP/plan"
+done
 list_change=0
 if ! cmp -s "$RELAY/jun-scripts/skills.list" "$REPO/skills.list"; then list_change=1; fi
-if [ -n "$plan" ]; then changes=1; printf '%s\n' "$plan"; fi
+if [ -s "$TMP/plan" ]; then changes=1; cat "$TMP/plan"; fi
 if [ "$list_change" -eq 1 ]; then changes=1; echo ">f skills.list"; fi
 
 seen=""
@@ -157,7 +195,7 @@ if [ "$MODE" = dry ]; then
 fi
 
 # --- apply ---------------------------------------------------------------------------------
-if ! git -C "$REPO" rev-parse --show-toplevel >/dev/null 2>&1; then
+if [ "$IN_GIT" -eq 0 ]; then
   echo "sync: refused: $REPO is not a git work tree (a sync is undone with git)" >&2; exit 1
 fi
 dirty="$(git -C "$REPO" status --porcelain -- "${DIRS[@]}" skills.list)"
@@ -167,8 +205,7 @@ if [ -n "$dirty" ]; then
   exit 1
 fi
 for d in "${DIRS[@]}"; do
-  mkdir -p "$REPO/$d"
-  "${RSYNC[@]}" "$RELAY/$d/" "$REPO/$d/"
+  "${RSYNC[@]}" --exclude-from "$TMP/excl.$d" "$RELAY/$d/" "$REPO/$d/"
 done
 if [ "$list_change" -eq 1 ]; then cp "$RELAY/jun-scripts/skills.list" "$REPO/skills.list"; fi
 for d in "${DIRS[@]}"; do

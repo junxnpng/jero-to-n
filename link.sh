@@ -11,8 +11,9 @@
 #   <home>                shorthand for --claude <home>/.claude --codex <home>/.codex
 #                         --agents-skills <home>/.agents/skills
 # Per-entry links keep each tool's runtime state (sessions, history, caches) in DIR.
-# Everything is planned first: if any link cannot be made (an existing file, or a link that
-# points elsewhere), all problems are listed and nothing is changed. Nothing is overwritten.
+# Everything is planned first: if any link cannot be made (an existing file, a link that
+# points elsewhere, or a file where a folder is needed), all problems are listed and nothing
+# is changed. Nothing is overwritten.
 # Stale links are reported, and removed when linking: only links this script would have made,
 # i.e. DIR/<name> -> dist/<same folder>/<name> whose entry dist no longer has. Any other link
 # (a hand-made alias, even one into this dist/) is never touched.
@@ -25,7 +26,9 @@
 # only); --check skips that home refusal because it changes nothing. Real homes: $HOME, the passwd home, and the folders in $AI_TOOLS_PROTECT_HOMES
 # (colon-separated; it can only add protection).
 set -euo pipefail
-REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+# env pwd: the name on disk (bash's own pwd keeps the typed spelling on a case-insensitive
+# file system, and every link holds this path).
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && env pwd -P)"
 DIST="$REPO/dist"
 CHECK=0 REAL_OK=0 CLAUDE="" CODEX="" AGENTS="" ENTRIES=""
 usage() { echo "usage: $0 [--check [--entries-from BUILD]] [--allow-real-home] [--claude DIR] [--codex DIR] [--agents-skills PATH] [<home>]" >&2; exit 2; }
@@ -102,13 +105,14 @@ guard() {  # $1 = the folder (or link path) we will write in/at
   done
 }
 
-LINKS=() DESTS=() FILLED=() FILLED_SUB=()
+LINKS=() DESTS=() FILLED=() FILLED_SUB=() BLOCKED=()
 PER_ENTRY=(skills agents)  # dist subfolders linked one entry deeper (the tool, or older
                            # agent definitions linked from elsewhere, keep other items there)
 add_dir() {  # $1 = folder to fill, $2 = dist subfolder
   local dir e
   dir="$(abspath "$1")"
   guard "$dir"
+  if [ -e "$dir" ] && [ ! -d "$dir" ]; then BLOCKED+=("not a folder: $dir"); fi
   FILLED+=("$dir"); FILLED_SUB+=("$2")
   while IFS= read -r -d '' e; do
     e="${e##*/}"
@@ -149,7 +153,7 @@ for k in "${!FILLED[@]}"; do
   done < <(find "$dir" -mindepth 1 -maxdepth 1 -type l -print0)
 done
 
-todo=() problems=()
+todo=() problems=(${BLOCKED[@]+"${BLOCKED[@]}"})
 for i in "${!LINKS[@]}"; do
   l="${LINKS[$i]}" d="${DESTS[$i]}"
   if [ -L "$l" ] && [ "$(readlink "$l")" = "$d" ]; then continue; fi

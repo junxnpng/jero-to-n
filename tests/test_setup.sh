@@ -7,7 +7,9 @@
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-TMP="$(cd "$(mktemp -d)" && pwd -P)"
+TMP="$(mktemp -d)"  # on its own line: a failure stops the script here
+if [ -z "$TMP" ] || [ ! -d "$TMP" ]; then echo "mktemp gave no folder" >&2; exit 1; fi
+TMP="$(cd "$TMP" && env pwd -P)"
 trap 'rm -rf -- "$TMP"' EXIT
 
 W="$TMP/repo"            # copy of the work tree, made a git repo of its own below
@@ -58,9 +60,9 @@ n="the dry run names the option that is needed"
 run ./setup.sh --claude "$T"
 if [ "$RC" -eq 0 ] && has "./setup.sh --apply --backup-existing"; then ok "$n"; else no "$n"; fi
 
-n="--apply --backup-existing moves the file to backups/ and links everything"
+n="--apply --backup-existing moves the file to link-backups/ and links everything"
 run ./setup.sh --apply --backup-existing --claude "$T"
-moved="$(find "$T/backups" -name settings.json -type f 2>/dev/null | head -n 1)"
+moved="$(find "$T/link-backups" -name settings.json -type f 2>/dev/null | head -n 1 || true)"
 if [ "$RC" -eq 0 ] && has "setup: done" && [ -L "$T/settings.json" ] && [ -L "$T/hooks" ] \
   && [ -L "$T/skills/making-slides" ] && [ -L "$T/agents/ws-chief.md" ] \
   && [ -n "$moved" ] && [ "$(cat "$moved")" = '{"theme": "dark"}' ] \
@@ -146,6 +148,50 @@ if [ "$RC" -eq 0 ] && has "config folder $TMP/target/other" && [ ! -e "$TMP/targ
   ok "$n"
 else no "$n"; fi
 
+n="a failing mktemp stops the run and removes nothing"
+mkdir -p "$TMP/stub"
+printf '#!/bin/sh\nexit 1\n' > "$TMP/stub/mktemp"
+chmod +x "$TMP/stub/mktemp"
+run env PATH="$TMP/stub:$PATH" ./setup.sh --claude "$T"
+if [ "$RC" -ne 0 ] && ! has "nothing changed. To do it" && [ -f "$W/setup.sh" ] && [ -d "$W/dist" ]; then
+  ok "$n"
+else no "$n"; fi
+
+n="a file where a folder is needed (DIR/skills) is in the way: refused whole, or moved"
+T3="$TMP/target3/.claude"
+mkdir -p "$T3"
+echo "not a folder" > "$T3/skills"
+run ./setup.sh --apply --claude "$T3"
+refused=0
+if [ "$RC" -eq 1 ] && has "not a folder: $T3/skills" && [ ! -e "$T3/settings.json" ] \
+  && [ ! -L "$T3/settings.json" ] && [ -f "$T3/skills" ]; then refused=1; fi
+run ./setup.sh --apply --backup-existing --claude "$T3"
+if [ "$refused" -eq 1 ] && [ "$RC" -eq 0 ] && [ -L "$T3/skills/making-slides" ] \
+  && [ -L "$T3/settings.json" ] && [ -n "$(find "$T3/link-backups" -name skills -type f)" ]; then
+  ok "$n"
+else no "$n"; fi
+
+if [ -d "$TMP/REPO" ]; then  # case-insensitive file system (macOS default)
+  n="the repo under another spelling of its name still sees its own links"
+  run "$TMP/REPO/setup.sh" --check --claude "$T"
+  if [ "$RC" -eq 0 ] && has "links are in place"; then ok "$n"; else no "$n"; fi
+else
+  echo "skip the other-spelling test (case-sensitive file system)"
+fi
+
+n="an entry name that holds ' -> ' does not move a different entry"
+T4="$TMP/target4/.claude"
+mkdir -p "$T4"
+echo odd > "jun-harness/claude/notes -> old.txt"
+echo "keep me" > "$T4/notes"
+ln -s /nonexistent "$T4/notes -> old.txt"
+run ./setup.sh --apply --backup-existing --claude "$T4"
+if [ "$RC" -eq 0 ] && [ -f "$T4/notes" ] && [ ! -L "$T4/notes" ] && [ "$(cat "$T4/notes")" = "keep me" ] \
+  && [ "$(readlink "$T4/notes -> old.txt")" = "$W/dist/.claude/notes -> old.txt" ]; then
+  ok "$n"
+else no "$n"; fi
+rm "jun-harness/claude/notes -> old.txt"
+
 # --- sync-from-vault.sh ------------------------------------------------------------------
 "${GIT[@]}" add -A
 "${GIT[@]}" commit -q -m "state after the setup tests"
@@ -186,6 +232,26 @@ if [ "$RC" -eq 0 ] && grep -q "A rule from work" jun-harness/AGENTS.md \
   && [ -z "$("${GIT[@]}" status --porcelain -- link.sh tools setup.sh)" ]; then
   ok "$n"
 else no "$n"; fi
+
+n="sync leaves files alone that git ignores in the mirrored folders"
+"${GIT[@]}" add -A
+"${GIT[@]}" commit -q -m synced-1
+mkdir -p jun-skills/making-slides/.venv
+echo local > jun-skills/making-slides/.venv/marker
+echo "- One more rule." >> "$R/jun-harness/AGENTS.md"
+run ./sync-from-vault.sh --apply --relay "$R"
+if [ "$RC" -eq 0 ] && grep -q "One more rule" jun-harness/AGENTS.md \
+  && [ "$(cat jun-skills/making-slides/.venv/marker)" = local ]; then
+  ok "$n"
+else no "$n"; fi
+
+n="sync stops when rsync fails"
+printf '#!/bin/sh\necho "rsync: made-up failure" >&2\nexit 23\n' > "$TMP/stub/rsync"
+chmod +x "$TMP/stub/rsync"
+mkdir -p "$TMP/stub2"
+mv "$TMP/stub/rsync" "$TMP/stub2/rsync"
+run env PATH="$TMP/stub2:$PATH" ./sync-from-vault.sh --relay "$R"
+if [ "$RC" -eq 1 ] && has "rsync failed" && ! has "already matches"; then ok "$n"; else no "$n"; fi
 
 n="sync --apply refuses while the mirrored paths have uncommitted changes"
 echo "- Another rule." >> "$R/jun-harness/AGENTS.md"

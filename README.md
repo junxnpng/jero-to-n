@@ -23,7 +23,7 @@ also needs `jq`.
   one link per skill or agent. Sessions, history and caches stay in `~/.claude`.
 - Nothing is overwritten. An entry that is in the way (a new install always has a
   `settings.json`) stops the run, or with `--backup-existing` is moved to
-  `~/.claude/backups/before-link-<time>/`.
+  `~/.claude/link-backups/<time>/`.
 - `--claude DIR` (or `CLAUDE_CONFIG_DIR`) names another config folder, for example a test one.
 - The links hold the absolute path of `dist/`. After moving this repo, run
   `./setup.sh --apply --backup-existing` again: the old links are moved to the backup folder.

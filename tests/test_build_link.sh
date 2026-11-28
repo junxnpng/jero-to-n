@@ -6,7 +6,9 @@
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-TMP="$(cd "$(mktemp -d)" && pwd -P)"
+TMP="$(mktemp -d)"  # on its own line: a failure stops the script here
+if [ -z "$TMP" ] || [ ! -d "$TMP" ]; then echo "mktemp gave no folder" >&2; exit 1; fi
+TMP="$(cd "$TMP" && env pwd -P)"
 trap 'rm -rf -- "$TMP"' EXIT
 
 W="$TMP/repo"            # copy of the work tree (no .git: sources are found by walking)
