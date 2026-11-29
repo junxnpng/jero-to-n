@@ -1,15 +1,22 @@
 #!/usr/bin/env bash
 # Link Claude Code / Codex config folders to this repo's dist/. Each part is independent.
 # Usage: ./link.sh [--check [--entries-from BUILD]] [--allow-real-home] [--claude DIR] [--codex DIR]
-#                  [--agents-skills PATH] [<home>]
+#                  [--agents-skills PATH] [--jflow-config PATH] [<home>]
 #   --claude DIR          DIR/<entry> -> dist/.claude/<entry>, one link per top-level entry
 #                         (DIR = the folder Claude Code reads: ~/.claude or $CLAUDE_CONFIG_DIR);
 #                         skills/ is a real folder with one link per skill, because the tool
 #                         keeps its own items there (Claude: skills/synced/)
 #   --codex DIR           DIR/<entry> -> dist/.codex/<entry>   (~/.codex or $CODEX_HOME)
 #   --agents-skills PATH  PATH -> dist/.agents/skills           (~/.agents/skills or <project>/.agents/skills)
+#   --jflow-config PATH   PATH -> dist/.claude/jflow/config.mac.json (~/.config/jflow/config.json).
+#                         This link is the switch of the jflow session structure: while it is
+#                         missing, the jflow hooks, the delivery tick and the status line do
+#                         nothing. The linked file is this repo's own config
+#                         (mac-harness/claude/jflow/config.mac.json), not the mirrored
+#                         jun-harness/claude/jflow/config.json. To turn jflow off, remove the link.
 #   <home>                shorthand for --claude <home>/.claude --codex <home>/.codex
-#                         --agents-skills <home>/.agents/skills
+#                         --agents-skills <home>/.agents/skills. The jflow config is never
+#                         part of it: jflow is turned on only by naming --jflow-config.
 # Per-entry links keep each tool's runtime state (sessions, history, caches) in DIR.
 # Everything is planned first: if any link cannot be made (an existing file, a link that
 # points elsewhere, or a file where a folder is needed), all problems are listed and nothing
@@ -21,25 +28,31 @@
 # --entries-from BUILD   with --check only: take the entry list from BUILD (a build made
 #           elsewhere with tools/merge.py --out BUILD) while links still have to point into
 #           dist/. This shows what linking would do after the next build without touching dist/.
-# Refuses (exit 1): a DIR or PATH parent that is itself a symlink, and any target that resolves
-# to a real home or into its .claude, .codex or .agents, unless --allow-real-home (cut-over
-# only); --check skips that home refusal because it changes nothing. Real homes: $HOME, the passwd home, and the folders in $AI_TOOLS_PROTECT_HOMES
+# Refuses (exit 1): a DIR or PATH parent that is itself a symlink, a path with .. below a
+# folder that does not exist yet, the same path named by two options, and any target that is
+# a real home or in its .claude, .codex, .agents or .config, unless --allow-real-home
+# (cut-over only); --check skips that home refusal because it changes nothing. A target is
+# compared both as typed and as it resolves, and the folder names without regard to case, so
+# a ~/.config that is a symlink, or ~/.Config on a case-insensitive file system, is refused
+# too. Real homes: $HOME, the passwd home, and the folders in $AI_TOOLS_PROTECT_HOMES
 # (colon-separated; it can only add protection).
 set -euo pipefail
 # env pwd: the name on disk (bash's own pwd keeps the typed spelling on a case-insensitive
 # file system, and every link holds this path).
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && env pwd -P)"
 DIST="$REPO/dist"
-CHECK=0 REAL_OK=0 CLAUDE="" CODEX="" AGENTS="" ENTRIES=""
-usage() { echo "usage: $0 [--check [--entries-from BUILD]] [--allow-real-home] [--claude DIR] [--codex DIR] [--agents-skills PATH] [<home>]" >&2; exit 2; }
+JFLOW_SRC=.claude/jflow/config.mac.json  # this repo's own jflow config, as built into dist/
+CHECK=0 REAL_OK=0 CLAUDE="" CODEX="" AGENTS="" JFLOWCONF="" ENTRIES=""
+usage() { echo "usage: $0 [--check [--entries-from BUILD]] [--allow-real-home] [--claude DIR] [--codex DIR] [--agents-skills PATH] [--jflow-config PATH] [<home>]" >&2; exit 2; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --check) CHECK=1 ;;
     --allow-real-home) REAL_OK=1 ;;
-    --claude|--codex|--agents-skills|--entries-from)
+    --claude|--codex|--agents-skills|--jflow-config|--entries-from)
       [ $# -ge 2 ] && [ -n "$2" ] || usage
       case "$1" in
         --claude) CLAUDE="$2" ;; --codex) CODEX="$2" ;; --agents-skills) AGENTS="$2" ;;
+        --jflow-config) JFLOWCONF="$2" ;;
         *) ENTRIES="$2" ;;
       esac
       shift ;;
@@ -50,7 +63,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-[ -n "$CLAUDE$CODEX$AGENTS" ] || usage
+[ -n "$CLAUDE$CODEX$AGENTS$JFLOWCONF" ] || usage
 SRC="$DIST"  # where the entry list is read; links always point into $DIST
 if [ -n "$ENTRIES" ]; then
   [ "$CHECK" -eq 1 ] || { echo "link: --entries-from works with --check only" >&2; exit 2; }
@@ -83,26 +96,47 @@ protected=()
 IFS=: read -r -a extra <<< "${AI_TOOLS_PROTECT_HOMES:-}"
 for h in "${HOME:-}" "$(passwd_home)" ${extra[@]+"${extra[@]}"}; do
   [ -n "$h" ] && [ -d "$h" ] || continue
-  protected+=("$(physical "$h")")
+  protected+=("$(physical "$h")" "${h%/}")  # the name on disk, and the name as given
 done
 refuse() { echo "link refused: $*" >&2; exit 1; }
-guard() {  # $1 = the folder (or link path) we will write in/at
-  local p r h
+guard() {  # $1 = the folder we will write in, or with $2 = link the link path we will make
+  local p r h c below
   p="$(abspath "$1")"
-  if [ -L "$p" ] && [ "$p" != "$(abspath "$AGENTS")" ]; then refuse "$p is a symlink; give the real folder"; fi
+  [ -n "$p" ] || refuse "/ cannot be a target"
+  if [ -L "$p" ] && [ "${2:-}" != link ]; then refuse "$p is a symlink; give the real folder"; fi
   if [ -L "$(dirname "$p")" ]; then refuse "$(dirname "$p") is a symlink; give the real folder"; fi
   # An existing folder is compared under its physical name: on a case-insensitive file
-  # system (macOS) ~/.CLAUDE is ~/.claude. A link path (--agents-skills) keeps its own name.
+  # system (macOS) ~/.CLAUDE is ~/.claude. A link path keeps its own name.
   if [ -d "$p" ] && [ ! -L "$p" ]; then r="$(resolve "$p")"
   else r="$(resolve "$(dirname "$p")")/$(basename "$p")"; fi
+  # A .. below a folder that does not exist yet stays in the path as text, so the path
+  # cannot be compared with a home: /home/me/new/../.config is /home/me/.config.
+  case "$r/" in *"/../"*) refuse "$p has .. below a folder that does not exist; give the plain path" ;; esac
   # --check writes nothing, so it may inspect a real home (plan 1-2); linking still refuses.
   if [ "$REAL_OK" -eq 1 ] || [ "$CHECK" -eq 1 ]; then return 0; fi
+  # Both names are compared: where the path resolves to (r), and the path as typed (p). With
+  # ~/.config a symlink to another place, r is outside the home, but the tool still reads
+  # the link through ~/.config. The folder names below the home are compared without regard
+  # to case: on a case-insensitive file system ~/.Config is ~/.config even before it exists.
   for h in ${protected[@]+"${protected[@]}"}; do
-    case "$r/" in
-      "$h/"|"$h/.claude/"*|"$h/.codex/"*|"$h/.agents/"*)
-        refuse "$p is in the real home $h (pass --allow-real-home at cut-over only)" ;;
-    esac
+    for c in "$r" "$p"; do
+      case "$c/" in
+        "$h/") below="" ;;
+        "$h/"*) below="$(printf '%s' "${c#"$h"/}" | tr '[:upper:]' '[:lower:]')" ;;
+        *) continue ;;
+      esac
+      case "$below/" in
+        /|.claude/*|.codex/*|.agents/*|.config/*)
+          refuse "$p is in the real home $h (pass --allow-real-home at cut-over only)" ;;
+      esac
+    done
   done
+}
+need_parent() {  # $1 = a link path: what exists above it must be folders, or mkdir -p fails
+  local d
+  d="$(dirname "$1")"
+  while [ ! -e "$d" ] && [ ! -L "$d" ]; do d="$(dirname "$d")"; done
+  if [ ! -d "$d" ]; then BLOCKED+=("not a folder: $d"); fi
 }
 
 LINKS=() DESTS=() FILLED=() FILLED_SUB=() BLOCKED=()
@@ -134,9 +168,23 @@ if [ -n "$CODEX" ]; then
 fi
 if [ -n "$AGENTS" ]; then
   [ -d "$SRC/.agents/skills" ] || refuse "$SRC/.agents/skills missing (no skill has the codex target)"
-  guard "$AGENTS"
+  guard "$AGENTS" link
+  need_parent "$(abspath "$AGENTS")"
   LINKS+=("$(abspath "$AGENTS")"); DESTS+=("$DIST/.agents/skills")
 fi
+if [ -n "$JFLOWCONF" ]; then
+  [ -f "$SRC/$JFLOW_SRC" ] || refuse "$SRC/$JFLOW_SRC missing (this build has no jflow config)"
+  guard "$JFLOWCONF" link
+  need_parent "$(abspath "$JFLOWCONF")"
+  LINKS+=("$(abspath "$JFLOWCONF")"); DESTS+=("$DIST/$JFLOW_SRC")
+fi
+for i in "${!LINKS[@]}"; do
+  for j in "${!LINKS[@]}"; do
+    if [ "$j" -gt "$i" ] && [ "${LINKS[$i]}" = "${LINKS[$j]}" ]; then
+      refuse "${LINKS[$i]} is named by two options"
+    fi
+  done
+done
 
 # Stale: links in the filled folders that mirror their own name in this dist/ folder
 # (DIR/<name> -> dist/<sub>/<name>, the shape add_dir makes) but are not planned.

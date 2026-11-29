@@ -1,0 +1,4 @@
+# Mirrored files this repo keeps its own version of (sync-from-vault.sh --keep).
+# <sha256 of the relay's version when this repo's version was made>  <path>
+360596b336f76ad07dc4d107732860af211169d570390c3325de7ccfec4c818b  jun-skills/making-slides/scripts/render_figure.py
+c9ae8294df09cab6b2e6cae1563a8069ecbb8fb27d3b7b8fa1a315410798bff0  jun-skills/making-slides/scripts/text_figure.py
