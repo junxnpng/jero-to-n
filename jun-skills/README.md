@@ -81,3 +81,64 @@ and keys left at the built-in default. Answers are saved only after the user agr
 | `replace: [{name | text_contains, find, with}]` in reference mode: edit words inside one run, other runs keep their format | built + tested (2026-11-27) |
 | human edit-count metric (`edit_count.py`) | built + tested; waiting for a human-edited deck |
 | TODO: pixel check on the rendered PNG (ring brightness inside/outside each key border; greyscale and blur) | not built |
+
+---
+
+## pstack imports (unslop, tdd, correct, technical-writing)
+
+Source: `https://github.com/cursor/plugins`, commit `4d5593ed`, path
+`harness/pstack/claude-code/skills/<name>/`. MIT, Copyright (c) 2026 Lauren Tan; full text in
+`THIRD_PARTY/pstack-LICENSE`.
+
+### Skills
+| Skill | What it does | When | Call alone |
+|---|---|---|---|
+| `unslop` | Removes AI-writing patterns from prose by a numbered rule list | editing any prose | yes, only as `/unslop` |
+| `tdd` | Writes a failing regression test before the bug fix, with a skip rule when a test is impractical | a bug fix with a cheap test path | yes, only as `/tdd` |
+| `correct` | Turns repeated agent mistakes into architecture, types, lints or tests, then a rule table | after repeated corrections in a repo | yes, only as `/correct` |
+| `technical-writing` | Docs, PR and commit text standard (Diátaxis, Google style, STE, Global English) | writing or reviewing docs, PR text, commit messages | yes, only as `/technical-writing` |
+
+All four set `disable-model-invocation: true`, so the model does not trigger them on its own.
+
+### Local changes
+- `technical-writing`: removed the Claude Code adapter line (its link target is not imported),
+  the upstream-team rule on indenting code snippets with tabs, and the rule against pasting
+  swarm logs, SHA lists and metric tables; added one line that limits Korean text to the rules
+  that are not English grammar (skip the Global English section).
+- `unslop`, `tdd`, `correct`: unchanged.
+- `technical-writing` tells the session to apply `unslop`, so keep both.
+
+### Re-import
+Diff the new upstream commit's `harness/pstack/claude-code/skills/<name>/` against these folders,
+copy the upstream changes, then reapply the local changes above and update the commit here.
+
+## mattpocock import (spec-interview)
+
+Source: `https://github.com/mattpocock/skills`, commit `bbadaa6`, paths
+`skills/productivity/grilling/SKILL.md`, `skills/productivity/grill-me/SKILL.md` and
+`skills/engineering/to-spec/SKILL.md`. MIT, Copyright (c) 2026 Matt Pocock; full text in
+`THIRD_PARTY/mattpocock-LICENSE`.
+
+### Skills
+| Skill | What it does | When | Call alone |
+|---|---|---|---|
+| `spec-interview` | Interviews the user in rounds and writes a spec to `~/chief/specs/<slug>.md` (or writes it straight from the conversation with `direct`) | before planning something to build | yes, only as `/spec-interview` |
+
+It sets `disable-model-invocation: true`: it runs a long interview and writes a file outside
+the repo, so it starts only when the user asks. It calls no other skill.
+
+### Local changes
+- Merged `grilling` (interview engine), `grill-me` (entry) and `to-spec` (spec template) into
+  one self-contained file.
+- Dropped from `to-spec`: the issue-tracker publish and its label, `/setup-matt-pocock-skills`,
+  the mandatory glossary/ADR step (kept as "follow `GLOSSARY.md`/ADRs if present"), the long
+  user-story list and the separate seam-confirmation step.
+- Added: a seed checklist (scope, out of scope, failure behaviour, tests, done-when), a
+  remaining-decisions estimate per round, the stop / rest-as-recommended exit, a confirmation
+  gate before any write, a no-overwrite write to `~/chief/specs/<slug>.md` (private `mktemp -d`
+  draft, `os.link` publish with a numeric suffix), the done-when section and a language rule.
+
+### Re-import
+Diff the three upstream files at a new commit against the old commit, port the upstream
+changes into `spec-interview/SKILL.md`, keep the local changes above and update the commit here
+and in the source line at the end of `SKILL.md`.
