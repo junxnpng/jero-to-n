@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Stand-in for the Codex CLI in jreview tests: "--version" succeeds, "review" fails.
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: codex --version     print a version line, exit 0
+       codex review ...    print an error, exit 1
+Test stand-in only; it never calls a model.
+EOF
+}
+
+case "${1:-}" in
+  --version)
+    echo "codex-cli 0.0.0-fake"
+    ;;
+  review)
+    echo "fake codex: review is not available (test stand-in)" >&2
+    exit 1
+    ;;
+  -h | --help)
+    usage
+    ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac
