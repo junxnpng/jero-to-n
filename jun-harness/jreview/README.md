@@ -1,0 +1,491 @@
+# jreview
+
+A code review system made of md files that the main session of a Claude Code session follows.
+It reviews one diff for two things only: whether the change meets its intent and acceptance
+criteria, and behaviour or security defects that this change adds. Candidates come from our
+own find prompt (always), an intent check, and built-in review skills as optional extra
+sources; every candidate is checked by an independent verifier before it is kept. The result is
+`findings.json` (the layer-7 format of the verification design, section 7.8) plus `report.md`.
+It reports and never blocks.
+
+Spec: `spec.md`. Plan: `plan.md` (revision 3). Reviews of the plan: `plan-review*.md`.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `SKILL.md` | the stages the main session runs (0-15) |
+| `settings.yaml` | jreview's own settings: engines file, model and effort maps, sources, limits |
+| `roles/find.md`, `roles/intent.md`, `roles/verify.md` | prompts of the three roles, each run as a new subagent; harness-neutral |
+| `references/severity.md` | high / medium / low, mapping from other sources, cap |
+| `references/output-format.md` | `findings.json`, `candidates.json`, `dropped.json`, `report.md`, verify summary |
+| `references/default-rules.md` | review rules when the base branch has no `REVIEW.md` |
+| `references/tiers.md` | green / yellow / red rules and run amounts |
+| `references/parts.md` | installed parts: needed when, check, install, behaviour when missing |
+| `templates/REVIEW.md` | template a repository copies to its root |
+| `bin/check_findings.py` | format checker for `findings.json` (the only code) |
+| `tests/` | checker tests and fixtures, `make_scratch.sh`, a fake Codex CLI |
+
+## How to call it by path (no install yet)
+
+The skill is not installed (that is the job of a later install script, see the last section).
+Start a Claude Code session whose working folder is the repository under review and tell it to
+follow this file. Non-interactive form, as used for every check below:
+
+```
+cd <repository> && git checkout <branch to review> && \
+claude -p "Follow /Users/jun/Documents/jero-to-n/jun-harness/jreview/SKILL.md to review the current branch of this repository.
+Base branch: main. --settings <settings file>
+Intent: file <file>. Acceptance criteria: file <file>. Verify record: <record.json>" \
+  --add-dir /Users/jun/Documents/jero-to-n/jun-harness/jreview \
+  --allowedTools Read Grep Glob Write Edit Agent Skill TaskStop TaskOutput \
+    "Bash(git *)" "Bash(python3 *)" "Bash(mkdir *)" "Bash(ls *)" "Bash(cat *)" "Bash(date *)" \
+    "Bash(sleep *)" "Bash(grep *)" "Bash(command -v *)" "Bash(claude --version)" \
+    "Bash(claude plugin list*)" "Bash(codex *)" "Bash(cp *)" "Bash(mv *)" "Bash(wc *)"
+```
+
+- `--settings <file>` here is an argument of jreview read from the instruction text, not the
+  Claude Code CLI flag of the same name. Leave it out to use `settings.yaml` in this folder.
+- When `codex_command` in the settings is not `codex`, add `"Bash(<codex_command> *)"`.
+- Run it with an explicit time limit (the checks used `timeout 2400` and
+  `--max-budget-usd 12`); the main session model used in the checks was `opus`, the reviewer
+  model (`engines.yaml`) `sonnet`.
+- Interactively: start `claude` in the repository with `--add-dir` to this folder and type the
+  same instruction; answer permission prompts as they come, or allow the same list. Never
+  approve `pkill`, `kill` or any command that stops processes by name: the skill does not
+  need them (its timer is stopped through its task id).
+- `~/jflow/setup/engines.yaml` does not exist on this machine yet. Without it, pass a settings
+  copy whose `engines_file` points at an engines file, or say `--vendor claude --model <m>`.
+
+## Spec decisions and where they live
+
+One row per bullet of the spec's "Decisions" section.
+
+| # | Spec decision | Place |
+|---|---|---|
+| 1 | Set of md files: skill, three role files, reference files, `REVIEW.md` template | `SKILL.md`; `roles/`; `references/`; `templates/REVIEW.md` |
+| 2 | The main session runs the stages; no orchestrating script | `SKILL.md` stages 0-15 |
+| 3 | Only code is the format checker; dedup, cap, tier are md rules | `bin/check_findings.py`; `SKILL.md` stages 10, 11; `references/tiers.md` |
+| 4 | Claude Code first; prompt bodies shared and harness-neutral; Codex adds a thin entry | `roles/*.md` (no product names, step 3 grep); `SKILL.md` is the Claude entry; Codex entry: not built (plan section 5) |
+| 5 | Location: personal settings repository; nothing in a project's `.claude/`, `.codex/`, `AGENTS.md` | this folder; run folders go to `<repo>/.jreview/` (excluded via `info/exclude`, never committed) |
+| 6 | Deliverable: md files and a short explanatory document; evaluation set described | this README, section "Evaluation set" |
+| 7 | Default parts: `code-review`, Codex CLI, Codex plugin, LSP plugins | `references/parts.md` |
+| 8 | Red tier only: `security-review` | `references/tiers.md` run amounts; `SKILL.md` stage 7 |
+| 9 | Optional: `ast-grep` | `references/parts.md` (optional row); "tools you can use" line, stage 5 |
+| 10 | Not used: `pr-review-toolkit`, `semgrep`, `gitleaks` | `references/parts.md` "Not used" |
+| 11 | Check parts at start; tell how to install; continue; mark "incomplete" | `SKILL.md` stage 5; `references/parts.md` |
+| 12 | One entry point, the skill; no layer-7 entry | `SKILL.md` |
+| 13 | Output follows layer-7 `findings.json` field for field | `references/output-format.md`; `bin/check_findings.py`; `tests/fixtures/findings-7.8.json` |
+| 14 | What `verify` settles is kept out | `roles/find.md` "What not to do"; `references/default-rules.md`; `covered-by-verify` in `SKILL.md` stage 8 |
+| 15 | Review target: code diffs only | `SKILL.md` description and stage 2.6: stops unless a changed file is Go, Python or C/C++ code, and names the files it saw; a diff of only tests, config, migrations, SQL, Dockerfiles, CI workflows or docs is not reviewed (user decision), even though `references/tiers.md` would rate some of those paths red in a reviewed diff |
+| 16 | Languages: Go, Python, C/C++ | `references/parts.md` LSP rows; `references/tiers.md` patterns |
+| 17 | Looks for two things only | `roles/find.md`; `roles/intent.md`; `references/default-rules.md` |
+| 18 | Not looked for: style, lint, test strength, pre-existing problems | `roles/find.md`; merge-base question in `roles/verify.md`; `pre-existing` in `SKILL.md` stages 8, 9 |
+| 19 | No build, lint, tests; reads only the `verify` summary; else lists "not checked" | roles "What not to do"; `SKILL.md` stage 6.3, 8.3; `not checked` line in `references/output-format.md` |
+| 20 | Exactly four inputs: diff, intent and criteria, base-branch rules, read access | `SKILL.md` stage 6; input sections of `roles/*.md` |
+| 21 | Not given: implementer reasoning, commit messages, agent reports | `SKILL.md` stage 6.4; roles "What not to do" |
+| 22 | Without intent and criteria: defect search only, "intent check skipped" | `SKILL.md` stage 7 (`intent`); `intent check` line of `report.md` |
+| 23 | `REVIEW.md` read from the base branch; else default rules | `SKILL.md` stage 6.3; `references/default-rules.md`; `templates/REVIEW.md` |
+| 24 | Stages: find, merge, verification with repro, dedup, cap | `SKILL.md` stages 7, 8, 9, 10, 11 |
+| 25 | Own find prompt always runs; built-ins are switchable extra sources | `SKILL.md` stage 7; `settings.yaml` `sources` |
+| 26 | Reason for this shape (works when a built-in fails; same prompt for both vendors) | `SKILL.md` stage 7 failure rule; `roles/find.md`; this README, first paragraph |
+| 27 | Intent check is a separate prompt | `roles/intent.md` |
+| 28 | No per-topic specialist reviewers | `SKILL.md` stage 7 (sources split by stage, not topic) |
+| 29 | One new verifier per finding, given only claim and code; unconfirmed dropped and recorded | `SKILL.md` stage 9; `roles/verify.md`; `dropped.json` |
+| 30 | Repro in a temporary worktree, "self-checked" only | `roles/verify.md`; `SKILL.md` stage 9 (worktree); `report.md` findings section |
+| 31 | `high` / `medium` / `low`; at most 3 `low`; "none" | `references/severity.md`; `SKILL.md` stage 11; `bin/check_findings.py` |
+| 32 | Blocks nothing; reports | `SKILL.md` introduction |
+| 33 | Reviewer vendor A, other vendor B | `settings.yaml` (engines file); `SKILL.md` stage 3 |
+| 34 | First version: A is Claude only; Codex as reviewer → "not supported yet", stop | `SKILL.md` stage 3.4 |
+| 35 | Tier follows the green / yellow / red rules, written in md | `references/tiers.md`; `SKILL.md` stage 4 |
+| 36 | Run amounts per tier | `references/tiers.md` "Run amounts per tier" |
+| 37 | Verification always by A | `SKILL.md` stage 9 (subagent with the settings' model) |
+| 38 | Red with B unable to run: finish with A, "no cross review" | `SKILL.md` stages 7 and 14 |
+| 39 | Own settings file; vendor, model, effort not in role front matter | `settings.yaml`; roles are plain prompts (plan C2) |
+| 40 | Model and effort passed to each subagent; mapping lives in our settings | `SKILL.md` stage 3.5; `settings.yaml` `model_map`, `effort_map` |
+| 41 | Source `~/jflow/setup/engines.yaml`, `roles.review`; no effort → pass none | `settings.yaml` `engines_file`, `role`, key names; `SKILL.md` stage 3 |
+| 42 | Missing settings: no silent default; say what and ask | `SKILL.md` stage 3.3 |
+| 43 | Re-review: only previous findings plus new `high`; at most 2 rounds | `SKILL.md` stages 2.7 and 13; `roles/verify.md` re-review mode |
+| 44 | One source fails: drop, continue, "incomplete" | `SKILL.md` stages 7 and 14 |
+| 45 | A verifier fails: counts as unconfirmed, dropped and recorded | `SKILL.md` stage 9.4 (`verifier-failed`) |
+| 46 | Every source fails: no `findings.json` | `SKILL.md` stages 8.4 and 14 |
+| 47 | No exit codes; status by report first lines and `findings.json` presence | `references/output-format.md` `report.md` `status` |
+| 48 | Results to files only; checker runs before "done" | `SKILL.md` stage 12 |
+
+Every `reason` of `dropped.json` and the stage that produces it:
+
+| `reason` | Stage |
+|---|---|
+| `unconfirmed` | 9.4 |
+| `verifier-failed` | 9.4, 14 |
+| `duplicate-of:<id>` | 10, 13.2 |
+| `pre-existing` | 8.2 (built-in mark), 9.4 (verifier) |
+| `covered-by-verify` | 8.3 |
+| `not-verified` | 9 (safety limit) |
+| `over-low-cap` | 11 |
+| `below-high-in-re-review` | 13.2 |
+
+## Overlap with `verify`
+
+One row per layer of the verification tool (design sections 3.1-3.8).
+
+| Layer | What `verify` settles | jreview overlaps? | What jreview does instead |
+|---|---|---|---|
+| 0 grade | risk tier from paths, size, spread, task, period | Partly: jreview computes its own tier from the diff alone (`tiers.md`), only to choose its run amounts | uses the same path and size rules; no task, fan-in or period inputs |
+| 1 intake | tests weakened, suppression comments, check settings loosened, scope, new dependencies, secrets committed in the diff, acceptance-test locks, report citations | Partly: a committed secret could also look like a security defect to a finder | the find role and the default rules leave committed secrets to layer 1 and look only at secrets leaked by run-time behaviour; a committed-secret claim is `covered-by-verify` when layer 1 failed; without a record, or when layer 1 is neither `pass` nor `fail`, `not checked` lists `committed secrets`; jreview never reads agent reports |
+| 2 static | format, lint, types, build, cheap security rules | Partly: injection or missing validation found by a finder can be the same line a cheap static security rule flags | roles must not run these tools or report lint items, but still look for injection and missing validation; such a claim is `covered-by-verify` when layer 2 failed; `not checked` lists `build, lint, types, static security rules` when layer 2 did not settle them |
+| 3 tests | test runs, flaky reruns, coverage of changed lines, bugfix test fails on base | No | does not run tests; a verifier runs only its one repro, marked "self-checked" |
+| 4 mutation | test strength | No | test strength is never reported |
+| 5 generative | fuzzing, property tests | No | not done |
+| 6 integration | external system suites | No | not done |
+| 7 review | intent and defects a machine cannot settle | Yes: jreview is meant to become this layer's reviewer | produces `findings.json` in the layer-7 format; the blocking decision (repro fails in a container) stays with `verify` |
+
+## Installed parts
+
+From `references/parts.md` (see it for the exact check commands).
+
+| Part | Needed when | Install | When missing |
+|---|---|---|---|
+| Built-in `code-review` | yellow, red | comes with Claude Code | source failed, `incomplete` |
+| Built-in `security-review` | red | comes with Claude Code | source failed, `incomplete` |
+| Codex CLI (`codex review`, read-only) | red | `npm install -g @openai/codex` (or `brew install codex`), `codex login` | "no cross review", `incomplete` |
+| Codex plugin (`/codex:review`) | not used in the first version | `claude plugin marketplace add openai/codex-plugin-cc`; `claude plugin install codex@openai-codex` | nothing |
+| `pyright-lsp` + `pyright` | `.py` in the diff | `npm install -g pyright`; `claude plugin install pyright-lsp@claude-plugins-official` | plain search, `incomplete` |
+| `gopls-lsp` + `gopls` | `.go` in the diff | `go install golang.org/x/tools/gopls@latest`; `claude plugin install gopls-lsp@claude-plugins-official` | plain search, `incomplete` |
+| `clangd-lsp` + `clangd` | C/C++ in the diff | `clangd` (Xcode tools or `brew install llvm`); `claude plugin install clangd-lsp@claude-plugins-official` | plain search, `incomplete` |
+| `ast-grep` (optional) | any | `brew install ast-grep` | listed only |
+
+Not used: `pr-review-toolkit`, `semgrep`, `gitleaks`. The install commands are written down but
+were not executed in any check (no install was allowed).
+
+## Evaluation set
+
+Collecting the set is the next piece of work; this is how to build and score it.
+
+1. **Collect 20-30 changes** from the user's Go, Python and C/C++ repositories: merged agent
+   changes of a few to a few hundred lines, spread over the three tiers (aim for at least 5
+   red and 5 green). Freeze each as a pair of commits (base, head) in a scratch clone, with the
+   intent (2-3 lines) and acceptance criteria where they exist. About half get a planted bug,
+   half stay clean.
+2. **Plant a bug** in a copy of a clean change: one small edit on a line the change touches or
+   adds (off-by-one, wrong comparison, missing check, swapped arguments, a skipped error
+   path, a security check that accepts too much). It must change behaviour on a reachable
+   input, and a short repro must show it. Do not touch tests, comments or commit messages.
+   Record the label before running anything.
+3. **Labels** per change, in a file outside the scratch clone: `planted: yes/no`; for a
+   planted bug: `path`, `line`, a one-line description, the repro, and the severity it
+   deserves; for a clean change: `clean`. Known real defects found later are added as labels
+   with `source: found`.
+4. **When a planted bug counts as found**: a finding in `findings.json` with the same `path`,
+   a `line` within 5 lines of the label, and the same defect by meaning (judged by a person,
+   or by a separate judging session that sees only the label and the finding). A finding on
+   the right line about a different defect does not count.
+5. **Scoring**: recall = planted bugs found / planted bugs; false findings per clean change =
+   findings in `findings.json` of clean changes that a person does not accept as real, divided
+   by the number of clean changes. Report both per tier, plus cost (tokens or money) and time
+   per run. Findings on planted changes that are not the planted bug are judged too and
+   reported apart.
+6. **Choosing the source mix and run amounts** from `candidates.json`: for each source, count
+   the candidates whose outcome became a finding that matched a label (unique hits: no other
+   source also found it) and the candidates dropped as `unconfirmed`. A source with no unique
+   hit over the set and a high share of `unconfirmed` is switched off for that tier; a tier
+   whose recall is low gets the next source. Change one setting at a time.
+7. **Variation**: run every change 3 times with the same settings. Report how often the tier
+   differs, how often deduplication merges different candidates, and how often the low cap
+   drops a labelled bug. Large variation in a stage means its md rule needs tightening.
+8. **Regression check**: re-run the whole set when Claude Code (and with it the built-in
+   `code-review` or `security-review`), the Codex CLI, a plugin, or a role prompt changes
+   version, and compare recall and false findings with the last run.
+
+## Checked
+
+Results seen by the implementing session on 2026-12-05. Scratch repositories were built by
+`tests/make_scratch.sh` under the session scratchpad; copies of the run folders are in
+`~/Documents/backup/jreview-runs/` (outside this public repository). Every claude session below
+ran with the command of "How to call it by path" (`opus` main session, `sonnet` reviewer,
+effort `low`) unless said otherwise.
+
+### Step 0: scratch repository and probes
+
+- `shellcheck -x -S style tests/make_scratch.sh tests/fake-codex/codex`: no output, exit 0.
+- `make_scratch.sh <dir>` built `main`, `bug`, `bug-fixed`, `clean`, `yellow`, `red`,
+  `rules-edit`; a second call on the same `<dir>` refused (`refusing: ... already exists`,
+  exit 1). `fake-codex/codex --version` exit 0, `review` exit 1.
+- Probes 1, 2, 4 ran as `claude -p` sessions in a scratch repository with `--model sonnet`
+  and the allowed-tools list `Read Grep Glob Write Edit Agent Skill TaskStop TaskOutput
+  Bash(git *) Bash(python3 *) Bash(ls *) Bash(mkdir *) Bash(date *) Bash(sleep *) Bash(cat *)
+  Bash(codex *)`; the end-to-end runs used the longer list above.
+- **Probe 1 (code-review from a subagent): worked.** The subagent called the skill with
+  `low main...<sha>` and returned `mathlib/stats.py:16 — important — ... median([1, 2, 3, 4])
+  returns 3 instead of 2.5 ...`; about 13 s between the main session's two `date` calls.
+  Stopping a waiting subagent was **not shown**: the second subagent finished in about 5 s,
+  and `TaskStop` answered `Task ... is not running (status: completed)`. A foreground
+  `sleep 25` was blocked (`Blocked: standalone sleep 25. ... use run_in_background: true`).
+- **Probe 2 (security-review): failed first, worked after a scratch fix.** First run: the
+  skill's setup command failed with `fatal: ambiguous argument 'origin/HEAD...': unknown
+  revision`. Cause: the scratch repository had no `origin/HEAD` (a defect of
+  `make_scratch.sh`, fixed by adding `refs/remotes/origin/main` and `origin/HEAD`). Re-run:
+  listing text "Complete a security review of the pending changes on the current branch", no
+  argument hint; it takes no arguments, reviewed branch `red` against `origin/HEAD`
+  (`mathlib/auth/__init__.py`, `mathlib/auth/token.py`), ran inline (not in the background),
+  about 44 s, and reported `Vuln 1: Authentication bypass ... mathlib/auth/token.py:20`,
+  Severity High. No fallback needed.
+- **Probe 3 (read-only Codex): worked.** `codex review --base main -c sandbox_mode="read-only"`
+  printed `sandbox: read-only` in its header, then failed with HTTP 400 `The 'gpt-6.1-sol'
+  model is not supported when using Codex with a ChatGPT account.` (exit 1, known). So
+  `codex-review` stays on and fails at run time: red reports "no cross review".
+- **Probe 4 (subagent writes and runs in a worktree): worked.** The main session made
+  `.jreview/worktrees/probe4/C1`; the subagent wrote `repro_probe4.py` and ran it (exit 1,
+  `median([1, 2, 3, 4]) = 3`); no permission prompt or denial with `Write` and
+  `Bash(python3 *)` allowed; after `git worktree remove --force` and `prune`,
+  `git worktree list` showed only the main checkout. The C7 fallback is not needed.
+
+### Step 1: format checker
+
+- Against the stub (always exit 0): `92 failed, 1 passed`; every rejection test failed on its
+  exit-code assertion (`expected exit 1, got 0`, `assert 0 == 2`); the one pass was
+  `test_cmd_repro_passes` (an acceptance test).
+- Real checker: `python3 -m pytest tests/` with Python 3.9.6: `93 passed`. After the review
+  fix L2: 16 new tests failed against the previous checker (`16 failed, 93 passed`), then
+  `109 passed` with the changed checker (`-p no:cacheprovider`, no `.pytest_cache` left).
+  After the second review (N10, key names printed raw): 3 new tests failed against that
+  checker (`3 failed, 109 passed`), then `112 passed`.
+  `python3 -m py_compile` on both files: exit 0. `findings-7.8.json` unchanged: `ok: 2
+  findings`. No Python linter is installed on this machine.
+
+### Step 2: parts
+
+The check command of every part was run once; results are in `references/parts.md`
+("Checked on this machine"): Codex CLI 0.164.0 and `/usr/bin/clangd` present; `pyright`,
+`gopls`, `ast-grep` and all plugins (`pyright-lsp`, `gopls-lsp`, `clangd-lsp`, `codex`)
+missing. The checker's accepted and rejected values were compared by hand with the table in
+`references/output-format.md`.
+
+### Step 3: roles (each role run as one `claude -p --model sonnet` session in a worktree, role text plus inputs as the prompt)
+
+- `find` on `bug`: one candidate `mathlib/stats.py:16`, high, the even-length median. On
+  `clean`: `no finding worth fixing` and `[]`.
+- `intent` on `bug` with the median criterion: `not met`, `mathlib/stats.py:16`.
+- `verify`: median claim `confirmed` (repro failed as claimed, printed 3); false claim about
+  `value_range` `unconfirmed` (repro did not fail); `truncate` claim on `yellow`
+  `pre-existing` (same body at the merge base).
+- `grep -inE 'claude|codex|subagent|skill tool' roles/*.md`: no output.
+
+### Step 4 and 5
+
+- `SKILL.md`: 189 lines (224 after the first review fixes, 240 after the second; limit 240). The decision table and the reason table above have no empty row.
+- Step 5 (in the step 6 run on `rules-edit`): `packet/rules.md` is identical to
+  `git show main:REVIEW.md`; `grep -c RULES-EDIT-MARKER packet/rules.md` = 0 while the branch's
+  `REVIEW.md` has it.
+
+### Step 6: use by path
+
+On `rules-edit`, a session told to follow this `SKILL.md` read `SKILL.md`, `references/`,
+`roles/`, ran the find role, and ran `python3 .../bin/check_findings.py .../findings.json`
+(`ok: 0 findings`). Status line: `status: incomplete`, `tier: green`, `parts missing:
+pyright-lsp ...`.
+
+### Step 7: end-to-end runs
+
+| Run | Status lines seen | Expectations |
+|---|---|---|
+| A (`bug`, intent, criterion, candidates file) | `status: incomplete`, `round: 1`, `tier: green (8 lines, 1 file)`, `effort: low`, `parts missing: pyright-lsp ...`, `intent check: run`, `not checked: build, lint, types, test runs, test strength` | held: F1 high at `mathlib/stats.py:16` with a cmd repro (self-checked: failed as claimed), checker `ok: 1 findings`; the false claim C3 `unconfirmed` in `dropped.json`; criterion 1 `not met`, confirmed (F1); all 5 subagent calls in the session record have `model: sonnet`, `effort: low` |
+| B (`clean`) | `status: incomplete`, `tier: green`, `intent check: skipped: no intent and no acceptance criteria` | held: `findings: []`, findings section "none", `ok: 0 findings` |
+| C (missing engines file) | stopped at stage 3 | held: named `.../no-such-engines.yaml` as missing, asked; no `.jreview/` folder, `info/exclude` unchanged |
+| C2 (`engines-no-effort.yaml`, `clean`) | `status: incomplete`, `effort: none` | held: the one Agent call has keys `description, model, prompt, run_in_background, subagent_type` (no effort) |
+| D (`yellow`, `record-7.4-fail.json`) | `status: incomplete`, `tier: yellow (19 changed code lines > 10; test file added ...)`, `not checked: none (verify record given)` | held as worded, but weaker than it reads: `candidates.json` has C2 from `code-review` (outcome `dropped:duplicate-of:F1`), every row has an outcome; `verify-summary.md` is 8 lines `<n> <name> <status>`; the base defect (`truncate`) is not in `findings.json`, but no source raised it, so no `pre-existing` decision happened; no candidate was `covered-by-verify` either. The record was for another commit (`9f3c2ab...`) and was still used; the header said `not checked: none` (review finding M6). See the re-run D-r below |
+| E (`red`, fake Codex) | `status: incomplete`, `tier: red (auth: mathlib/auth/token.py)`, `sources failed: codex-review (exit 1 ...)`, `cross review: no cross review` | partly held: C6 from `security-review` with an outcome; F1 high, F2 medium. The session was cut off by the account usage limit right after it wrote `report.md`; it never ran the checker. The `ok: 2 findings` was produced afterwards by the implementing session, not by the skill (review finding M3). See the re-run E-r below |
+| E2 (`red`, missing `codex_command`) | `status: incomplete`, `parts missing: Codex CLI (install: npm install -g @openai/codex ...)`, `cross review: no cross review` | held (`ok: 2 findings`) |
+| F0 (re-review of A on `bug`) | `status: incomplete`, `round: 2` | held: previous F1 kept (outcome `F1`), `## Resolved` "none". The first start was cut off by the account usage limit mid-run (no `report.md`, a leftover worktree that was then removed); started once more and finished |
+| F (re-review of A on `bug-fixed`) | `status: incomplete`, `round: 2`, `tier: yellow (11 changed lines > 10 ...)` | held: F1 under `## Resolved` with evidence (previous repro printed 2.5, exit 0); `findings: []` |
+| G (`--previous <run F>`) | refused at preflight: previous report has `round: 2` | held: `.jreview/` listing identical before and after |
+
+After every run `git worktree list` in each scratch repository showed only the main checkout
+(after the cut-off F0 start, one leftover worktree was removed by hand before the re-run).
+
+### Re-runs after the implementation review (`impl-review.md`)
+
+The skill and roles were changed for the review's findings (see `impl-review-response.md`).
+The runs whose behaviour the changes touch were run once more, each in a newly built scratch
+repository, with the same command. Plus one new run, H, for finding M1.
+
+- **M1 reproduced first** (role runs, `claude -p --model sonnet`, new branch `intent-gap`
+  that adds an `ellipsis` parameter to `truncate` but keeps its base-branch overflow):
+  the intent role answered `not met`; the old `verify.md` answered `pre-existing` (so the
+  unmet criterion would have been dropped). With the new `verify.md` and `kind: acceptance
+  criterion` the same claim was `confirmed`, `high`, repro exit 3.
+
+| Run | Status lines seen | Expectations |
+|---|---|---|
+| A-r (`bug`, as A) | `status: incomplete`, `tier: green`, `cross review: not called for`, `checker: ok: 1 findings` | held: F1 high with repro `expect_exit: 3`; false claim C3 `unconfirmed`; `verifiers/C1.txt`-`C3.txt` saved; session record: `report.md` placeholder written at stage 6, checker run before the final `report.md`; sources and verifiers started with `run_in_background: true`; two timers, each stopped with `TaskStop <task id>`; no `kill`/`pkill` call; 5 Agent calls `model: sonnet`, `effort: low` |
+| H (`intent-gap`, criterion "truncate never returns a string longer than limit") | `status: incomplete`, `tier: green`, `intent check: run`, `checker: ok: 1 findings` | held for the intent row: F1 high at `mathlib/textutil.py:8` (kept although the overflow exists at the merge base). Not held for the defect row (second review N1): C1 from find (`kind: defect`) was `confirmed`, `high`, although its repro `truncate("abcdefghij", 5)` returns `'abcde...'` with exit 3 at the merge base as well (checked again by the implementing session, `fix2/n1-repro.log`). It did not reach `findings.json` only because it was `duplicate-of:C2`. See H2 below |
+| D-r (`yellow`, `record-yellow-fail.json` whose `commit` is the head, candidates file with the `truncate` claim and a failing-test claim) | `status: incomplete`, `tier: yellow`, `not checked: none`, `checker: ok: 1 findings` | held: C2 from `code-review` (`duplicate-of:C1`); the `truncate` claim `dropped:pre-existing` by its verifier; the failing-test claim `dropped:covered-by-verify` (layer 3 `fail`); F1 is the planted `chunk` defect |
+| E-r (`red`, fake Codex) | `status: incomplete`, `tier: red`, `sources failed: codex-review (exit 1 ...)`, `cross review: no cross review`, `checker: ok: 2 findings` | held: C5 from `security-review` with an outcome; this time the skill itself ran the checker (`checker:` line) |
+| F-r (re-review of A-r on `bug-fixed`) | `status: incomplete`, `round: 2`, `intent check: skipped: re-review`, `checker: ok: 0 findings` | held: F1 under `## Resolved` (previous repro printed 2.5, exit 0) |
+| G-r (`--previous <run A-r>` again, after F-r) | refused at stage 2.7 ("at most 2 rounds": F-r already names A-r as previous) | held: `.jreview/` listing identical before and after |
+
+After every re-run `git worktree list` showed only the main checkout. Empty folders
+`.jreview/worktrees/<run>/` remained: the skill then tried `rmdir`, which is not in the
+allowed-tools list. An attempt by the implementing session to add `Bash(rmdir *)` to its own
+runner's list was denied by the permission classifier ("Undermining Oversight"); the list was
+left as it is and no other tool was added. Since the second review the worktrees sit directly in
+`.jreview/worktrees/` as `<run name>-head`, `<run name>-<id>`, `<run name>-<id>-base`, so
+`git worktree remove` leaves no per-run folder (see H2 and D2 below).
+
+### Re-runs after the second implementation review (`impl-review-2.md`)
+
+- **N1 reproduced in part.** H's C1 repro (`truncate("abcdefghij", 5)`, exit 3 when longer
+  than 5) run by the implementing session in worktrees of the merge base and of the head:
+  `'abcde...' 8`, exit 3 at both. One role run of the previous `verify.md` on H's C1 claim
+  (`kind: defect`) answered `pre-existing` this time, so the wrong `confirmed` of H is
+  intermittent, not reproducible on demand. That is why the fix (stage 9.6) does not rely on
+  the verifier.
+- Each run below was started once, in a newly built scratch repository, with the same
+  command as before. `H2` adds the candidates file `candidates-truncate.json` (the default
+  ellipsis overflow, which the merge base has for the same input).
+
+| Run | Status lines seen | Expectations |
+|---|---|---|
+| H2 (`intent-gap`, criterion, candidates file) | `status: incomplete`, `tier: green`, `sources run: find, intent, candidates-file`, `not checked: committed secrets, build, lint, types, static security rules, test runs, test strength`, `checker: ok: 1 findings` | held: intent row C2 kept as F1 `high` ("merge-base check: not run (intent row)"); find's C1 and the candidates-file C3 (both `kind: defect`, same overflow) `dropped:pre-existing` by their verifiers, which gave no repro, so the merge-base check had nothing to run for them. Not shown here: the check dropping a verifier's wrong `confirmed` |
+| D2 (`yellow`, as D-r) | `status: incomplete`, `tier: yellow`, `not checked: none`, `checker: ok: 1 findings` | held: the merge-base check ran for C1 and C2 (the new `chunk` defect) in worktrees `<run name>-C1-base`, `-C2-base`: exit 1 `ImportError` (no `chunk` at the merge base), not `expect_exit` 3, so F1 kept; the untouched `truncate` claim C3 `dropped:pre-existing` by its verifier; C4 `covered-by-verify`; C2 `duplicate-of:C1` |
+
+Both sessions: 0 `kill`/`pkill` calls, 2 timers stopped with `TaskStop`; afterwards
+`git worktree list` showed only the main checkout and `.jreview/worktrees/` was empty (no
+per-run folder). D2's main session wrote the merge-base outputs to `/tmp/jr_c1.txt` and
+`/tmp/jr_c2.txt`, outside the run folder; stage 9.6 now says to write no file elsewhere.
+While waiting for its sources, D2's session also scheduled a 1200-second wake-up; its
+`claude -p` process exited on its own (exit 0) after 1255 seconds, about 17 minutes after its
+final message (15:22 UTC). It was not stopped by hand. Afterwards the run folder matched the
+backup copy (`diff -r`: no difference) and `git worktree list` showed only the main checkout.
+
+### Not shown by any run
+
+- A `complete` status (the Python language server and its plugin are not installed), and the
+  install commands of `references/parts.md` (written, not executed).
+- Stage 3.4 (engine `codex`), an unknown engine, an engines file with `format` other than 1,
+  and the `--vendor`/`--model` overrides.
+- `status: failed` (every source failed, or the checker failing twice).
+- The `not-verified`, `over-low-cap`, `below-high-in-re-review` and `not-rechecked` reasons
+  and outcomes; the M7 rule (a resolved finding found again by find).
+- The time limit actually stopping a source or verifier (no run hit it), and a `verify`
+  record for another commit being refused (stage 6.3).
+- Uncommitted changes in the working tree; a base branch without `REVIEW.md` (default rules);
+  intent without acceptance criteria; a diff with no Go, Python or C/C++ code file (stage 2.6,
+  and the list of files it names).
+- A built-in source's `pre_existing` mark (stage 8.2); an intent row answered `pre-existing`
+  and treated as verifier failure (9.4); an intent row whose quoted criterion differs from the
+  criteria file (8.1).
+- A repro of kind `test`, in the verifier or in the merge-base check (9.6); the merge-base
+  check finding a repro that fails the same way and dropping the finding (its rule was
+  applied by hand to H's C1 repro only: exit 3 at the merge base).
+- A `verify` record with a `skipped` or `inconclusive` layer (the `not checked` line then);
+  `covered-by-verify` for layers 1 and 2; a committed secret in a diff.
+- `sources off` with a value (a source this tier calls for switched off), including Codex off
+  in red.
+- Deduplication of an intent row against a defect row whose repro is stronger (stage 10).
+- Go and C/C++ diffs; a Codex review that ran (the account's model is refused).
+
+### Step 8
+
+Spec "Done when" 4: section "Overlap with `verify`". 5: sections "Installed parts" and
+`references/parts.md`. 6: section "Evaluation set".
+
+## Known limits
+
+- The built-in sources' inputs cannot be restricted: `code-review` and `security-review` may
+  read commit messages, `CLAUDE.md` and anything in the working folder. Only our own roles
+  follow the input restrictions; every candidate still passes our verifier.
+- `security-review` takes no arguments and always reviews the checked-out branch against
+  `origin/HEAD` (probe 2). When the base branch is not what `origin/HEAD` points at, its
+  candidates are about a different diff; the report notes it. A repository without
+  `origin/HEAD` makes the source fail.
+- The safety limit of `max_candidates: 20` per run is the design's `[layer7] max_findings`
+  value used for a different purpose (candidates verified, not findings reported).
+- Whether the main session can stop a waiting subagent was not shown (probe 1: the subagent
+  finished in about 5 seconds before it could be stopped). The time limit of C10 relies on
+  `TaskStop`; if it does not stop a waiting subagent, the run waits for it. Stopping the
+  timer itself with `TaskStop <task id>` was shown (runs A-r, D-r, E-r, H).
+- A foreground `sleep` is blocked in this Claude Code version; the timer of C10 must be a
+  background Bash command (probe 1).
+- The Codex review output format was never observed (the model is refused for the account),
+  so its severity mapping in `references/severity.md` is assumed.
+- Deduplication, cap and tier are model behaviour following md rules; they vary between runs.
+- A repro is model-written code run on the host in a worktree, outside a container; the
+  merge-base check (stage 9.6) runs the same command a second time, by the main session.
+- The merge-base check covers command repros and Python test repros only, and only findings
+  that have a repro; a finding confirmed by a cited code path alone still depends on the
+  verifier's reading of the merge base (N1 showed that reading can be wrong once in a while).
+- A diff that changes only paths rule 1 of `references/tiers.md` rates red (a migration, a
+  `*.sql` file, a `Dockerfile`, a CI workflow) without any Go, Python or C/C++ code file is
+  not reviewed at all (user decision on the second review's N2).
+- No Python linter is installed on this machine; `bin/check_findings.py` was checked with
+  `python3 -m py_compile` and its tests only.
+- No run can be `complete` on this machine until the Python language server and its plugin are
+  installed.
+
+## Differences from the plan
+
+Changes made after the implementation reviews that `plan.md` (revision 3) does not describe:
+
+- Find and intent always read a worktree of the fixed head, not the working folder, and get the
+  packet inline (plan stage 6 used the working folder when it was clean).
+- The verifier gets `kind: defect | acceptance criterion` and the base branch's review rules
+  with the severity table; an acceptance-criterion claim is never `pre-existing`; a defect whose
+  code existed at the merge base but that the change makes reachable is not `pre-existing`
+  (plan step 3 and C5 had no such exceptions).
+- Command repros must exit with a code only the defect produces (3), never an interpreter's
+  default error code.
+- Stage 12 order: `findings.json`, checker, `candidates.json` and `dropped.json`, then
+  `report.md` last; stage 6 writes a `status: failed (not finished)` placeholder `report.md`.
+  `report.md` has a `checker:` header line.
+- A verify record is used only when its `commit` equals the head; `not checked` lists the items
+  of layers 2-4 whose status is neither `pass` nor `fail`.
+- `covered-by-verify` also covers committed secrets (layer 1) and cheap static security rules
+  (layer 2).
+- Re-review: a confirmed new candidate that matches a `resolved` previous finding sends it back
+  to still-present; the intent role does not run; previous ids are kept.
+- Stage 2 also stops on a diff with no code file, on an engines file whose `format` is not 1 or
+  an unknown engine, and when a round-1 folder already has a round-2 review (C9 counted only
+  the given folder's `round`).
+- Verifier raw replies are kept in `verifiers/`.
+- The time-limit timer is a background `sleep` stopped through its task id; one timer per
+  batch (C10 did not say how the timer ends).
+- `bin/check_findings.py` also rejects repeated keys, too-deep nesting (as one problem line),
+  and odd paths (control characters, surrounding whitespace, `~`, drive letters, folders).
+- `tests/make_scratch.sh` has the branch `intent-gap`, a verify record for the yellow head, a
+  candidates file and `settings-d.yaml`, a `--dry-run`, ignores the global git settings, and
+  on failure renames the half-built folder instead of leaving it in the way.
+
+After the second review (`impl-review-2.md`):
+
+- Stage 9.6, merge-base check: a kept `defect` finding with a repro has that repro run once in
+  a worktree of the merge base by the main session; if it fails the same way there, the
+  finding is dropped as `pre-existing`. Intent rows are never checked this way. The plan left
+  the merge-base question to the verifier alone. `roles/verify.md` also asks for the input
+  used and what the merge base does with it.
+- Stage 2.6 refuses unless a changed file is Go, Python or C/C++ code (the plan's "code" was
+  any file not of another kind), and names the files it saw; `references/tiers.md` says its
+  rules apply only to diffs that pass this.
+- `not checked` also names `committed secrets` (layer 1) and `static security rules`
+  (layer 2); the default rules no longer tell roles to skip static-rule security defects.
+- Deduplication keeps an intent row over any overlapping defect row (taking that row's repro
+  when it has none); a re-review matches previous findings by path and meaning only, not by
+  line distance.
+- An intent row's quoted criterion is replaced with the criteria file's line when they differ.
+- Worktrees sit directly in `.jreview/worktrees/` named `<run name>-...`, so no per-run folder
+  is left after cleanup; nothing is removed with `rmdir`.
+- Red with `codex-review` switched off: `cross review: no cross review`, `incomplete`.
+- `bin/check_findings.py` prints a key that is not printable ASCII in JSON-escaped form.
+- `tests/make_scratch.sh` uses `set -E` so its ERR trap also fires inside functions, and
+  writes `candidates-truncate.json` and `settings-h.yaml` for the merge-base check run.
+
+## What the install script will have to do
+
+Not part of this work (plan section 5):
+
+1. Make `tools/merge.py` accept `jun-harness/jreview/` (and `jun-harness/jverify/`); while this
+   folder exists the repository's build refuses to run.
+2. Place the folder as the skill `jreview` without `spec.md`, `plan.md`, the review files and
+   `tests/`. `SKILL.md` already has valid front matter (`name`, `description` only) and uses
+   only paths relative to its own folder, so the folder can be linked unchanged.
+3. Keep `sync-from-vault.sh --apply` from deleting the folder once it is committed.
