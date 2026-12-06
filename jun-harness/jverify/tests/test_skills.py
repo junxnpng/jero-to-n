@@ -1,0 +1,43 @@
+"""Every skill folder follows the shape the plan sets (plan.md, chapters 2 and 6)."""
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SKILLS = sorted(p for p in (ROOT / "skills").iterdir() if p.is_dir())
+MAX_SKILL_LINES = 100
+
+
+def front_matter(text):
+    m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+    if not m:
+        return {}
+    out = {}
+    for line in m.group(1).splitlines():
+        key, _, value = line.partition(":")
+        out[key.strip()] = value.strip()
+    return out
+
+
+class Skills(unittest.TestCase):
+    def test_there_is_at_least_the_basics_skill(self):
+        self.assertIn("jverify-basics", [p.name for p in SKILLS])
+
+    def test_each_skill_has_a_named_short_skill_md(self):
+        for folder in SKILLS:
+            with self.subTest(skill=folder.name):
+                self.assertTrue(folder.name.startswith("jverify-"))
+                text = (folder / "SKILL.md").read_text(encoding="utf-8")
+                meta = front_matter(text)
+                self.assertEqual(meta.get("name"), folder.name)
+                self.assertGreater(len(meta.get("description", "")), 40)
+                self.assertLessEqual(len(text.splitlines()), MAX_SKILL_LINES)
+
+    def test_readme_lists_every_skill(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        for folder in SKILLS:
+            self.assertIn(f"`{folder.name}`", readme)
+
+
+if __name__ == "__main__":
+    unittest.main()
