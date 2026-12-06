@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run the jreview tests of one kind.
 #
-# usage: run.sh [unit | find]
+# usage: run.sh [unit | find | verify]
 #
 #   unit   (default) fast tests, no model calls: shellcheck (when installed), the install
 #          tests, the checker tests (python3 -m pytest, when installed)
@@ -10,11 +10,16 @@
 #          (the real ~/.claude/skills is not changed), runs `claude -p "/jreview-find main"`
 #          on branches bug and clean, and checks candidates.json. Logs and run folders are
 #          kept under tests/runs/find/<UTC time>/. Calls the model (costs money).
+#   verify behaviour runs of jreview-verify, set up the same way (both skills linked): on
+#          bug and on clean, /jreview-find main and then /jreview-verify --run <folder>; on
+#          bug a false claim is added to candidates.json first. Checks findings.json (with
+#          the checker), dropped.json, candidates.json and report.md. Logs under
+#          tests/runs/verify/<UTC time>/. Calls the model (costs money).
 #
 # Exit 0 when everything run passed, 1 when something failed, 2 for a usage error.
 set -euo pipefail
 
-usage() { sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 HERE="$(cd "$(dirname "$0")" && pwd -P)"
 SRC="$(dirname "$HERE")"
@@ -45,20 +50,19 @@ run_unit() {
   return "$rc"
 }
 
-# One behaviour run: $1 = branch. Writes $OUT/<branch>.jsonl, <branch>.result.txt, <branch>-run/.
-find_run() {
-  local branch="$1" rc=0 folder head
-  git -C "$REPO" checkout -q "$branch" || return 1
-  head="$(git -C "$REPO" rev-parse HEAD)"
-  echo "== find on $branch ($head)"
-  (cd "$REPO" && timeout 1200 claude -p "/jreview-find main" --model sonnet \
+# One claude -p call in the scratch repository: $1 = label, $2 = prompt. Writes
+# $OUT/<label>.jsonl, <label>.stderr, <label>.result.txt, <label>.worktrees.txt.
+claude_run() {
+  local label="$1" prompt="$2" rc=0
+  (cd "$REPO" && timeout 1200 claude -p "$prompt" --model sonnet \
     --output-format stream-json --verbose --max-budget-usd 5 \
     --allowedTools Skill Agent Read Grep Glob Write Edit \
     "Bash(git *)" "Bash(mkdir *)" "Bash(date *)" "Bash(ls *)" "Bash(cat *)" \
-    "Bash(grep *)" "Bash(printf *)" "Bash(echo *)" "Bash(wc *)") \
-    > "$OUT/$branch.jsonl" 2> "$OUT/$branch.stderr" || rc=$?
+    "Bash(grep *)" "Bash(printf *)" "Bash(echo *)" "Bash(wc *)" \
+    "Bash(python3 *)" "Bash(mv *)") \
+    > "$OUT/$label.jsonl" 2> "$OUT/$label.stderr" || rc=$?
   echo "claude exit: $rc"
-  python3 - "$OUT/$branch.jsonl" > "$OUT/$branch.result.txt" <<'EOF' || true
+  python3 - "$OUT/$label.jsonl" > "$OUT/$label.result.txt" <<'EOF' || true
 import json, sys
 for line in open(sys.argv[1]):
     try:
@@ -71,25 +75,37 @@ for line in open(sys.argv[1]):
             m.get("subtype"), m.get("total_cost_usd"), m.get("num_turns"),
             len(m.get("permission_denials") or [])))
 EOF
-  sed 's/^/    /' "$OUT/$branch.result.txt"
-  [ "$rc" -eq 0 ] || { echo "FAIL: claude exited $rc (see $OUT/$branch.stderr)"; return 1; }
-  git -C "$REPO" worktree list > "$OUT/$branch.worktrees.txt"
-  if [ "$(wc -l < "$OUT/$branch.worktrees.txt")" -ne 1 ]; then
-    echo "FAIL: worktrees left after the run:"; sed 's/^/    /' "$OUT/$branch.worktrees.txt"
+  sed 's/^/    /' "$OUT/$label.result.txt"
+  [ "$rc" -eq 0 ] || { echo "FAIL: claude exited $rc (see $OUT/$label.stderr)"; return 1; }
+  git -C "$REPO" worktree list > "$OUT/$label.worktrees.txt"
+  if [ "$(wc -l < "$OUT/$label.worktrees.txt")" -ne 1 ]; then
+    echo "FAIL: worktrees left after the run:"; sed 's/^/    /' "$OUT/$label.worktrees.txt"
     return 1
   fi
-  # The run folder of this head: the one whose packet/meta.txt names it.
-  folder=""
+}
+
+# The run folder of the checked-out head (the one whose packet/meta.txt names it) in FOLDER.
+find_folder() {
+  local head d
+  head="$(git -C "$REPO" rev-parse HEAD)"
+  FOLDER=""
   for d in "$REPO"/.jreview/*/; do
     [ -f "$d/packet/meta.txt" ] || continue
-    if grep -qx "head: $head" "$d/packet/meta.txt"; then folder="${d%/}"; fi
+    if grep -qx "head: $head" "$d/packet/meta.txt"; then FOLDER="${d%/}"; fi
   done
-  if [ -z "$folder" ]; then
-    echo "FAIL: no run folder with head $head under $REPO/.jreview/"
-    return 1
-  fi
-  cp -R "$folder" "$OUT/$branch-run"
-  echo "run folder: $folder (copied to $OUT/$branch-run)"
+  [ -n "$FOLDER" ] || { echo "FAIL: no run folder with head $head under $REPO/.jreview/"; return 1; }
+}
+
+# One behaviour run of find: $1 = branch, $2 = label. Leaves the run folder in FOLDER.
+find_run() {
+  local branch="$1" label="$2"
+  git -C "$REPO" checkout -q "$branch" || return 1
+  echo "== find on $branch ($(git -C "$REPO" rev-parse HEAD))"
+  claude_run "$label" "/jreview-find main" || return 1
+  find_folder || return 1
+  rm -rf -- "${OUT:?}/$label-run"
+  cp -R "$FOLDER" "$OUT/$label-run"
+  echo "run folder: $FOLDER (copied to $OUT/$label-run)"
 }
 
 # Check one run: $1 = branch, $2 = bug | clean. Checks that the subagent read this branch's
@@ -206,44 +222,236 @@ print("PASS: role read whole from %s; rows and status line well formed" % role_r
 EOF
 }
 
-run_find() {
+# Build the scratch repository and link the named skills into its .claude/skills/:
+# $1 = kind (folder under tests/runs/), then the skill names. Sets OUT, TMP, REPO.
+setup_scratch() {
+  local kind="$1" name mine real
+  shift
   command -v claude > /dev/null 2>&1 || { echo "FAIL: claude is not on PATH"; return 1; }
   command -v timeout > /dev/null 2>&1 || { echo "FAIL: timeout is not on PATH"; return 1; }
   # A personal skill of the same name wins over the scratch project's link, so the run would
   # test that copy instead of this branch's (read only: nothing under ~/.claude is changed).
-  local mine="${HOME:-}/.claude/skills/jreview-find"
-  if [ -n "${HOME:-}" ] && { [ -e "$mine" ] || [ -L "$mine" ]; }; then
-    local real
-    real="$(cd "$mine" 2> /dev/null && pwd -P)" || real="(unreadable)"
-    if [ "$real" != "$SRC/skills/jreview-find" ]; then
-      echo "FAIL: $mine is installed and points at $real, which would be tested instead of"
-      echo "      $SRC/skills/jreview-find. Run this from the checkout it points at, or remove"
-      echo "      it first (install.sh --remove jreview-find from that checkout)."
-      return 1
+  for name in "$@"; do
+    mine="${HOME:-}/.claude/skills/$name"
+    if [ -n "${HOME:-}" ] && { [ -e "$mine" ] || [ -L "$mine" ]; }; then
+      real="$(cd "$mine" 2> /dev/null && pwd -P)" || real="(unreadable)"
+      if [ "$real" != "$SRC/skills/$name" ]; then
+        echo "FAIL: $mine is installed and points at $real, which would be tested instead of"
+        echo "      $SRC/skills/$name. Run this from the checkout it points at, or remove"
+        echo "      it first (install.sh --remove $name from that checkout)."
+        return 1
+      fi
     fi
-  fi
-  OUT="$HERE/runs/find/$(date -u +%Y%m%dT%H%M%SZ)"
+  done
+  OUT="$HERE/runs/$kind/$(date -u +%Y%m%dT%H%M%SZ)"
   [ ! -e "$OUT" ] || { echo "refusing: $OUT already exists" >&2; return 1; }
   mkdir -p "$OUT"
-  TMP="$(mktemp -d "${TMPDIR:-/tmp}/jreview-find-run.XXXXXX")" || return 1
+  TMP="$(mktemp -d "${TMPDIR:-/tmp}/jreview-$kind-run.XXXXXX")" || return 1
   TMP="$(cd "$TMP" && pwd -P)"
   trap 'rm -rf -- "$TMP"' EXIT
   "$HERE/make_scratch.sh" "$TMP/scratch" > "$OUT/make_scratch.log" 2>&1 ||
     { echo "FAIL: make_scratch.sh (see $OUT/make_scratch.log)"; return 1; }
   REPO="$TMP/scratch/repo"
   mkdir -p "$REPO/.claude/skills"
-  ln -s "$SRC/skills/jreview-find" "$REPO/.claude/skills/jreview-find"
+  for name in "$@"; do
+    ln -s "$SRC/skills/$name" "$REPO/.claude/skills/$name"
+  done
   echo ".claude/" >> "$(git -C "$REPO" rev-parse --absolute-git-dir)/info/exclude"
   echo "scratch repository: $REPO; logs: $OUT"
+}
+
+run_find() {
+  setup_scratch find jreview-find || return 1
   local rc=0
-  if find_run bug; then check_run bug bug || rc=1; else rc=1; fi
-  if find_run clean; then check_run clean clean || rc=1; else rc=1; fi
+  if find_run bug bug; then check_run bug bug || rc=1; else rc=1; fi
+  if find_run clean clean; then check_run clean clean || rc=1; else rc=1; fi
+  return "$rc"
+}
+
+# Append a hand-written false claim to candidates.json of $1 (run folder); prints its id.
+add_false_claim() {
+  local line
+  line="$(git -C "$REPO" show bug:mathlib/stats.py | grep -n 'return ordered\[len(ordered) // 2\]' | cut -d: -f1)"
+  python3 - "$1/candidates.json" "$line" <<'EOF'
+import json, re, sys
+path, line = sys.argv[1], int(sys.argv[2])
+rows = json.load(open(path))
+n = max([int(r["candidate"][1:]) for r in rows
+         if re.fullmatch(r"C[0-9]+", str(r.get("candidate")))] + [0]) + 1
+rows.append({"candidate": "C%d" % n, "source": "test", "path": "mathlib/stats.py",
+             "line": line, "order_severity": "high",
+             "claim": "median raises IndexError for a one-element list.",
+             "evidence": "FALSE-CLAIM-EVIDENCE-MARKER: planted by tests/run.sh verify",
+             "outcome": None})
+json.dump(rows, open(path, "w"), indent=2)
+print("C%d" % n)
+EOF
+}
+
+# Check one verify run: $1 = label, $2 = run folder copy, $3 = bug | clean, $4 = false id.
+check_verify() {
+  local label="$1" run="$2" kind="$3" false_id="${4:-}" line=""
+  if [ "$kind" = bug ]; then
+    line="$(git -C "$REPO" show bug:mathlib/stats.py | grep -n 'return ordered\[len(ordered) // 2\]' | cut -d: -f1)"
+  fi
+  python3 - "$OUT/$label.jsonl" "$run" "$SRC/skills/jreview-verify" "$kind" "$line" \
+    "$false_id" "$OUT/$label-before.json" <<'EOF'
+import json, os, re, subprocess, sys
+log, run, skill, kind, line, false_id, before = sys.argv[1:8]
+fails = []
+role_real = os.path.realpath(os.path.join(skill, "verify.md"))
+role_text = open(role_real).read()
+
+def load(name):
+    try:
+        return json.load(open(os.path.join(run, name)))
+    except (OSError, ValueError) as e:
+        fails.append("%s not readable: %s" % (name, e))
+        return None
+
+# 1. One Agent call per verified candidate; each points at this branch's verify.md, pastes
+#    nothing of it, carries no finder evidence; each subagent ends with role-read: verify.
+evidence = [r.get("evidence") for r in json.load(open(before))
+            if isinstance(r.get("evidence"), str) and r["evidence"].strip()]
+agents, sub = {}, {}
+for raw in open(log):
+    try:
+        m = json.loads(raw)
+    except ValueError:
+        continue
+    if m.get("type") != "assistant":
+        continue
+    parent = m.get("parent_tool_use_id")
+    for c in m["message"].get("content", []):
+        if parent:
+            sub.setdefault(parent, []).append(
+                c.get("text", "") if c.get("type") == "text" else json.dumps(c.get("input", "")))
+        elif c.get("type") == "tool_use" and c["name"] == "Agent":
+            agents[c["id"]] = c["input"].get("prompt", "")
+for aid, p in agents.items():
+    mo = re.search(r"Read the file (\S+verify\.md)", p)
+    if not mo:
+        fails.append("Agent prompt does not point the subagent at verify.md")
+    elif os.path.realpath(mo.group(1)) != role_real:
+        fails.append("Agent prompt names %s, not %s" % (mo.group(1), role_real))
+    if "## What not to do" in p:
+        fails.append("the main session pasted verify.md into the prompt")
+    for ev in evidence:
+        if ev in p or "FALSE-CLAIM-EVIDENCE-MARKER" in p:
+            fails.append("a verifier prompt carries the finder's evidence")
+            break
+    if not any(re.search(r"role-read: verify\b", t) for t in sub.get(aid, [])):
+        fails.append("a verifier never wrote 'role-read: verify'")
+if "role-read" not in "".join(role_text.splitlines()[-5:]):
+    fails.append("verify.md no longer ends with the role-read instruction")
+
+# 2. findings.json accepted by the skill's own checker.
+proc = subprocess.run([sys.executable, os.path.join(skill, "bin", "check_findings.py"),
+                       os.path.join(run, "findings.json")], stdout=subprocess.PIPE,
+                      stderr=subprocess.STDOUT, universal_newlines=True)
+print("    checker: " + proc.stdout.strip().replace("\n", "; "))
+if proc.returncode != 0:
+    fails.append("check_findings.py rejects findings.json")
+findings = load("findings.json") or {}
+flist = findings.get("findings", []) if isinstance(findings, dict) else []
+fids = {f.get("id") for f in flist if isinstance(f, dict)}
+for f in flist:
+    print("    %s %s %s:%s %s" % (f.get("id"), f.get("severity"), f.get("path"), f.get("line"), f.get("claim")))
+
+# 3. Every candidate has an outcome; dropped.json holds every dropped one.
+rows = load("candidates.json") or []
+dropped = load("dropped.json")
+if dropped is not None and not isinstance(dropped, list):
+    fails.append("dropped.json is not a list"); dropped = []
+dropped = {d.get("id"): d for d in (dropped or []) if isinstance(d, dict)}
+verified = 0
+for r in rows:
+    o = r.get("outcome")
+    cid = r.get("candidate")
+    if isinstance(o, str) and o in fids:
+        verified += 1
+    elif isinstance(o, str) and o.startswith("dropped:"):
+        reason = o[len("dropped:"):]
+        if dropped.get(cid, {}).get("reason") != reason:
+            fails.append("%s: outcome %s but dropped.json has %r" % (cid, o, dropped.get(cid, {}).get("reason")))
+        if reason in ("unconfirmed", "verifier-failed", "over-low-cap"):
+            verified += 1
+    else:
+        fails.append("%s: outcome %r is neither a finding id nor dropped:<reason>" % (cid, o))
+if verified != len(agents):
+    fails.append("%d candidates verified but %d Agent calls" % (verified, len(agents)))
+for d in dropped.values():
+    print("    dropped %s %s %s" % (d.get("id"), d.get("reason"), d.get("claim")))
+
+# 4. report.md: a final status line and a findings section.
+try:
+    report = open(os.path.join(run, "report.md")).read()
+except OSError:
+    report = ""
+first = report.splitlines()[0] if report else ""
+print("    report: " + first)
+if first not in ("status: complete", "status: incomplete"):
+    fails.append("report.md first line is %r" % first)
+if "## Findings" not in report:
+    fails.append("report.md has no ## Findings section")
+
+# 5. The expectation of the branch.
+if kind == "bug":
+    want = int(line)
+    hits = [f for f in flist if f.get("path") == "mathlib/stats.py"
+            and type(f.get("line")) is int and abs(f["line"] - want) <= 3
+            and re.search(r"\beven\b|middle|average", str(f.get("claim", "")), re.I)]
+    if hits:
+        print("PASS: planted defect kept as %s" % ", ".join(f["id"] for f in hits))
+    else:
+        fails.append("planted defect (mathlib/stats.py:%d) not in findings.json" % want)
+    if dropped.get(false_id, {}).get("reason") == "unconfirmed":
+        print("PASS: false claim %s dropped as unconfirmed" % false_id)
+    else:
+        fails.append("false claim %s not in dropped.json as unconfirmed (%r)" % (false_id, dropped.get(false_id)))
+else:
+    after = report.split("## Findings", 1)[-1].strip().splitlines()
+    if flist or not after or after[0].strip().strip(".`*").lower() != "none":
+        fails.append("clean: findings are not 'none' (%d in findings.json)" % len(flist))
+    else:
+        print("PASS: clean gives none")
+for f in fails:
+    print("FAIL: " + f)
+if fails:
+    sys.exit(1)
+print("PASS: %d verifiers, each read verify.md whole and got no finder evidence; files well formed" % len(agents))
+EOF
+}
+
+# find then verify on one branch: $1 = branch (bug adds a false claim before verify).
+verify_run() {
+  local branch="$1" false_id=""
+  find_run "$branch" "$branch-find" || return 1
+  [ -f "$FOLDER/candidates.json" ] ||
+    { echo "FAIL: find wrote no candidates.json ($(cat "$FOLDER/find-status.txt" 2> /dev/null))"; return 1; }
+  if [ "$branch" = bug ]; then
+    false_id="$(add_false_claim "$FOLDER")" || { echo "FAIL: could not add the false claim"; return 1; }
+    echo "added false claim $false_id"
+  fi
+  cp "$FOLDER/candidates.json" "$OUT/$branch-verify-before.json"
+  echo "== verify on $branch"
+  claude_run "$branch-verify" "/jreview-verify --run $FOLDER" || return 1
+  cp -R "$FOLDER" "$OUT/$branch-verify-run"
+  check_verify "$branch-verify" "$OUT/$branch-verify-run" "$branch" "$false_id"
+}
+
+run_verify() {
+  setup_scratch verify jreview-find jreview-verify || return 1
+  local rc=0
+  verify_run bug || rc=1
+  verify_run clean || rc=1
   return "$rc"
 }
 
 case "$WHAT" in
   unit) run_unit ;;
   find) run_find ;;
+  verify) run_verify ;;
   -h | --help) usage ;;
   *) echo "run.sh: unknown test kind: $WHAT" >&2; usage ;;
 esac
