@@ -9,7 +9,8 @@ You only order other skills; their own `SKILL.md` says what each does. Never do 
 yourself, never review code, write no file of your own. Needs the skills `jreview-find` and
 `jreview-verify` installed beside this one, and `jreview-intent` when intent or criteria are
 given. Run each shell command alone, without `;`, `&&`, `$(...)` or here-documents. Take the
-deadline from one call: `python3 -c 'import time; print(int(time.time()) + 600)'`.
+deadline from one call: `python3 -c 'import time; print(int(time.time()) + 600)'`, and wait
+for its output before step 2 (never call it in parallel with a skill).
 
 1. Arguments: base branch = the first word that is not an option or its value (default
    `main`); `--settings <file>` (model and effort of the subagents); `--previous <run
