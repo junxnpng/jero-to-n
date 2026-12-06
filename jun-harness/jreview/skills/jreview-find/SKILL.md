@@ -41,7 +41,8 @@ the run folder and `<repo>`.
 ## 4. Find
 
 1. `git worktree add --detach <repo>/.jreview/worktrees/<run name>-find <head>` (fails: 4.4).
-2. Start one general-purpose subagent (no model or effort given: it runs on the session's).
+2. Start one general-purpose subagent (no model or effort given: it runs on the session's;
+   not in the background: wait for its reply).
    Its prompt is exactly this, with the three values filled in and nothing added:
    `Read the file <skill>/find.md from its first line to its last and follow it.`, then
    `repository: <worktree>`, then `rules:` and the contents of `packet/rules.md` in a fenced
