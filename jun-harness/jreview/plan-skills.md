@@ -41,7 +41,7 @@ Rules every skill follows:
 - `candidates.json` is the one hand-over format between skills (the v1 format: `candidate`,
   `source`, `path`, `line`, `order_severity`, `claim`; `outcome` filled by verify). Every
   producer appends; verify is the only consumer.
-- Subagents run on the session's model and effort. No settings file until step 6.
+- Subagents run on the session's model and effort unless a settings file is given (step 6a).
 - A skill reports and never blocks. A failure is shown by the first line of what it writes and
   by which files exist, as in v1.
 
@@ -50,12 +50,12 @@ What is dropped until a later step, and why:
 | v1 part | Where it goes |
 |---|---|
 | tiers, parts preflight, built-in sources, Codex cross review | step 5 |
-| `settings.yaml`, `engines.yaml` mapping | step 6 |
-| re-review (`--previous`), rounds | step 6 |
+| `settings.yaml`, `engines.yaml` mapping | step 6a |
+| re-review (`--previous`), rounds | step 6b |
 | repro in a worktree, merge-base check (finding T1) | step 7, after the evaluation set shows it is worth it |
 | `verify` record reading (finding T2) | when `verify` exists |
 | language preflight (N2) | dropped: any diff is reviewed |
-| time limit, background timer | step 6 |
+| time limit (step 6a); the background timer is dropped (a subagent cannot be stopped) | step 6a |
 
 ## Steps
 
@@ -133,6 +133,10 @@ Each step: branch from `origin/main`, implement, test, pull request, merge, then
 
 ### Step 5. `jreview-sources` and tiers
 
+Split (decided after PR 4) into three pull requests, in this order: **5b** tiers (first),
+**5a-1** the Claude Code built-in reviewers (`code-review`, `security-review`), **5a-2** Codex
+(`codex review`). The text below is the whole of step 5.
+
 - `SKILL.md`: runs the installed built-in reviewers that are switched on and turns their
   output into candidates: `code-review` (lines `path:line — severity — text`, `pre_existing`
   dropped, severities mapped), `security-review`, `codex review` read-only. A source that is
@@ -146,11 +150,18 @@ Each step: branch from `origin/main`, implement, test, pull request, merge, then
 
 ### Step 6. Settings and re-review
 
-- Read `roles.review` from the engines file (path given as input, as decided for jflow) and
-  pass model and effort to the subagents; missing settings: ask, as the spec says.
-- `--previous <run folder>`: check each earlier finding (still present, resolved, not
+Split into two pull requests: **6a** settings and the time limit (built, see
+`impl-notes-skills-6a.md`), **6b** `--previous`.
+
+- 6a: read `roles.review` from the engines file (path given as input, as decided for jflow) and
+  pass model and effort to the subagents; missing settings: ask, as the spec says. Built as
+  `--settings <file>` on each skill (`jreview` passes it on), read by `bin/read_settings.py`;
+  in a `claude -p` run there is no one to ask, so a missing or bad file stops before any
+  subagent starts and says what is wrong.
+- 6a: time limit of 600 s for the whole run. Built as `--deadline` from `jreview`: no new
+  subagent after it; a running one is not stopped.
+- 6b: `--previous <run folder>`: check each earlier finding (still present, resolved, not
   rechecked) and accept new findings only at `high`; at most 2 rounds.
-- Time limit of 600 s for the whole run.
 
 ### Step 7 (only if the evaluation set asks for it). Repro
 
@@ -167,7 +178,7 @@ PR 3 = step 3, PR 4 = step 4. Steps 5 to 7 are decided after PR 4 is in use.
 Every test can be run for one step alone, so a pull request runs only what it touches:
 
 - `tests/run.sh unit` runs the fast tests (install, the checker); seconds, no model calls.
-- `tests/run.sh find|verify|jreview|intent` runs the behaviour runs of that skill only (one
+- `tests/run.sh find|verify|jreview|intent|settings` runs the behaviour runs of that skill only (one
   scratch repository, two to three `claude -p` calls).
 - `tests/run.sh` with no argument runs `unit` only. Behaviour runs are always named.
 
