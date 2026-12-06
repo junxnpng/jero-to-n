@@ -7,14 +7,17 @@ description: Checks every candidate in candidates.json of a jreview run folder w
 
 Run the steps in order. Verifier subagents read the code; you do not review code yourself.
 Write only in the run folder, `.jreview/worktrees/`; never edit the code under review. Report;
-never block. `<skill>` is the folder of this file; read nothing else outside the run folder
-and `<repo>`.
+never block. `<skill>` is the folder of this file; read nothing else outside the run folder,
+`<repo>` and the `--settings` file.
 
 ## 1. Run folder (writes nothing; a stop here leaves no file)
 
 1. `--run <folder>` is required; without it say "jreview-verify needs --run <run folder>" and
-   stop. `<repo>` = `git rev-parse --show-toplevel`; run every command from `<repo>`. `<run>` =
-   the folder as an absolute path; `<run name>` = its last part.
+   stop. `--settings <file>`: `<set>` = the output of `python3 <skill>/bin/read_settings.py
+   <file> verify`; it exits non-zero: print its output and stop. No `--settings`: `<set>` =
+   `verify: model session, effort session`. `--deadline <unix seconds>` (set by `jreview`):
+   start no verifier after it. `<repo>` = `git rev-parse --show-toplevel`; run every command
+   from `<repo>`. `<run>` = the folder as an absolute path; `<run name>` = its last part.
 2. Stop with a message naming what is wrong when: the folder does not exist; it has no
    `packet/meta.txt` with the lines `base: `, `merge base: `, `head: ` (take `<base>`, `<head>`
    from them) or no `packet/rules.md`; it has a `report.md` whose first line is not
@@ -24,7 +27,8 @@ and `<repo>`.
 3. An unfinished earlier verify (that first line): remove its worktrees
    `<repo>/.jreview/worktrees/<run name>-*`, then `verifiers/`, `findings.json`,
    `findings.invalid.json`, `dropped.json`, and start again. Write `<run>/report.md` as the one
-   line `status: failed (not finished)` (step 6 replaces it) and make `<run>/verifiers/`.
+   line `status: failed (not finished)` (step 6 replaces it) and make `<run>/verifiers/`. In
+   `packet/settings.txt` replace the line starting `verify:` with `<set>`, or add it.
 
 ## 2. Order and limit (every row gets an `outcome` by step 5)
 
@@ -35,11 +39,15 @@ and `<repo>`.
 
 ## 3. Verify (at most 5 at a time; wait for each batch before the next)
 
+Before each batch: `--deadline` given and `date +%s` past it: start no more; every candidate
+not yet sent gets `dropped:not-verified` (status `incomplete`, time limit reached).
+
 For each candidate to verify, `<id>` its `candidate`:
 
 1. `git worktree add --detach <repo>/.jreview/worktrees/<run name>-<id> <head>` (fails: 3.4).
-2. Start one general-purpose subagent (no model or effort given; not in the background). Its
-   prompt is exactly this, values filled in, nothing added:
+2. Start one general-purpose subagent with `model` and `effort` as in `<set>` (leave out a
+   value that is `session` or `default`); not in the background. Its prompt is exactly this,
+   values filled in, nothing added:
    `Read the file <skill>/verify.md from its first line to its last and follow it.`, then
    `claim: <path>:<line>: <claim>`, then `repository: <worktree>`, then `rules:` and the
    contents of `packet/rules.md` in a fenced block. Never pass the row's `evidence`, `source`,
@@ -77,7 +85,8 @@ Keep at most 3 `low`, lowest ids first; the others get `dropped:over-low-cap`.
 
 Replace `report.md`. First lines, one each: `status: complete | incomplete | failed`,
 `head: <head>`, `base: <base> @ <merge base>`, `candidates: <N>`, `verified: <N>`,
-`not verified: <N>`, `verifiers failed: <N>`, `checker: <its last line>`. Then
+`not verified: <N>`, `verifiers failed: <N>`, `checker: <its last line>`, `model: <the lines
+of packet/settings.txt joined by "; ">`, `time limit: none | not reached | reached`. Then
 `## Findings`: per finding by severity: id, severity, `path:line`, claim, the verifier's
 evidence, candidate id and source; or `none` (`complete`), or `none confirmed (<N> not
 checked)` otherwise. Then `## Dropped`: one line per row,

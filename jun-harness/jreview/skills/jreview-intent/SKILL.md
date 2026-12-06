@@ -8,12 +8,16 @@ description: Checks the current branch against its intent and acceptance criteri
 Run the steps in order. One subagent reads the code; you do not judge criteria yourself. Write
 only in the run folder, `.jreview/worktrees/` and `info/exclude`; never edit the code under
 review. Report; never block. `<skill>` is the folder of this file; read nothing else outside
-the run folder, `<repo>` and the intent and criteria files named in the arguments.
+the run folder, `<repo>`, the `--settings` file and the intent and criteria files named.
 
 ## 1. Arguments
 
 - base branch: the first word that is not an option (default `main`);
 - `--run <folder>`: add to that run folder instead of making a new one;
+- `--settings <file>`: `<set>` = the output of `python3 <skill>/bin/read_settings.py <file>
+  intent`; it exits non-zero: print its output and stop (nothing written). No `--settings`:
+  `<set>` = `intent: model session, effort session`;
+- `--deadline <unix seconds>` (set by `jreview`): start no subagent after it;
 - `intent: <text>` and `criteria: <text>`, last: the intent is the text after `intent:` up to
   `criteria:` or the end, the criteria the text after `criteria:`. A value that is the path of
   an existing file (absolute, or relative to `<repo>`) is that file's contents. A value that is
@@ -49,12 +53,15 @@ As in `jreview-find`, so either skill can start a run folder and the other add t
    rules" below (never the working tree's `REVIEW.md`).
 4. Write `packet/intent.md` (the intent, or `(none)`) and `packet/acceptance.md` (the
    criteria as `<n>. <text>` lines). Never commit messages, `git log` output or agent reports.
+   In `packet/settings.txt` replace the line starting `intent:` with `<set>`, or add it.
 
 ## 3. Check
 
-1. `git worktree add --detach <repo>/.jreview/worktrees/<run name>-intent <head>` (fails: 3.4).
-2. Start one general-purpose subagent (no model or effort given; not in the background: wait
-   for its reply). Its prompt is exactly this, values filled in, nothing added:
+1. `--deadline` given and `date +%s` past it: intent failed: `time limit`; go to step 5.
+   `git worktree add --detach <repo>/.jreview/worktrees/<run name>-intent <head>` (fails: 3.4).
+2. Start one general-purpose subagent with `model` and `effort` as in `<set>` (leave out a
+   value that is `session` or `default`); not in the background: wait for its reply. Its
+   prompt is exactly this, values filled in, nothing added:
    `Read the file <skill>/intent.md from its first line to its last and follow it.`, then
    `repository: <worktree>`, then `rules:`, `intent:`, `criteria:` and `diff:`, each followed
    by the contents of `packet/rules.md`, `packet/intent.md`, `packet/acceptance.md`,
