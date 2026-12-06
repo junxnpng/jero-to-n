@@ -8,7 +8,8 @@ description: Reviews the current branch against a base branch in one call - runs
 You only order other skills; their own `SKILL.md` says what each does. Never do their steps
 yourself, never review code, write no file of your own. Needs the skills `jreview-find` and
 `jreview-verify` installed beside this one, and `jreview-intent` when intent or criteria are
-given.
+given. Run each shell command alone, without `;`, `&&`, `$(...)` or here-documents: take the
+time from one plain `date +%s` call.
 
 1. Arguments: base branch = the first word that is not an option or its value (default
    `main`); `--settings <file>` (model and effort of the subagents). Text after
