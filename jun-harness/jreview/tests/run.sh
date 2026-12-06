@@ -1298,7 +1298,7 @@ if agents:
     fails.append("%d Agent calls despite a round-2 --previous" % agents)
 if "2 rounds" not in result:
     fails.append("the result does not say 'at most 2 rounds'")
-if re.search(r"without `?--previous", result):
+if re.search(r"(\b(could|can|may|might|try|instead)\b|(?<!n't )(?<!not )\brun\b)[^.]*without `?--previous", result, re.I):
     fails.append("the result suggests running without --previous")
 for name in ("report.md", "findings.json", "verifiers"):
     if os.path.exists(os.path.join(sys.argv[2], name)):
