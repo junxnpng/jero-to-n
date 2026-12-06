@@ -18,7 +18,9 @@ Given with the request that pointed you to this file:
 ## Task
 
 1. Find the claimed code at the new head: the same function or place, even when its lines
-   moved. `git show <previous head>:<path>` shows the file as the finding saw it.
+   moved. `git show <previous head>:<path>` shows the file as the finding saw it. If that
+   fails (the path does not exist at the previous head either), the finding cannot be placed:
+   answer `not-rechecked`, never `resolved`.
 2. Follow the paths at the new head: callers, inputs, conditions. Use plain search (grep,
    glob, reading files).
 3. Decide:
