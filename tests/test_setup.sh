@@ -262,6 +262,39 @@ else no "$n"; fi
 "${GIT[@]}" add -A
 "${GIT[@]}" commit -q -m synced
 
+# --- local folders: folders under jun-harness/ that are this repo's own ---
+n="a folder named in harness-local.list survives --apply uncommitted, and the relay's is not mirrored"
+echo "mytool" >> harness-local.list
+mkdir jun-harness/mytool "$R/jun-harness/mytool"
+echo "a plan" > jun-harness/mytool/plan.md
+echo "from the relay" > "$R/jun-harness/mytool/other.md"
+run ./sync-from-vault.sh --apply --relay "$R"
+if [ "$RC" -eq 0 ] && grep -q "Another rule" jun-harness/AGENTS.md \
+  && [ "$(cat jun-harness/mytool/plan.md)" = "a plan" ] && [ ! -e jun-harness/mytool/other.md ] \
+  && has "the relay holds jun-harness/mytool" && ! has "mytool/plan.md" && ! has "mytool/other.md"; then
+  ok "$n"
+else no "$n"; fi
+
+n="without its line in harness-local.list the same folder stops --apply (uncommitted)"
+"${GIT[@]}" add -A -- jun-harness/AGENTS.md
+"${GIT[@]}" commit -q -m "synced again"
+echo "- A third rule." >> "$R/jun-harness/AGENTS.md"
+"${GIT[@]}" checkout -q -- harness-local.list
+run ./sync-from-vault.sh --apply --relay "$R"
+if [ "$RC" -eq 1 ] && has "uncommitted changes" && has "jun-harness/mytool" \
+  && [ -f jun-harness/mytool/plan.md ] && ! grep -q "third rule" jun-harness/AGENTS.md; then
+  ok "$n"
+else no "$n"; fi
+
+n="sync refuses a harness-local.list it cannot read and changes nothing"
+echo "../elsewhere" >> harness-local.list
+run ./sync-from-vault.sh --apply --relay "$R"
+if [ "$RC" -eq 1 ] && has "cannot read harness-local.list" && ! grep -q "third rule" jun-harness/AGENTS.md; then
+  ok "$n"
+else no "$n"; fi
+"${GIT[@]}" checkout -q -- harness-local.list
+rm -r jun-harness/mytool "$R/jun-harness/mytool"  # the relay's third rule stays pending for the tests below
+
 n="sync --scripts-diff shows the relay's script change; --scripts-seen silences the note"
 run ./sync-from-vault.sh --scripts-diff --relay "$R"
 diff_ok=0

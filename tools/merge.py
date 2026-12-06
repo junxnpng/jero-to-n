@@ -13,6 +13,7 @@ as the one other <ov>-harness/ or <ov>-skills/ folder at the top; there may be n
   <side>-harness/docs/<anything>                      copied into dist/.claude/docs and dist/.codex/docs
   <side>-skills/<skill>/                              skills, placed by skills.list, then by
                                                       <ov>-skills/skills.list if it exists
+  jun-harness/<name>/ for a name in harness-local.list  this repo's own folder: not read
 Any other top-level item in a harness folder (.gitkeep aside), a symlink in a harness
 folder, or a harness file whose target is a generated path (.claude/AGENTS.md,
 .claude/CLAUDE.md, .claude/settings.json, .claude/skills/, .claude/docs/, .codex/AGENTS.md,
@@ -56,6 +57,7 @@ from pathlib import Path
 
 import distctl
 import layers
+import localdirs
 import srcfiles
 
 try:
@@ -177,6 +179,11 @@ class Builder:
         except layers.LayerError as e:
             raise MergeError(str(e)) from e
         self.sides = list(self.folders)
+        try:
+            # Folders under jun-harness/ that are this repo's own: never built.
+            self.local_dirs = set(localdirs.read(self.repo))
+        except localdirs.LocalDirsError as e:
+            raise MergeError(str(e)) from e
 
     # -- planning ---------------------------------------------------------------------------
     def overlay_label(self):
@@ -208,6 +215,8 @@ class Builder:
                 p = self.repo / rel
                 top = sub.split("/", 1)[0]
                 if sub in HARNESS_IGNORED:
+                    continue
+                if root == localdirs.BASE and "/" in sub and top in self.local_dirs:
                     continue
                 if sub == layers.agents_file(side) or ("/" in sub and top in HARNESS_DIRS):
                     if p.is_symlink():

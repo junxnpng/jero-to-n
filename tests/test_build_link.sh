@@ -44,6 +44,33 @@ runpy.run_path("tools/merge.py", run_name="__main__")
 '
 if [ "$RC" -eq 0 ] && has "merge:"; then ok "$n"; else no "$n"; fi
 
+n="a folder under jun-harness/ stops the build unless harness-local.list names it; then it is not built"
+cp harness-local.list "$TMP/harness-local.list.orig"
+mkdir jun-harness/mytool
+echo "a plan" > jun-harness/mytool/plan.md
+run python3 tools/merge.py --out dist
+refused=0
+if [ "$RC" -eq 1 ] && has "jun-harness/mytool/plan.md: unknown item"; then refused=1; fi
+echo "mytool" >> harness-local.list
+run python3 tools/merge.py --out dist
+if [ "$refused" -eq 1 ] && [ "$RC" -eq 0 ] && ! grep -q mytool dist/MANIFEST \
+  && python3 tools/distctl.py verify dist >/dev/null 2>&1; then
+  ok "$n"
+else no "$n"; fi
+
+n="a harness-local.list that names a built folder or a path stops the build"
+echo "claude" >> harness-local.list
+run python3 tools/merge.py --out dist
+built=0
+if [ "$RC" -eq 1 ] && has "claude is a folder the build reads"; then built=1; fi
+cp "$TMP/harness-local.list.orig" harness-local.list
+echo "../elsewhere" >> harness-local.list
+run python3 tools/merge.py --out dist
+if [ "$built" -eq 1 ] && [ "$RC" -eq 1 ] && has "is not a folder name"; then ok "$n"; else no "$n"; fi
+cp "$TMP/harness-local.list.orig" harness-local.list
+rm -r jun-harness/mytool
+run python3 tools/merge.py --out dist  # back to the build the tests below start from
+
 # --- link --------------------------------------------------------------------------------
 n="link --check lists missing links, exits 1 and creates nothing"
 run bash link.sh --check --claude "$T"

@@ -46,6 +46,7 @@ sync-from-vault.sh    bring new settings from the vault relay folder (dry run by
 link.sh               link a config folder to dist/           (used by setup.sh)
 tools/                merge.py builds dist/; distctl.py checks it against dist/MANIFEST
 skills.list           which skills are built, and for which tool
+harness-local.list    folders under jun-harness/ that are this repo's own: not built, not synced
 jun-harness/          AGENTS.md and claude/: settings.json, agents, hooks, rules, status line, ws
 jun-skills/           skills (see jun-skills/README.md)
 tests/                test_build_link.sh, test_setup.sh: run on a temp copy and test homes
@@ -69,6 +70,10 @@ git add -A && git commit && git push
 
 - Mirrored: `jun-harness/`, `jun-skills/` (deletions included) and `skills.list`. Do not edit
   them here: the next sync replaces them.
+- Local folders: a folder under `jun-harness/` named in `harness-local.list` (now `jreview`
+  and `jverify`: specs and plans of tools not built yet) is this repo's own. It is not built
+  into `dist/` and a sync neither writes nor deletes it, committed or not. Any other new
+  folder under `jun-harness/` still stops the build.
 - Not mirrored: `link.sh` and `tools/`. This repo keeps its own versions, which also run on
   macOS (bash 3.2, BSD find, no getent, case-insensitive file system, `.DS_Store`). When the
   relay's versions change, the sync says so: `./sync-from-vault.sh --scripts-diff` shows the
