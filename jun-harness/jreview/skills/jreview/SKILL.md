@@ -12,7 +12,8 @@ given. Run each shell command alone, without `;`, `&&`, `$(...)` or here-documen
 deadline from one call: `python3 -c 'import time; print(int(time.time()) + 600)'`.
 
 1. Arguments: base branch = the first word that is not an option or its value (default
-   `main`); `--settings <file>` (model and effort of the subagents). Text after
+   `main`); `--settings <file>` (model and effort of the subagents); `--previous <run
+   folder>` (a re-review of that earlier run: for verify only). Text after
    `intent:` or `criteria:` is the intent and the acceptance criteria (text or file paths),
    passed on unchanged in step 4. `<opts>` = `--deadline <the number that call printed>` (the time
    limit of the whole run, fixed; never compute it yourself), then `--settings <file as an
@@ -29,7 +30,8 @@ deadline from one call: `python3 -c 'import time; print(int(time.time()) + 600)'
    and args `--run <run> <opts>`, then the `intent: ...` and `criteria: ...` text as given.
    Follow its steps to the end, then come back here. No such skill: say "intent not checked:
    install.sh --apply jreview-intent" and go on. Its failure does not stop the review.
-5. Call the Skill tool with skill `jreview-verify` and args `--run <run> <opts>`. Follow its
+5. Call the Skill tool with skill `jreview-verify` and args `--run <run> <opts>`, plus
+   `--previous <folder as an absolute path>` when given. Follow its
    steps to the end, then come back here. No such skill: the message of step 2, and stop.
 6. Your last message replaces the messages of find, intent and verify; write it even if they
    already printed theirs. Start it with every note find printed (such as uncommitted changes
