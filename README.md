@@ -46,6 +46,7 @@ sync-from-vault.sh    bring new settings from the vault relay folder (dry run by
 link.sh               link a config folder to dist/           (used by setup.sh)
 tools/                merge.py builds dist/; distctl.py checks it against dist/MANIFEST
 skills.list           which skills are built, and for which tool
+harness-local.list    folders under jun-harness/ that are this repo's own: not built, not synced
 jun-harness/          AGENTS.md and claude/: settings.json, agents, hooks, rules, status line, jflow
 jun-skills/           skills (see jun-skills/README.md)
 mac-harness/          this repo's own layer, merged over jun-harness/: the jflow config
@@ -76,6 +77,10 @@ git add -A && git commit && git push
   each one was made from, so every sync says when the relay changed a kept file since
   (compare, carry over, `--keep` again) and when both are equal again (delete its line: the
   fix reached the source). Keep the list short: send each change to the source repo too.
+- Local folders: a folder under `jun-harness/` named in `harness-local.list` (now `jreview`
+  and `jverify`: specs and plans of tools not built yet) is this repo's own. It is not built
+  into `dist/` and a sync neither writes nor deletes it, committed or not. Any other new
+  folder under `jun-harness/` still stops the build.
 - Not mirrored: `mac-harness/` (this repo's own layer; see jflow below), `link.sh` and `tools/`. This repo keeps its own versions, which also run on
   macOS (bash 3.2, BSD find, no getent, case-insensitive file system, `.DS_Store`). When the
   relay's versions change, the sync says so: `./sync-from-vault.sh --scripts-diff` shows the
