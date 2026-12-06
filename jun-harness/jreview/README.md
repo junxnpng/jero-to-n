@@ -21,8 +21,9 @@ so far:
 |---|---|
 | `skills/jreview-find/` | `/jreview-find [base] [--run <folder>] [--settings <file>] [--deadline <unix s>]`: lists suspected defects the branch adds, unverified, in `candidates.json` |
 | `skills/jreview-intent/` | `/jreview-intent [base] [--run <folder>] [--settings <file>] [--deadline <unix s>] intent: <text or file> criteria: <text or file>`: one subagent checks each acceptance criterion against the code at the head; each unmet or unclear criterion becomes one unverified candidate (`source: intent`) in `candidates.json`. Without intent and criteria it says "intent check skipped" and adds nothing |
+| `skills/jreview-sources/` | `/jreview-sources --run <folder> [--settings <file>] [--deadline <unix s>]`: runs Claude Code's built-in reviewers `code-review` and `security-review` on the run's change, one relay subagent each, and adds their findings as unverified candidates (`source: code-review` / `security-review`) to `candidates.json`; a reviewer that is missing or fails is recorded as `not run: <reason>` in `sources-status.txt` |
 | `skills/jreview-verify/` | `/jreview-verify --run <folder> [--settings <file>] [--deadline <unix s>] [--previous <folder>]`: checks each candidate with an independent verifier (claim, rules and the code only), writes `findings.json` (checked by its `bin/check_findings.py`), `dropped.json` and `report.md`; with `--previous`, also rechecks an earlier run's findings (re-review, below) |
-| `skills/jreview/` | `/jreview [base] [--settings <file>] [--previous <folder>] [intent: ... criteria: ...]`: the one command. Runs `jreview-find`, grades the change with jverify's `jverify-grade`, then `jreview-intent` when intent or criteria are given, then `jreview-verify` on the run folder find made, through the Skill tool in the same session, and prints the report's first lines (with the `grade:` line) and the paths of `findings.json` and `report.md` |
+| `skills/jreview/` | `/jreview [base] [--settings <file>] [--previous <folder>] [intent: ... criteria: ...]`: the one command. Runs `jreview-find`, grades the change with jverify's `jverify-grade`, then `jreview-intent` when intent or criteria are given, `jreview-sources` when the grade is yellow or red, then `jreview-verify` on the run folder find made, through the Skill tool in the same session, and prints the report's first lines (with the `grade:` line) and the paths of `findings.json` and `report.md` |
 
 A complete review is one call, `/jreview main`, or the same in two calls: `/jreview-find
 main`, then `/jreview-verify --run <the run folder it printed>`. `jreview` holds no review
@@ -54,10 +55,47 @@ reason is the `why` of `checks` in `result.json`, e.g. `harm: none; size: green;
 not-wide`. When `jverify-grade` is not installed, the change is empty (exit 2) or
 `grade.py` fails (exit 3; it needs Python 3.11 or newer as `python3`), the line is `grade: not
 graded (<reason>)` and the review goes on: the grade never stops a review. `jreview-verify`
-called by hand without `--grade` writes no grade line. **Nothing uses the grade yet**: step
-5a-1 will call the extra reviewers on yellow and red. Install `jverify-grade` from
+called by hand without `--grade` writes no grade line. The grade decides whether the built-in
+reviewers run (below). Install `jverify-grade` from
 `../jverify` (`../jverify/install.sh --apply --only jverify-grade`), not with this folder's
 `install.sh`.
+
+### Built-in reviewers: `jreview-sources`
+
+On a `yellow` or `red` grade, `jreview` calls `jreview-sources --run <run> <opts>` after
+intent and before verify (green or not graded: "sources: skipped (grade <g>)"; not installed:
+"sources: not run: install.sh --apply jreview-sources"; the review goes on in every case).
+`jreview-sources` runs, in this order, Claude Code's built-in `code-review` and
+`security-review` skills. How they are called (seen in the 5a-1 probe, Claude Code 2.1.337):
+
+- Each through one general-purpose relay subagent whose whole prompt is "Call the Skill tool
+  with skill <name> ... Reply with its full result text, unchanged". The subagent's reply goes
+  word for word to `candidates/<name>.txt`; the main session never reads or judges it.
+- `code-review` gets args `low <merge base>...<head>` (fixed SHAs from `packet/meta.txt`); it
+  ran as a forked skill and replied with lines `path:line — important|nit|pre_existing —
+  text`. The parser also takes the JSON list form of its output contract (`file`, `line`,
+  `summary`, `severity`).
+- `security-review` takes no arguments: it always reviews the checked-out `HEAD` against
+  `origin/HEAD` (`git diff origin/HEAD...`). It ran inline in the subagent and replied with
+  blocks ``# Vuln <n>: <title>: `path:line` `` and `* Severity: High|Medium|Low`.
+
+`bin/sources.py` does the file work, so no model parses or writes rows: `check` refuses a run
+folder without `packet/meta.txt` or already verified, and marks a reviewer `not run` when the
+checked-out `HEAD` is not the run's head (both read the checked-out files) or, for
+`security-review`, when there is no `origin/HEAD` or its merge base with `HEAD` is not the
+run's merge base (it would review another diff). `add` turns a reply into rows (`candidate`,
+`source`, `path`, `line`, `order_severity`, `claim`, `evidence`, `outcome: null`; ids go on
+from the highest `C<n>`): `important` → medium, `nit` → low, `pre_existing` → not added
+(counted in the status line), other or none → medium; `High`/`Medium`/`Low` → high/medium/low.
+The claim is the text before `Fix:` (code-review) or `<title>: <description>`
+(security-review); the rest goes to `evidence`, which verify never passes to a verifier, so the
+verifiers judge these claims alone, like any other. `not-run` records a reason (time limit, not
+installed, the subagent failed). `sources-status.txt` holds one line per reviewer, `ok, <N>
+candidates (<M> pre-existing dropped)` or `not run: <reason>`; verify copies it into the
+`sources:` line of `report.md` (after `grade:`, only with `--grade`). With `--settings` the
+relay subagents get the `sources` stage's model and effort (`roles.sources`, else
+`roles.review`; recorded in `packet/settings.txt`); `--deadline` is checked before each
+reviewer.
 
 ### Settings: model and effort of the subagents
 
@@ -154,9 +192,9 @@ Install one skill at a time (dry run first; nothing is installed unless named):
 
 ```
 ./install.sh --list                     # skills here and which are installed
-./install.sh jreview jreview-find jreview-intent jreview-verify          # dry run: shows the links it would make
-./install.sh --apply jreview jreview-find jreview-intent jreview-verify  # ~/.claude/skills/<name> -> skills/<name>
-./install.sh --check jreview jreview-find jreview-intent jreview-verify
+./install.sh jreview jreview-find jreview-intent jreview-sources jreview-verify          # dry run: shows the links it would make
+./install.sh --apply jreview jreview-find jreview-intent jreview-sources jreview-verify  # ~/.claude/skills/<name> -> skills/<name>
+./install.sh --check jreview jreview-find jreview-intent jreview-sources jreview-verify
 ./install.sh --remove jreview-verify              # removes only its own link
 ```
 
@@ -170,8 +208,9 @@ runs), `tests/run.sh jreview` (`/jreview main` on `bug` and `clean`, two runs, w
 with a bad settings file, and verify with a past deadline, three runs) and `tests/run.sh
 rereview` (`/jreview` on `bug`, verify `--previous` on the same head with the planted defect
 again and a false claim, then `/jreview --previous` on `bug-fixed`, then a refused third round,
-four runs); logs in `tests/runs/`, ignored by git. `unit` also runs the settings
-reader and `check_previous.py` tests. A behaviour run
+four runs) and `tests/run.sh sources` (`/jreview main` on `red`, one run; checks
+`sources-status.txt`, the rows of the built-in reviewers and the `sources:` line); logs in `tests/runs/`, ignored by git. `unit` also runs the settings
+reader, `check_previous.py` and `sources.py` tests. A behaviour run
 stops when a skill it tests is installed in `~/.claude/skills` and points elsewhere, since that
 copy would be tested instead; `JREVIEW_PROJECT_ONLY=1 tests/run.sh <kind>` runs `claude -p`
 with `--setting-sources project,local`, which does not load `~/.claude/skills` (nor the other

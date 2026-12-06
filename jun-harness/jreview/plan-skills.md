@@ -149,11 +149,21 @@ Split (decided after PR 4) into three pull requests, in this order: **5b** tiers
   writes the `grade:` line of `report.md`; the final message shows it. Not installed, empty
   change or a `grade.py` error (such as Python older than 3.11): `grade: not graded (<reason>)`,
   and the review goes on. Nothing uses the grade yet.
-- 5a-1: `jreview` calls `jreview-sources` for yellow and red.
+- 5a-1 (built, see `impl-notes-skills-5a1.md`): `jreview` calls `jreview-sources --run <run>
+  <opts>` for yellow and red, after intent and before verify (green or not graded: "sources:
+  skipped (grade <g>)"). `jreview-sources` runs `code-review` (args `low <merge
+  base>...<head>`) and `security-review` (no args; it reviews the checked-out `HEAD` against
+  `origin/HEAD`), each through one relay subagent that only calls the Skill tool and returns
+  the result unchanged; `bin/sources.py` checks the run folder, the head and `origin/HEAD`,
+  turns the replies into `candidates.json` rows and writes `sources-status.txt` (one `ok` or
+  `not run: <reason>` line per reviewer), which verify copies into the `sources:` line of
+  `report.md`. Codex is 5a-2.
 - Tests: the fake `codex` from `tests/fake-codex`; a missing source; the `yellow` and `red`
   scratch branches.
   5b: `tests/run.sh jreview` checks the `grade:` line (green or not graded on `bug` and
   `clean`).
+  5a-1: `tests/run.sh unit` runs `tests/test_sources.py`; `tests/run.sh sources` runs `/jreview
+  main` once on `red`.
 - Usable after merge: risky changes get the extra reviewers.
 
 ### Step 6. Settings and re-review
@@ -188,7 +198,7 @@ PR 3 = step 3, PR 4 = step 4. Steps 5 to 7 are decided after PR 4 is in use.
 Every test can be run for one step alone, so a pull request runs only what it touches:
 
 - `tests/run.sh unit` runs the fast tests (install, the checker); seconds, no model calls.
-- `tests/run.sh find|verify|jreview|intent|settings|rereview` runs the behaviour runs of that skill only (one
+- `tests/run.sh find|verify|jreview|intent|settings|rereview|sources` runs the behaviour runs of that skill only (one
   scratch repository, two to three `claude -p` calls).
 - `tests/run.sh` with no argument runs `unit` only. Behaviour runs are always named.
 
