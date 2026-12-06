@@ -35,7 +35,10 @@ intent or criteria are given** (without it the review goes on, says "intent not 
 gives the install line). An unmet criterion is verified like any other candidate. The intent
 check alone: `/jreview-intent main intent: <...> criteria: <...>`, then `/jreview-verify --run
 <the run folder it printed>`; either `jreview-find` or `jreview-intent` can start a run folder
-and the other add to it with `--run`.
+and the other add to it with `--run`. Both fix the change and write the run folder's packet
+with their own `bin/start_run.py` (two identical copies, which also hold the default rules
+used when the base branch has no `REVIEW.md`; a unit test keeps them the same); verify checks
+the run folder with `bin/check_run.py` before it writes anything.
 
 ### Settings: model and effort of the subagents
 
