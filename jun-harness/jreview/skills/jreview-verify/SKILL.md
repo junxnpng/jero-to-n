@@ -5,7 +5,8 @@ description: Checks every candidate in candidates.json of a jreview run folder w
 
 # jreview-verify
 
-Run the steps in order. Verifier subagents read the code; you do not review code yourself.
+Run every step in order, also with zero candidates. Verifier subagents read the code; you do
+not review code yourself.
 Write only in the run folder, `.jreview/worktrees/`; never edit the code under review. Report;
 never block. `<skill>` is the folder of this file; read nothing else outside the run folder,
 `<repo>` and the `--settings` file.
