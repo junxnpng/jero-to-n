@@ -24,20 +24,26 @@ Spec: `spec.md`. Plan: `plan.md` (revision 3). Reviews of the plan: `plan-review
 | `references/parts.md` | installed parts: needed when, check, install, behaviour when missing |
 | `templates/REVIEW.md` | template a repository copies to its root |
 | `bin/check_findings.py` | format checker for `findings.json` (the only code) |
-| `tests/` | checker tests and fixtures, `make_scratch.sh`, a fake Codex CLI |
+| `install.sh` | links the skill into a skills folder (dry run by default) |
+| `tests/` | checker and installer tests, fixtures, `make_scratch.sh`, a fake Codex CLI |
 
-## How to call it by path (no install yet)
+## How to call it
 
-The skill is not installed (that is the job of a later install script, see the last section).
-Start a Claude Code session whose working folder is the repository under review and tell it to
+Install: `./install.sh` (dry run), then `./install.sh --apply` and `./install.sh --check`. It
+makes `~/.claude/skills/jreview/` a real folder of links to `SKILL.md`, `settings.yaml`,
+`roles/`, `references/`, `templates/` and `bin/` here; `--remove` undoes it and `--skills-dir`
+names another skills folder. Calling the skill as `/jreview` after an install has not been
+checked yet. `<jreview folder>` below is the absolute path of this folder.
+
+By path, without an install: start a Claude Code session whose working folder is the repository under review and tell it to
 follow this file. Non-interactive form, as used for every check below:
 
 ```
 cd <repository> && git checkout <branch to review> && \
-claude -p "Follow /Users/jun/Documents/jero-to-n/jun-harness/jreview/SKILL.md to review the current branch of this repository.
+claude -p "Follow <jreview folder>/SKILL.md to review the current branch of this repository.
 Base branch: main. --settings <settings file>
 Intent: file <file>. Acceptance criteria: file <file>. Verify record: <record.json>" \
-  --add-dir /Users/jun/Documents/jero-to-n/jun-harness/jreview \
+  --add-dir <jreview folder> \
   --allowedTools Read Grep Glob Write Edit Agent Skill TaskStop TaskOutput \
     "Bash(git *)" "Bash(python3 *)" "Bash(mkdir *)" "Bash(ls *)" "Bash(cat *)" "Bash(date *)" \
     "Bash(sleep *)" "Bash(grep *)" "Bash(command -v *)" "Bash(claude --version)" \
