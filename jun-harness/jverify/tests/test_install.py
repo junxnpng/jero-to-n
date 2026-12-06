@@ -88,7 +88,7 @@ class Install(unittest.TestCase):
         shutil.rmtree(self.src("jverify-a") / "scripts")
         code, out = self.run_install("--apply")
         self.assertEqual(code, 0, out)
-        self.assertIn("remove stale link:", out)
+        self.assertIn("remove link:", out)
         self.assertFalse(os.path.lexists(self.skills / "jverify-a" / "scripts"))
 
     def test_an_added_foreign_file_blocks_apply_and_remove(self):
@@ -99,6 +99,55 @@ class Install(unittest.TestCase):
             self.assertEqual(code, 1, mode)
             self.assertIn("holds items this script did not create", out)
         self.assertTrue((self.skills / "jverify-a" / "notes.md").exists())
+
+    def test_a_link_the_user_pointed_elsewhere_blocks_every_change(self):
+        self.run_install("--apply")
+        mine = self.root.parent / "my-ref.md"
+        mine.write_text("mine\n", encoding="utf-8")
+        link = self.skills / "jverify-a" / "SKILL.md"
+        link.unlink()
+        link.symlink_to(mine)
+        for mode in ("--dry-run", "--apply", "--remove"):
+            code, out = self.run_install(mode)
+            self.assertEqual(code, 1, mode)
+            self.assertIn("did not create", out)
+        self.assertEqual(os.readlink(link), str(mine))
+        self.assertTrue((self.skills / "jverify-a" / ".jverify-install").exists())
+        code, out = self.run_install("--check")
+        self.assertEqual(code, 1)
+
+    def test_a_copy_in_place_of_a_link_blocks_remove_and_keeps_the_marker(self):
+        self.run_install("--apply")
+        target = self.skills / "jverify-a" / "SKILL.md"
+        target.unlink()
+        target.write_text("copy\n", encoding="utf-8")
+        code, out = self.run_install("--remove")
+        self.assertEqual(code, 1)
+        self.assertTrue((self.skills / "jverify-a" / ".jverify-install").exists())
+        self.assertTrue((self.skills / "jverify-a" / "scripts").is_symlink())
+        self.assertTrue((self.skills / "jverify-b").exists(), "nothing changes when one skill is refused")
+
+    def test_names_with_spaces_are_matched_exactly(self):
+        (self.src("jverify-b") / "my notes.md").write_text("x\n", encoding="utf-8")
+        self.run_install("--apply")
+        self.assertTrue((self.skills / "jverify-b" / "my notes.md").is_symlink())
+        (self.skills / "jverify-b" / "notes.md").write_text("mine\n", encoding="utf-8")
+        code, out = self.run_install("--check")
+        self.assertEqual(code, 1)
+        self.assertIn("notes.md", out)
+
+    def test_check_reports_every_skill_even_after_a_foreign_one(self):
+        (self.skills / "jverify-a").mkdir()
+        code, out = self.run_install("--check")
+        self.assertEqual(code, 1)
+        self.assertIn("was not created by this script", out)
+        self.assertIn(f"not installed: {self.skills}/jverify-b", out)
+
+    def test_usage_prints_the_header_only(self):
+        r = subprocess.run(["bash", str(self.root / "install.sh"), "--bogus"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("usage: install.sh", r.stderr)
+        self.assertNotIn("set -euo", r.stderr)
 
     def test_remove_takes_away_only_what_apply_made(self):
         self.run_install("--apply")

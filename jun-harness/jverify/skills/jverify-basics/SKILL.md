@@ -18,8 +18,9 @@ All of these, on the commit you hand on (not on an earlier state of the files):
 3. The whole test suite passes, or you name each failure and show it also fails on the base
    branch (so it is not yours).
 4. The code formatter and the linter the repository already uses report nothing new.
-5. New behaviour has a test that fails without your change. Check this: undo the change
-   (for example `git stash` of the code only), run the new test, see it fail, restore.
+5. New behaviour has a test that fails without your change. Check this: put the base
+   branch's code back with the new tests kept (`git checkout <base> -- <code files>`, not
+   the test files), run the new test, see it fail, then `git checkout HEAD -- <code files>`.
 6. Every item of the task or its acceptance criteria is either checked by a test or
    command, or listed as not checked.
 
@@ -30,7 +31,7 @@ If a step cannot run (no tool, no network, too slow), it is not done: list it un
 
 Run the cheap checks first and stop at the first failure; fix it, then start again:
 
-1. Read your own diff (`git diff <base>...HEAD`) once, as a reviewer would.
+1. Commit, then read your own diff (`git diff <base>...HEAD`) once, as a reviewer would.
 2. Build. 3. Format and lint. 4. Tests of the changed packages. 5. The whole suite.
 6. The "fails without the change" check of step 1.5.
 
