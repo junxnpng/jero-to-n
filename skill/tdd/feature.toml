@@ -1,0 +1,2 @@
+description = "Writes a failing regression test before a bug fix (pstack import)"
+requires = []
