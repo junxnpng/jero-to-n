@@ -5,7 +5,7 @@ description: Checks a .pptx with structural lint and the official OOXML validato
 
 # Reviewing slides
 
-Freedom: low for the checks, medium for the visual review. `<bundle>` = the making-slides folder: `realpath <this dir>/../..` (this folder may be a link).
+Freedom: low for the checks, medium for the visual review. `<bundle>` = the making-slides folder: `${CLAUDE_CONFIG_DIR:-~/.claude}/skills/making-slides` (the installed skill, a sibling of this one).
 
 ## 1. Scripts (all must run)
 ```bash

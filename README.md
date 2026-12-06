@@ -77,8 +77,8 @@ git add -A && git commit && git push
   each one was made from, so every sync says when the relay changed a kept file since
   (compare, carry over, `--keep` again) and when both are equal again (delete its line: the
   fix reached the source). Keep the list short: send each change to the source repo too.
-- Local folders: a folder under `jun-harness/` named in `harness-local.list` (now `jreview`
-  and `jverify`: specs and plans of tools not built yet) is this repo's own. It is not built
+- Local folders: a folder under `jun-harness/` named in `harness-local.list` (now `jverify`;
+  `jreview` until it moved to `skill/` and `harness/jreview/`) is this repo's own. It is not built
   into `dist/` and a sync neither writes nor deletes it, committed or not. Any other new
   folder under `jun-harness/` still stops the build.
 - Not mirrored: `mac-harness/` (this repo's own layer; see jflow below), `link.sh` and `tools/`. This repo keeps its own versions, which also run on
@@ -176,9 +176,14 @@ and the old `dist/` until the switch (restructure pull request 3). Nothing below
 - `harness/<feature>/`: one harness feature. Installed parts: `agents/`, `hooks/`, `rules/`,
   `files/` (placed at `~/.claude/<path>`), a `settings.json` fragment, an `AGENTS.md`
   fragment. Not installed: `docs/`, `tests/`, `README.md`. `harness/core` holds the global
-  settings (copied from `jun-harness/`, without the jflow parts).
+  settings (copied from `jun-harness/`, without the jflow parts). `harness/jflow` holds jflow
+  (copied from `jun-harness/claude/`; per-machine config in `harness/jflow/README.md`).
 - `skill/<name>/`: one skill, linked as a whole. The four `making-slides` sub-skills are
-  siblings now; their `<bundle>` path is fixed in pull request 2.
+  siblings now and find the parent's scripts at its installed path.
+- jreview was moved, not copied (pull request 2): its five skills are `skill/jreview*`, its
+  documents and tests `harness/jreview/` (`harness/jreview/README.md`). It has no old-layout
+  copy and no own `install.sh` any more: install it with `scripts/install.sh`, or link
+  `~/.claude/skills/<name>` to `skill/<name>` by hand until the switch.
 - Every feature has a two-line `feature.toml`: `description` and `requires`.
 - `upstream/`: B's outbox towards A (`upstream/README.md` gives the form).
 

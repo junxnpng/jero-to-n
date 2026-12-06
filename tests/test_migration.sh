@@ -140,15 +140,27 @@ for s in unslop tdd correct technical-writing; do
     "jun-skills/$s" "skill/$s" feature.toml README.md LICENSE
   same_file jun-skills/THIRD_PARTY/pstack-LICENSE "skill/$s/LICENSE"
 done
-case_compare "skill/spec-interview equals jun-skills/spec-interview (+ feature.toml, README.md, LICENSE)" \
-  jun-skills/spec-interview skill/spec-interview feature.toml README.md LICENSE
+# SKILL.md: the license notice names LICENSE in its folder (pull request 2).
+case_compare "skill/spec-interview equals jun-skills/spec-interview (+ feature.toml, README.md, LICENSE; SKILL.md changed)" \
+  jun-skills/spec-interview skill/spec-interview feature.toml README.md LICENSE "~SKILL.md"
 same_file jun-skills/THIRD_PARTY/mattpocock-LICENSE skill/spec-interview/LICENSE
-for s in outlining-talks drawing-diagrams building-decks reviewing-slides; do
-  case_compare "skill/$s equals jun-skills/making-slides/skills/$s (+ feature.toml)" \
-    "jun-skills/making-slides/skills/$s" "skill/$s" feature.toml
+# Pull request 2: <bundle> is the installed making-slides skill, not <this dir>/../.., and the
+# sample-profile script is named under <bundle> (choice 13).
+case_compare "skill/outlining-talks equals jun-skills/making-slides/skills/outlining-talks (+ feature.toml)" \
+  jun-skills/making-slides/skills/outlining-talks skill/outlining-talks feature.toml
+for s in drawing-diagrams reviewing-slides; do
+  case_compare "skill/$s equals jun-skills/making-slides/skills/$s (+ feature.toml; SKILL.md changed)" \
+    "jun-skills/making-slides/skills/$s" "skill/$s" feature.toml "~SKILL.md"
 done
-n="skill/making-slides equals jun-skills/making-slides without skills/ (+ feature.toml, README.md, tests/run.sh)"
-run compare jun-skills/making-slides skill/making-slides feature.toml README.md tests/run.sh
+case_compare "skill/building-decks equals jun-skills/making-slides/skills/building-decks (+ feature.toml; SKILL.md, profile-format.md changed)" \
+  jun-skills/making-slides/skills/building-decks skill/building-decks feature.toml "~SKILL.md" \
+  "~reference/profile-format.md"
+# Pull request 2: stale skills/building-decks paths in three files; the two tests find the
+# sub-skills as siblings.
+n="skill/making-slides equals jun-skills/making-slides without skills/ (+ feature.toml, README.md, tests/run.sh; 5 files changed)"
+run compare jun-skills/making-slides skill/making-slides feature.toml README.md tests/run.sh \
+  "~scripts/build_deck.py" "~scripts/make_sample_profile.py" "~slidekit/config.py" \
+  "~tests/test_skill_meta.py" "~tests/test_portable.py"
 # The four sub-skills are the only files of the old folder that are not in the new one.
 missing="$(printf '%s\n' "$OUT" | grep -v '^only in jun-skills/making-slides: skills/' || true)"
 if [ "$RC" -eq 1 ] && [ -z "$missing" ] && [ "$(printf '%s\n' "$OUT" | grep -c '^only in')" -eq 8 ]; then ok "$n"

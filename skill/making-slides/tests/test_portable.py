@@ -12,6 +12,10 @@ from pathlib import Path
 import pytest
 
 BUNDLE = Path(__file__).resolve().parent.parent
+# The four sub-skills are siblings of this skill (skill/<name>/ in the repository) and are
+# checked with it.
+SUBSKILLS = ("outlining-talks", "drawing-diagrams", "building-decks", "reviewing-slides")
+ROOTS = [BUNDLE] + [BUNDLE.parent / name for name in SUBSKILLS]
 SKIP_DIRS = {".pytest_cache", "__pycache__", "out", ".git"}
 TEXT = {".md", ".py", ".yaml", ".yml", ".sh", ".mjs", ".svg", ".txt", ".json"}
 TERMS_FILE = "forbidden-terms.txt"
@@ -19,9 +23,10 @@ ABS_PATH = re.compile(r"(?<![\w.~$})])/(home|work|Users|mnt|opt|srv|usr|var|tmp)
 
 
 def _files():
-    for p in BUNDLE.rglob("*"):
-        if p.is_file() and p.suffix in TEXT and not SKIP_DIRS & set(p.relative_to(BUNDLE).parts):
-            yield p
+    for root in ROOTS:
+        for p in root.rglob("*"):
+            if p.is_file() and p.suffix in TEXT and not SKIP_DIRS & set(p.relative_to(root).parts):
+                yield p
 
 
 def forbidden_terms():
@@ -43,7 +48,7 @@ def test_no_company_terms():
     if not terms:
         pytest.skip(f"forbidden word list not configured ({src})")
     COMPANY = re.compile("|".join(f"(?:{t})" for t in terms), re.I)
-    hits = [f"{p.relative_to(BUNDLE)}:{i}: {m.group(0)}" for p in _files()
+    hits = [f"{p.relative_to(BUNDLE.parent)}:{i}: {m.group(0)}" for p in _files()
             for i, line in enumerate(p.read_text(encoding="utf-8", errors="ignore").splitlines(), 1)
             for m in [COMPANY.search(line)] if m]
     assert not hits, "\n".join(hits)
@@ -57,5 +62,5 @@ def test_no_absolute_paths():
                 continue
             m = ABS_PATH.search(line)
             if m:
-                hits.append(f"{p.relative_to(BUNDLE)}:{i}: {line.strip()[:80]}")
+                hits.append(f"{p.relative_to(BUNDLE.parent)}:{i}: {line.strip()[:80]}")
     assert not hits, "\n".join(hits)

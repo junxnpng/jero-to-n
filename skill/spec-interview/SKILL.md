@@ -158,4 +158,4 @@ similar tests that already exist. Test external behaviour, not internals.
 - <question> (or "None.")
 ```
 
-Source: derived from github.com/mattpocock/skills at bbadaa6 (grilling, grill-me, to-spec), MIT; notice in jun-skills/THIRD_PARTY/mattpocock-LICENSE.
+Source: derived from github.com/mattpocock/skills at bbadaa6 (grilling, grill-me, to-spec), MIT; notice in LICENSE in this folder.

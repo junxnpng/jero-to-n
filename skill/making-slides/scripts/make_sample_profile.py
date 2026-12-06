@@ -4,7 +4,7 @@
 Usage: make_sample_profile.py <out_dir>
 Writes <out_dir>/profile.yaml, template_map.yaml and sample-en.pptx / sample-kr.pptx (16:9) with one
 sample slide per role: cover, toc, section, disclaimer, body-dark, body-light, end.
-A real profile has the same three parts; see skills/building-decks/reference/profile-format.md.
+A real profile has the same three parts; see reference/profile-format.md of the building-decks skill.
 """
 import sys
 from pathlib import Path
