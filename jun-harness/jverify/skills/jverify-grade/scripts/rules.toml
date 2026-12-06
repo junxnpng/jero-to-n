@@ -1,0 +1,102 @@
+# Rules of jverify-grade. A repository adds to them, or sets the [grading] numbers, in
+# .jverify/config.toml on the base branch (see SKILL.md); the change itself cannot.
+schema = 1
+
+[grading]
+default_grade = "yellow"        # the grade of a change too big for green
+
+[grading.green]                 # green needs every one of these
+max_changed_lines = 10          # added + deleted lines of code and config files
+max_files = 3                   # files, not counting generated and lock files
+max_packages = 1                # folders with code files
+allow_config_paths = []         # config files that do not block green
+
+[grading.wide]                  # any one of these moves the grade one step up
+min_files = 21
+min_packages = 4
+min_fan_in = 10                 # Go: packages that import a changed package
+
+# Which skills to run next, by grade.
+[recommended]
+green = ["jverify-intake", "jverify-static", "jverify-tests"]
+yellow = ["jverify-intake", "jverify-static", "jverify-tests", "jverify-mutation", "jverify-review"]
+red = ["jverify-intake", "jverify-static", "jverify-tests", "jverify-mutation", "jverify-review",
+       "jverify-acceptance"]
+
+# File kinds. Every changed file is the first kind that matches; anything else is config.
+[kinds]
+test = ["**/*_test.go", "**/test_*.py", "**/*_test.py", "**/conftest.py", "**/*_test.c*",
+        "**/test_*.c*", "**/testdata/**", "**/fixtures/**", "**/__snapshots__/**",
+        "**/*.golden", "**/*.snap"]
+lock = ["go.sum", "go.work.sum", "package-lock.json", "yarn.lock", "pnpm-lock.yaml",
+        "poetry.lock", "uv.lock", "Pipfile.lock", "Cargo.lock"]
+generated = ["**/*.pb.go", "**/*.pb.gw.go", "**/*_pb2.py", "**/*_pb2_grpc.py",
+             "**/zz_generated*"]
+docs = ["**/*.md", "**/*.rst", "**/*.adoc"]
+code = ["**/*.go", "**/*.py", "**/*.pyi", "**/*.c", "**/*.cc", "**/*.cpp", "**/*.cxx",
+        "**/*.h", "**/*.hh", "**/*.hpp", "**/*.hxx", "**/*.sh", "**/*.bash", "**/*.js",
+        "**/*.jsx", "**/*.ts", "**/*.tsx", "**/*.rs", "**/*.java", "**/*.kt", "**/*.rb",
+        "**/*.php", "**/*.swift", "**/*.cs", "**/*.scala", "**/*.lua"]
+# A file whose base version starts with this marker is generated too. Only the base counts:
+# a change cannot make its own file generated.
+generated_marker = '^// Code generated .* DO NOT EDIT\.$'
+
+# Lines that are only a comment, per language, are left out of the content patterns.
+[comments]
+go = ["//", "/*", "*"]
+python = ["#"]
+cpp = ["//", "/*", "*"]
+
+[languages]
+go = [".go"]
+python = [".py", ".pyi"]
+cpp = [".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx"]
+
+# A changed file on one of `paths`, or an added line matching `content` for its language,
+# makes the change red.
+[[sensitive]]
+class = "auth"
+paths = ["**/auth/**", "**/auth_*", "**/*_auth.*", "**/authn*", "**/authz*", "**/*oauth*",
+         "**/login*", "**/session*", "**/jwt*", "**/*token*", "**/permission*", "**/rbac*",
+         "**/acl*"]
+
+[[sensitive]]
+class = "crypto"
+paths = ["**/crypto/**", "**/*crypt*", "**/tls*", "**/cert*", "**/*secret*", "**/signing/**",
+         "**/signature*", "**/*_sign.*"]
+
+[[sensitive]]
+class = "concurrency"
+paths = ["**/raft/**", "**/paxos/**", "**/consensus/**", "**/replicat*", "**/lock/**",
+         "**/*mutex*", "**/*_lock.*", "**/sched*"]
+[sensitive.content]
+go = ['^\s*go\s+\S', '\bgo\s+func\s*\(', '\bsync\.', '\batomic\.', '\bchan\b']
+python = ['\bthreading\b', '\basyncio\b', '\bmultiprocessing\b']
+cpp = ['std::thread', 'std::mutex', 'std::atomic', '\bpthread_']
+
+[[sensitive]]
+class = "schema"
+paths = ["**/migrations/**", "**/migrate/**", "**/alembic/**", "**/*.sql", "**/schema*",
+         "**/*.proto"]
+
+[[sensitive]]
+class = "deploy"
+paths = ["Dockerfile*", "**/*.tf", "**/k8s/**", "**/helm/**", "**/deploy/**",
+         ".github/workflows/**", ".gitlab-ci.yml", ".circleci/**", "Jenkinsfile"]
+
+[[sensitive]]
+class = "memory"
+paths = ["**/alloc*", "**/mem*", "**/buffer*"]
+[sensitive.content]
+cpp = ['\bmalloc\b', '\bcalloc\b', '\brealloc\b', '\bfree\(', '\bnew\s+\w', '\bdelete\b',
+       '\bmemcpy\b', '\bmemmove\b', '\bstrcpy\b', '\bsprintf\b', '\breinterpret_cast\b']
+go = ['\bunsafe\.', '^\s*import\s+"C"', '^\s*"C"\s*$']
+
+# The checkers' own settings and this harness's files in the repository.
+[[sensitive]]
+class = "verification"
+paths = [".jverify/**", "staticcheck.conf", ".golangci.*", "ruff.toml", ".ruff.toml",
+         "pyrightconfig.json", "mypy.ini", ".mypy.ini", "pytest.ini", ".pytest.ini",
+         "pytest.toml", ".coveragerc", ".clang-tidy", ".semgrepignore", ".semgrep/**",
+         ".gitleaks.toml", ".gitleaksignore", ".gremlins.yaml", "mull.yml", ".flake8",
+         ".pylintrc", "pylintrc"]

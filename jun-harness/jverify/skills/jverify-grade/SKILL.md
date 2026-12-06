@@ -1,0 +1,94 @@
+---
+name: jverify-grade
+description: Grades how risky a committed change is (green, yellow or red) from its diff and lists the jverify skills to run next. Use first when verifying a change, to decide how much checking it needs; reads git only.
+---
+
+# jverify-grade
+
+Layer 0 of jverify. It reads the diff between the merge-base and the head and gives the
+change a grade. The grade says how much checking the change needs, and `recommended` lists
+the skills to run for it. It runs no code of the repository and needs no Go.
+
+## Run
+
+Commit first: only committed changes are graded.
+
+```bash
+python3 ~/.claude/skills/jverify-grade/scripts/grade.py [--base origin/main] [--min-grade yellow]
+```
+
+| exit | meaning |
+|---|---|
+| 0 | graded; the grade is in the summary and in `result.json` |
+| 2 | unknown: the change is empty (head is on the base branch; check `--base`) |
+| 3 | usage or git error, or an internal error; there is no grade |
+
+The result is `.git/jverify/<head>/jverify-grade/result.json`: `grade`, `steps` (why),
+`totals`, `packages` (with Go fan-in), `files`, `recommended` and `needs_person`.
+When something else will trust the result, pass `--base` as a fixed commit SHA.
+
+## How the grade is made
+
+1. **Harm → red.** A changed file on a sensitive path, or an added line that matches a
+   sensitive content pattern (lines that are only a comment are left out). Classes:
+   `auth`, `crypto`, `concurrency`, `schema`, `deploy`, `memory`, `verification`
+   (checker settings and `.jverify/`).
+2. **Size.** Green needs all of: at most 10 changed lines, at most 3 files, one package,
+   no config file and no test file changed. Anything else gets the default grade, yellow.
+3. **Spread → one step up.** 21 or more files, 4 or more packages, or a changed Go
+   package that 10 or more other packages import.
+4. **`--min-grade`** raises the grade. Nothing lowers it.
+
+What counts:
+
+- **Changed lines:** lines added plus deleted in code and config files. Test files, test
+  data, docs (`.md`, `.rst`, `.adoc`), lock files and generated files are left out.
+- **Generated files:** a file is generated when its path says so (`*.pb.go`,
+  `zz_generated*`, …) or when its base version starts with `// Code generated … DO NOT
+  EDIT.` A change cannot make its own file generated.
+- **Packages:** folders with changed code files.
+
+## Next skills
+
+| grade | recommended |
+|---|---|
+| green | `jverify-intake`, `jverify-static`, `jverify-tests` |
+| yellow | the green ones, `jverify-mutation`, `jverify-review` |
+| red | the yellow ones, `jverify-acceptance`; and a person looks at it (`needs_person`) |
+
+Run only the skills that are installed. Report the ones you could not run as not checked
+(see `jverify-basics`).
+
+## Settings
+
+A repository can change the numbers and add to the rules in `.jverify/config.toml` on the
+base branch. The change being graded cannot: settings are read from the merge-base, and
+a change to `.jverify/` is itself red.
+
+```toml
+[grading]
+default_grade = "yellow"
+[grading.green]
+max_changed_lines = 10
+allow_config_paths = ["config/**"]     # config files that do not block green
+[grading.wide]
+min_fan_in = 10
+[tests]
+patterns = ["**/it/**/*.go"]           # more test files
+[[sensitive]]
+class = "billing"
+paths = ["**/billing/**"]
+content = { go = ['\bstripe\.'] }
+```
+
+A setting with the wrong type is ignored and noted in `notes`.
+
+## Limits
+
+- Fan-in is counted for Go only, from the import lines of the head's non-test files.
+  `vendor/` and `testdata/` are not read.
+- The grade sees only the diff. It does not know what the change is for. When you know the
+  change is riskier than it looks, pass `--min-grade`.
+- The sensitive paths are broad on purpose (`**/mem*` also matches `member.go`). A grade
+  too high costs time; a grade too low skips checks.
+- Uncommitted and untracked files are not graded; `notes` says so.
