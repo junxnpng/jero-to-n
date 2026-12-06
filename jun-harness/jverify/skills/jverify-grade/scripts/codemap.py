@@ -8,7 +8,8 @@ import tomllib
 # A method is named <receiver type>.<name>, so methods of two types never share a name.
 GO_FUNC = re.compile(r"^func\s+(?:\(\s*(?:\w+\s+)?\(?\s*\*?\s*(\w+)[^)]*\)\s*\)?\s*)?(\w+)")
 GO_TYPE = re.compile(r"^type\s+(\w+)")
-GO_TYPE_GROUP = re.compile(r"^type\s*\(\s*$")
+GO_TYPE_GROUP = re.compile(r"^type\s*\(\s*(?://.*)?$")
+GO_BLOCK_COMMENT = re.compile(r"/\*.*?\*/")
 GO_GROUPED_TYPE = re.compile(r"^\s+(\w+)\b")
 
 
@@ -63,7 +64,7 @@ def functions(text, lang):
     if lang == "go":
         lines, out = text.splitlines(), []
         for i, line in enumerate(lines):
-            m = GO_FUNC.match(line)
+            m = GO_FUNC.match(GO_BLOCK_COMMENT.sub(" ", line))
             if m:
                 name = f"{m.group(1)}.{m.group(2)}" if m.group(1) else m.group(2)
                 out.append((name, i + 1, _go_end(lines, i) + 1))
@@ -74,8 +75,9 @@ def functions(text, lang):
 
 
 def scopes(text, lang):
-    """The names functions can be declared in: Go types, Python classes and functions
-    (qualified as in functions()). Raises Unparsable for Python that does not parse."""
+    """The names functions can be declared in: the Go types declared in this file, Python
+    classes and functions (qualified as in functions()). Raises Unparsable for Python that
+    does not parse."""
     if text is None:
         return set()
     if lang == "go":
@@ -86,8 +88,8 @@ def scopes(text, lang):
                 m = GO_GROUPED_TYPE.match(line) if grouped else None
             else:
                 grouped = bool(GO_TYPE_GROUP.match(line))
-                m = None if grouped else GO_TYPE.match(line) or GO_FUNC.match(line)
-            if m and m.group(1):
+                m = None if grouped else GO_TYPE.match(line)
+            if m:
                 out.add(m.group(1))
         return out
     if lang == "python":
