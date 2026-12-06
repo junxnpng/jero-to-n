@@ -21,8 +21,8 @@ so far:
 |---|---|
 | `skills/jreview-find/` | `/jreview-find [base] [--run <folder>] [--settings <file>] [--deadline <unix s>]`: lists suspected defects the branch adds, unverified, in `candidates.json` |
 | `skills/jreview-intent/` | `/jreview-intent [base] [--run <folder>] [--settings <file>] [--deadline <unix s>] intent: <text or file> criteria: <text or file>`: one subagent checks each acceptance criterion against the code at the head; each unmet or unclear criterion becomes one unverified candidate (`source: intent`) in `candidates.json`. Without intent and criteria it says "intent check skipped" and adds nothing |
-| `skills/jreview-verify/` | `/jreview-verify --run <folder> [--settings <file>] [--deadline <unix s>]`: checks each candidate with an independent verifier (claim, rules and the code only), writes `findings.json` (checked by its `bin/check_findings.py`), `dropped.json` and `report.md` |
-| `skills/jreview/` | `/jreview [base] [--settings <file>] [intent: ... criteria: ...]`: the one command. Runs `jreview-find`, then `jreview-intent` when intent or criteria are given, then `jreview-verify` on the run folder find made, through the Skill tool in the same session, and prints the report's first lines and the paths of `findings.json` and `report.md` |
+| `skills/jreview-verify/` | `/jreview-verify --run <folder> [--settings <file>] [--deadline <unix s>] [--previous <folder>]`: checks each candidate with an independent verifier (claim, rules and the code only), writes `findings.json` (checked by its `bin/check_findings.py`), `dropped.json` and `report.md`; with `--previous`, also rechecks an earlier run's findings (re-review, below) |
+| `skills/jreview/` | `/jreview [base] [--settings <file>] [--previous <folder>] [intent: ... criteria: ...]`: the one command. Runs `jreview-find`, then `jreview-intent` when intent or criteria are given, then `jreview-verify` on the run folder find made, through the Skill tool in the same session, and prints the report's first lines and the paths of `findings.json` and `report.md` |
 
 A complete review is one call, `/jreview main`, or the same in two calls: `/jreview-find
 main`, then `/jreview-verify --run <the run folder it printed>`. `jreview` holds no review
@@ -89,6 +89,35 @@ a run folder cut by the limit cannot be continued (verify says "already verified
 new run, or run the stages by hand without `--deadline`. The standalone skills have no limit
 unless `--deadline` is given.
 
+### Re-review: `--previous`
+
+After the author fixed things, `/jreview main --previous <the earlier run folder>` (or
+`/jreview-verify --run <new folder> --previous <earlier folder>` after find) makes the run
+round 2 of that review. `jreview` passes `--previous` to verify only; find and intent run as
+usual on the new head. Verify then:
+
+- refuses, before any subagent and writing nothing, an earlier folder that is not a finished
+  verify (`report.md` must start `status: complete` or `status: incomplete`), has no head in
+  `packet/meta.txt` or no `findings.json` the checker accepts, or is itself round 2 ("at most 2
+  rounds"); `bin/check_previous.py` decides this. Through `/jreview` the refusal comes at the
+  verify stage, after find has run; the run folder can then be verified again with a correct
+  `--previous`.
+- rechecks each earlier finding with its own verifier subagent (`recheck.md`, in the same
+  batches of up to 5 and under the same deadline), which answers `still-present`, `resolved` or
+  `not-rechecked`. The recheck verifier gets the finding's path, line and claim, the earlier
+  head (so it can read the file as the finding saw it with `git show`), a worktree of the new
+  head and the rules; never the earlier severity, evidence, report, verifier replies or the
+  commit messages. `still-present` and `resolved` need a cited `file:line`; anything else is
+  `not-rechecked`, which never counts as fixed and makes the status `incomplete`.
+- keeps a new candidate only when confirmed at `high` (else `dropped:below-high-in-re-review`)
+  and not the same defect at the same path as a kept earlier finding
+  (`dropped:duplicate-of:<F id>`).
+- writes `findings.json` = the still-present and not-rechecked earlier findings with their
+  ids, then the new `high` ones numbered after the highest earlier id (the format is
+  unchanged, so the checker accepts it); `rechecked.json` (each earlier finding with its
+  outcome and evidence); and in `report.md` the lines `round: 2`, `previous: <folder>` and a
+  `## Previous findings` section with each earlier finding's outcome.
+
 Install one skill at a time (dry run first; nothing is installed unless named):
 
 ```
@@ -105,8 +134,10 @@ repository), `tests/run.sh verify` (find then verify on `bug` and `clean`, four 
 runs), `tests/run.sh jreview` (`/jreview main` on `bug` and `clean`, two runs) and
 `tests/run.sh intent` (intent then verify on `intent-gap`, `/jreview` with criteria on
 `bug-fixed`, three runs) and `tests/run.sh settings` (`/jreview` with a haiku settings file,
-with a bad settings file, and verify with a past deadline, three runs); logs in
-`tests/runs/`, ignored by git. `unit` also runs the settings reader tests. A behaviour run
+with a bad settings file, and verify with a past deadline, three runs) and `tests/run.sh
+rereview` (`/jreview` on `bug`, then `/jreview --previous` on `bug-fixed`, then a refused third
+round, three runs); logs in `tests/runs/`, ignored by git. `unit` also runs the settings
+reader and `check_previous.py` tests. A behaviour run
 stops when a skill it tests is installed in `~/.claude/skills` and points elsewhere, since that
 copy would be tested instead; `JREVIEW_PROJECT_ONLY=1 tests/run.sh <kind>` runs `claude -p`
 with `--setting-sources project,local`, which does not load `~/.claude/skills` (nor the other
