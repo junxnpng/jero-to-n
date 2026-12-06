@@ -24,8 +24,8 @@ step 2 (never call it in parallel with a skill).
    absolute path>` when given.
 2. Call the Skill tool with skill `jreview-find` and args `<base> <opts>`. Follow its steps to
    the end of its message, then come back here. If the Skill tool has no such skill, say
-   "jreview needs jreview-find and jreview-verify: install.sh --apply jreview-find
-   jreview-verify" and stop.
+   "jreview needs jreview-find and jreview-verify: add skill/jreview-find and
+   skill/jreview-verify to features.list, then scripts/install.sh --apply --link" and stop.
 3. `<run>` = the run folder find printed, as an absolute path. Stop, with find's message as the
    result, when find printed no run folder (it stopped before making one) or
    `<run>/find-status.txt` does not start with `find: ok`: say "not verified: <its line>".
@@ -39,10 +39,10 @@ step 2 (never call it in parallel with a skill).
 4. Only when intent or criteria were given: call the Skill tool with skill `jreview-intent`
    and args `--run <run> <opts>`, then the `intent: ...` and `criteria: ...` text as given.
    Follow its steps to the end, then come back here. No such skill: say "intent not checked:
-   install.sh --apply jreview-intent" and go on. Its failure does not stop the review.
+   add skill/jreview-intent to features.list" and go on. Its failure does not stop the review.
 5. Sources: only when `<grade>` starts with `yellow` or `red`: call the Skill tool with skill
    `jreview-sources` and args `--run <run> <opts>`, plus `--skip <names>` when given; follow its steps to the end, then come
-   back here. No such skill: say "sources: not run: install.sh --apply jreview-sources" and go
+   back here. No such skill: say "sources: not run: add skill/jreview-sources to features.list" and go
    on; its failure does not stop the review. Any other grade: say "sources: skipped (grade
    <the grade word: green or not graded>)".
 6. Call the Skill tool with skill `jreview-verify` and args `--run <run> <opts>`, plus

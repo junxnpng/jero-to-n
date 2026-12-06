@@ -121,6 +121,19 @@ got="$(cd harness/jflow && git ls-files --cached --others --exclude-standard | g
 want="README.md feature.toml hooks/jflow_guard.py hooks/jflow_hooklib.py hooks/jflow_prompt.py hooks/jflow_session.py hooks/jflow_stop.py hooks/jflow_stopfail.py settings.json tests/run.sh "
 if [ "$got" = "$want" ]; then ok "$n"; else OUT="got: $got"; no "$n"; fi
 
+# --- jreview (moved, not copied: no old-layout source is left to compare with) -----------
+n="jun-harness/jreview is gone from git (moved to skill/jreview* and harness/jreview)"
+got="$(git ls-files jun-harness/jreview | head -3)"
+if [ -z "$got" ]; then ok "$n"; else OUT="still tracked: $got"; no "$n"; fi
+for s in jreview jreview-find jreview-intent jreview-sources jreview-verify; do
+  n="skill/$s has feature.toml and a SKILL.md named $s"
+  if [ -f "skill/$s/feature.toml" ] && grep -q "^name: $s\$" "skill/$s/SKILL.md"; then ok "$n"
+  else OUT=""; no "$n"; fi
+done
+n="harness/jreview holds only README.md, feature.toml, docs/ and tests/"
+got="$(cd harness/jreview && git ls-files --cached --others --exclude-standard | cut -d/ -f1 | LC_ALL=C sort -u | tr '\n' ' ')"
+if [ "$got" = "README.md docs feature.toml tests " ]; then ok "$n"; else OUT="got: $got"; no "$n"; fi
+
 # --- skills ------------------------------------------------------------------------------
 for s in unslop tdd correct technical-writing; do
   case_compare "skill/$s equals jun-skills/$s (+ feature.toml, README.md, LICENSE)" \

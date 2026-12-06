@@ -29,7 +29,7 @@ Creates <dir> (it must not exist) with:
   <dir>/candidates-truncate.json  one claim for the intent-gap branch: truncate with the
                                   default ellipsis returns more than limit characters (the
                                   same at the merge base)
-  <dir>/settings*.yaml            copies of ../v1/settings.yaml (the first version) that point
+  <dir>/settings*.yaml            copies of ../docs/v1/settings.yaml (the first version) that point
                                   at the files above (written only when it exists)
 
 Environment:
@@ -64,14 +64,14 @@ fi
 parent="$(cd "$(dirname "$target")" && pwd)"
 dir="$parent/$(basename "$target")"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-skill_dir="$(dirname "$script_dir")"
+jreview_dir="$(dirname "$script_dir")"  # harness/jreview
 model="${JREVIEW_SCRATCH_MODEL:-sonnet}"
 effort="${JREVIEW_SCRATCH_EFFORT:-low}"
 
 if [[ "$dry_run" == yes ]]; then
   echo "would create: $dir (repo/, engines*.yaml, candidates-false.json, intent and acceptance files)"
-  if [[ -f "$skill_dir/v1/settings.yaml" ]]; then
-    echo "would write settings copies from: $skill_dir/v1/settings.yaml"
+  if [[ -f "$jreview_dir/docs/v1/settings.yaml" ]]; then
+    echo "would write settings copies from: $jreview_dir/docs/v1/settings.yaml"
   fi
   exit 0
 fi
@@ -402,7 +402,7 @@ cat >"$dir/candidates-truncate.json" <<EOF
 EOF
 
 # ---------------------------------------------------------------- settings copies
-settings="$skill_dir/v1/settings.yaml"
+settings="$jreview_dir/docs/v1/settings.yaml"
 if [[ ! -f "$settings" ]]; then
   echo "note: $settings not found; settings copies not written" >&2
 else

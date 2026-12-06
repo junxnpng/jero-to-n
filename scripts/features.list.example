@@ -11,7 +11,7 @@
 # scripts/install.sh --machine-settings FILE.
 harness/core
 harness/jflow
-# jreview moves to the new layout in restructure pull request 2.
+harness/jreview
 skill/making-slides
 skill/outlining-talks
 skill/drawing-diagrams
@@ -22,3 +22,8 @@ skill/tdd
 skill/correct
 skill/technical-writing
 skill/spec-interview
+skill/jreview
+skill/jreview-find
+skill/jreview-intent
+skill/jreview-sources
+skill/jreview-verify

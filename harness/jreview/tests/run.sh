@@ -3,9 +3,10 @@
 #
 # usage: run.sh [unit | find | verify | jreview | intent | settings | rereview | sources]
 #
-#   unit   (default) fast tests, no model calls: shellcheck (when installed), the install
-#          tests, the checker, previous-folder, settings reader, start-run, check-run and
-#          sources.py tests (python3 -m pytest, when installed)
+#   unit   (default) fast tests, no model calls: shellcheck (when installed), the checker,
+#          previous-folder, settings reader, start-run, check-run and sources.py tests
+#          (python3 -m pytest; exit 77, skipped, when it is not installed). scripts/test.sh
+#          runs this kind only.
 #   find   behaviour runs of the jreview-find skill: builds the scratch repository in a new
 #          temporary folder, links the skill into the scratch repository's own .claude/skills/
 #          (the real ~/.claude/skills is not changed), runs `claude -p "/jreview-find main"`
@@ -17,7 +18,7 @@
 #          the checker), dropped.json, candidates.json and report.md. Logs under
 #          tests/runs/verify/<UTC time>/. Calls the model (costs money).
 #   jreview behaviour runs of the one command (jreview, jreview-find, jreview-verify and
-#          ../jverify's jverify-grade linked): `claude -p "/jreview main"` once on bug and
+#          jun-harness/jverify's jverify-grade linked): `claude -p "/jreview main"` once on bug and
 #          once on clean. Same checks as verify (without the false claim), plus: the session
 #          called the Skill tool for jreview-find, jverify-grade, then jreview-verify with
 #          --run <the run folder> and --grade, the one find subagent read find.md whole, and
@@ -70,13 +71,16 @@
 # skills installed in ~/.claude/skills are not loaded and the scratch links are used even when
 # such a skill points at another checkout (the user's other settings are then not loaded either).
 #
-# Exit 0 when everything run passed, 1 when something failed, 2 for a usage error.
+# Exit 0 when everything run passed, 1 when something failed, 2 for a usage error, 77 (unit)
+# when pytest is missing and nothing else failed.
 set -euo pipefail
 
-usage() { sed -n '2,73p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,75p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 HERE="$(cd "$(dirname "$0")" && pwd -P)"
-SRC="$(dirname "$HERE")"
+SRC="$(dirname "$HERE")"        # harness/jreview
+ROOT="$(dirname "$(dirname "$SRC")")"  # the repository
+SKILLS="$ROOT/skill"            # skill/jreview, skill/jreview-find, ...
 [ $# -le 1 ] || usage
 WHAT="${1:-unit}"
 # Extra arguments for every claude -p call of a run (set by run_intent and run_settings).
@@ -88,8 +92,8 @@ run_unit() {
   local rc=0
   echo "== shellcheck"
   if command -v shellcheck > /dev/null 2>&1; then
-    if (cd "$SRC" && shellcheck -x -S style install.sh tests/run.sh tests/test_install.sh \
-      tests/make_scratch.sh); then
+    if (cd "$SRC" && shellcheck -x -S style tests/run.sh tests/make_scratch.sh \
+      tests/fake-codex/codex); then
       echo "shellcheck: 0 findings"
     else
       echo "shellcheck: FAILED"; rc=1
@@ -97,8 +101,6 @@ run_unit() {
   else
     echo "shellcheck: skipped (not installed)"
   fi
-  echo "== install tests"
-  bash "$HERE/test_install.sh" || rc=1
   echo "== checker, previous-folder, settings reader, start-run, check-run and sources tests"
   if python3 -m pytest --version > /dev/null 2>&1; then
     (cd "$HERE" && python3 -m pytest -q -p no:cacheprovider test_check_findings.py \
@@ -106,6 +108,8 @@ run_unit() {
       test_sources.py) || rc=1
   else
     echo "python tests: skipped (pytest is not installed for python3)"
+    # 77: skipped, for scripts/test.sh, unless something else failed already.
+    [ "$rc" -ne 0 ] || rc=77
   fi
   return "$rc"
 }
@@ -180,7 +184,7 @@ check_run() {
   if [ "$kind" = bug ]; then
     line="$(git -C "$REPO" show "$branch:mathlib/stats.py" | grep -n 'return ordered\[len(ordered) // 2\]' | cut -d: -f1)"
   fi
-  python3 - "$OUT/$branch.jsonl" "$OUT/$branch-run" "$SRC/skills/jreview-find/find.md" "$kind" "$line" <<'EOF'
+  python3 - "$OUT/$branch.jsonl" "$OUT/$branch-run" "$SKILLS/jreview-find/find.md" "$kind" "$line" <<'EOF'
 import json, os, re, sys
 log, run, role, kind, line = sys.argv[1:6]
 fails = []
@@ -302,12 +306,12 @@ print("PASS: role read whole from %s; rows and status line well formed" % role_r
 EOF
 }
 
-# The folder of a skill: jverify-* from ../jverify/skills (jreview calls jverify-grade), the
-# others from skills/ here.
+# The folder of a skill: jverify-* from jun-harness/jverify/skills of this repository (jreview
+# calls jverify-grade), the others from skill/.
 skill_src() {
   case "$1" in
-    jverify-*) echo "$(dirname "$SRC")/jverify/skills/$1" ;;
-    *) echo "$SRC/skills/$1" ;;
+    jverify-*) echo "$ROOT/jun-harness/jverify/skills/$1" ;;
+    *) echo "$SKILLS/$1" ;;
   esac
 }
 
@@ -328,7 +332,8 @@ setup_scratch() {
       if [ "$real" != "$(skill_src "$name")" ]; then
         echo "FAIL: $mine is installed and points at $real, which would be tested instead of"
         echo "      $(skill_src "$name"). Run this from the checkout it points at, or remove"
-        echo "      it first (install.sh --remove $name from that checkout), or set"
+        echo "      it first (remove its link, or its line in features.list and run"
+        echo "      scripts/install.sh --apply --prune), or set"
         echo "      JREVIEW_PROJECT_ONLY=1."
         return 1
       fi
@@ -391,7 +396,7 @@ check_verify() {
   if [ "$kind" = bug ]; then
     line="$(git -C "$REPO" show bug:mathlib/stats.py | grep -n 'return ordered\[len(ordered) // 2\]' | cut -d: -f1)"
   fi
-  python3 - "$OUT/$label.jsonl" "$run" "$SRC/skills" "$kind" "$line" \
+  python3 - "$OUT/$label.jsonl" "$run" "$SKILLS" "$kind" "$line" \
     "$false_id" "$OUT/$label-before.json" "$mode" "$real" "$REPO" <<'EOF'
 import json, os, re, subprocess, sys
 log, run, skills, kind, line, false_id, before, mode, real, repo = sys.argv[1:11]
@@ -692,7 +697,7 @@ run_jreview() {
 # role-read: intent; every row well formed and from intent; the status line; the unmet
 # criterion 1 (truncate) is a candidate whose claim quotes the criterion from the packet.
 check_intent() {
-  python3 - "$OUT/$1.jsonl" "$2" "$SRC/skills/jreview-intent/intent.md" <<'EOF'
+  python3 - "$OUT/$1.jsonl" "$2" "$SKILLS/jreview-intent/intent.md" <<'EOF'
 import json, os, re, sys
 log, run, role = sys.argv[1:4]
 fails = []
@@ -835,7 +840,7 @@ run_intent() {
 # Skill calls carry --settings <file> and a --deadline about 600 s after the start, and
 # packet/settings.txt and report.md record the values.
 check_settings() {
-  JREVIEW_SKILLS="$SRC/skills" python3 - "$OUT/$1.jsonl" "$2" "$3" "$4" <<'EOF'
+  JREVIEW_SKILLS="$SKILLS" python3 - "$OUT/$1.jsonl" "$2" "$3" "$4" <<'EOF'
 import json, os, re, sys
 log, run, settings, start = sys.argv[1:5]
 start = int(start)
@@ -1058,7 +1063,7 @@ run_settings() {
 # resolved and not in findings.json; new findings only high; checker ok; report.md lines;
 # no Agent call carries model or effort; packet/settings.txt has the find and verify session lines.
 check_rereview() {
-  python3 - "$OUT/$1.jsonl" "$2" "$3" "$SRC/skills/jreview-verify" <<'EOF'
+  python3 - "$OUT/$1.jsonl" "$2" "$3" "$SKILLS/jreview-verify" <<'EOF'
 import glob, json, os, re, subprocess, sys
 log, run, r1, skill = sys.argv[1:5]
 fails = []
@@ -1231,7 +1236,7 @@ EOF
 # C1 (the planted defect again) is dropped:duplicate-of:<its id>; C2 (false) dropped:unconfirmed;
 # rechecked.json rows have exactly the keys of 3b and the earlier line; report lines.
 check_same_head() {
-  python3 - "$OUT/$1.jsonl" "$2" "$3" "$SRC/skills/jreview-verify" <<'EOF'
+  python3 - "$OUT/$1.jsonl" "$2" "$3" "$SKILLS/jreview-verify" <<'EOF'
 import json, os, re, subprocess, sys
 log, run, r1, skill = sys.argv[1:5]
 fails = []
