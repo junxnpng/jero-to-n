@@ -15,10 +15,12 @@ it fails there, to the base too. A command repro is never run. Exit codes: 0 pas
 Checks:
   R-0  a finished jreview run for this head and merge base: none, not complete, or
        findings.json missing or not valid                                      -> unknown
-  R-1  a finding whose repro test fails on the head and not on the base         -> fail
+  R-1  a finding whose repro test fails on the head and not on the base, where the
+       base's package builds without it                                          -> fail
        not reproduced, no repro, a repro that does not build or is a command,
        or one that fails on the base too                                         -> person
-       go test could not run a repro                                             -> unknown
+       go test could not run a repro (time limit, no Go), or the base cannot be
+       tested without it                                                         -> unknown
 """
 import argparse
 import json
@@ -44,7 +46,11 @@ PERSON = {"not-reproduced": "its repro test passes on the head: the claim is not
           "on-base-too": "its repro test fails on the base too: not added by this change",
           "broken": "its repro test does not build or did not run on the head",
           "no-repro": "no repro: a person checks the claim",
-          "not-run": "its repro is not run"}
+          "not-run": "its repro is not run",
+          "error": "go test could not run its repro (time limit or no Go; see review.log)",
+          "base-error": "its repro fails on the head, but the base cannot be tested to compare"}
+TIMED_OUT = '"Output":"panic: test timed out'
+
 
 
 class Invalid(Exception):
@@ -119,8 +125,13 @@ def findings(run):
         need(isinstance(f.get("line"), int) and not isinstance(f["line"], bool) and f["line"] >= 0, f"{where}: line")
         need(f.get("severity") in SEVERITIES, f"{where}: severity")
         need(isinstance(f.get("claim"), str) and f["claim"].strip(), f"{where}: claim")
+        need(utf8(f["path"]) and utf8(f["claim"]), f"{where}: text that is not UTF-8")
         need("repro" in f, f"{where}: repro is missing (null when there is none)")
     return found
+
+
+def utf8(text):
+    return not any(0xD800 <= ord(c) <= 0xDFFF for c in text)    # no lone surrogate from JSON
 
 
 def need(cond, why):
@@ -151,7 +162,7 @@ def repro_of(run, finding):
         return None, "repro.file must be a plain relative path of a _test.go file"
     if m is None or (os.path.dirname(path) or ".") != m.group(1):
         return None, "repro.test must be <folder of repro.file>:Test<Name>"
-    if not (isinstance(code, str) and code and len(code.encode("utf-8")) <= MAX_CODE):
+    if not (isinstance(code, str) and code and utf8(code) and len(code.encode("utf-8")) <= MAX_CODE):
         return None, "repro.code must be the test file's text"
     return {"file": path, "folder": m.group(1), "name": m.group(2), "code": code}, None
 
@@ -166,37 +177,48 @@ def plain(path):
 
 def try_repro(tree, repro, log, timeout):
     """"fail", "pass", "broken" (does not build or did not run), "absent" (no such
-    package, or the file is already there), or "error" (go test could not run)."""
-    folder = repro["folder"]
-    target = os.path.join(tree.root, *repro["file"].split("/"))
+    package), "exists" (the file is already there) or "error" (go test could not run, or
+    the test ran past the time limit)."""
+    folder, target = repro["folder"], os.path.join(tree.root, *repro["file"].split("/"))
     here = tree.root
     for part in repro["file"].split("/")[:-1]:
         here = os.path.join(here, part)
         if os.path.islink(here) or not os.path.isdir(here):
             return "absent"
-    if folder not in tree.go_dirs or os.path.lexists(target) or tree.pattern(folder) is None:
+    if folder not in tree.go_dirs or tree.pattern(folder) is None:
         return "absent"
+    if os.path.lexists(target):
+        return "exists"
     fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o644)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(repro["code"])
     try:
-        mod, pattern = tree.pattern(folder)
-        run, code = go_test(os.path.join(tree.root, mod), [pattern], log, tmpdir=tree.tmp,
-                            run_regex=run_regex([repro["name"]]), timeout_s=timeout)
+        run, code, timed_out = go(tree, folder, log, run_regex([repro["name"]]), timeout)
     finally:
         os.unlink(target)
-    if code is None:
+    if code is None or timed_out or (run.events == 0 and code != 0):
         return "error"
-    results = {tid.partition(":")[2]: r for tid, r in run.results.items()}
     if run.build_failed:
         return "broken"
-    if run.events == 0 and code != 0:
-        return "error"
+    results = {tid.partition(":")[2]: r for tid, r in run.results.items()}
     return {"fail": "fail", "pass": "pass"}.get(results.get(repro["name"]), "broken")
 
 
+def go(tree, folder, log, pattern, timeout):
+    """(Run, exit code, whether a test ran past the time limit) of go test -run pattern."""
+    start = os.path.getsize(log)
+    mod, package = tree.pattern(folder)
+    run, code = go_test(os.path.join(tree.root, mod), [package], log, tmpdir=tree.tmp,
+                        run_regex=pattern, timeout_s=timeout)
+    with open(log, encoding="utf-8", errors="replace") as f:
+        f.seek(start)
+        return run, code, TIMED_OUT in f.read()
+
+
 def reproduce(rows, repros, make, log, timeout):
-    """Set each row's status: reproduced, on-base-too, not-reproduced, broken or error."""
+    """Set each row's status: reproduced, on-base-too, not-reproduced, broken, error or
+    base-error. A repro that fails on the head counts only when the base's package builds
+    and tests without it, and the repro there passes, does not build or has no package."""
     head = make("head")
     failing = []
     for row in rows:
@@ -204,11 +226,19 @@ def reproduce(rows, repros, make, log, timeout):
         row["status"] = {"fail": "reproduced", "pass": "not-reproduced", "error": "error"}.get(got, "broken")
         if got == "fail":
             failing.append(row)
-    if failing:
-        base = make("base")
-        for row in failing:
-            if try_repro(base, repros[row["id"]], log, timeout) == "fail":
-                row["status"] = "on-base-too"
+    base = make("base") if failing else None
+    for row in failing:
+        repro = repros[row["id"]]
+        if repro["folder"] in base.go_dirs and base.pattern(repro["folder"]) is not None:
+            run, code, timed_out = go(base, repro["folder"], log, "^$", timeout)   # the package alone
+            if code != 0 or timed_out or run.build_failed:
+                row["status"] = "base-error"
+                continue
+        got = try_repro(base, repro, log, timeout)
+        if got == "fail":
+            row["status"] = "on-base-too"
+        elif got in ("error", "exists"):
+            row["status"] = "base-error"
 
 
 # --- one run ------------------------------------------------------------------------
@@ -228,7 +258,8 @@ def run(repo, base_ref, head_ref, run_dir, opts, folder):
     run_dir = os.path.abspath(run_dir) if run_dir else find_run(repo, head, base)
     if run_dir is None:
         return unknown(result, f"no jreview run for head {head[:12]} and merge base {base[:12]} in "
-                       f"{os.path.join(repo, '.jreview')}: run /jreview first")
+                       f"{os.path.join(repo, '.jreview')} (a run against another base does not count): "
+                       "run /jreview first")
     result["run"] = run_dir
     meta = read_meta(run_dir)
     if meta is None or (meta["head"], meta["merge base"]) != (head, base):
@@ -270,13 +301,14 @@ def run(repo, base_ref, head_ref, run_dir, opts, folder):
             _remove(path)
     shown = [f"{r['id']} {r['severity']} {r['path']}:{r['line']} {r['claim']}" for r in rows]
     bad = [s for s, r in zip(shown, rows) if r["status"] == "reproduced"]
-    errors = [s for s, r in zip(shown, rows) if r["status"] == "error"]
+    errors = [s for s, r in zip(shown, rows) if r["status"] in ("error", "base-error")]
     people += [{"rule": "R-1", "evidence": s, "why": r["why"] or PERSON[r["status"]]}
                for s, r in zip(shown, rows) if r["status"] in PERSON]
     if bad:
         checks.append(check("R-1", "fail", f"findings reproduced on the head ({len(bad)})", bad))
     elif errors:
-        checks.append(check("R-1", "unknown", "go test could not run a repro (see review.log)", errors))
+        checks.append(check("R-1", "unknown", "a repro could not be run on the head or compared on the base "
+                            "(see review.log)", errors))
     else:
         checks.append(check("R-1", "pass", f"no finding reproduced ({len(rows)} findings, {len(repros)} with a repro test)"))
     statuses = {c["status"] for c in checks}
@@ -348,9 +380,10 @@ def main(argv=None):
         folder = opts.out or out_dir(repo, head)
         result = run(repo, opts.base or default_base(repo), opts.head, opts.run, opts, folder)
         path = os.path.join(folder, "result.json")
-        with open(path, "w", encoding="utf-8") as f:
+        with open(path + ".tmp", "w", encoding="utf-8") as f:   # never a half-written result
             json.dump(result, f, indent=2, ensure_ascii=False)
             f.write("\n")
+        os.replace(path + ".tmp", path)
     except GitError as e:
         print(f"{SKILL}: {e}", file=sys.stderr)
         return 3
