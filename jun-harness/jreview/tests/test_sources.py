@@ -282,3 +282,15 @@ def test_not_run(repo):
 ])
 def test_usage(tmp_path, args):
     assert run(tmp_path, *args)[0] == 2
+
+
+def test_paths_made_relative(repo, tmp_path):
+    """code-review wrote repo-rooted paths (`/mathlib/...`) in the 5a-1 behaviour run."""
+    rd = make_run(repo, [])
+    root = os.path.realpath(str(repo))
+    text = ("/mathlib/auth/token.py:20 — important — Prefix match.\n"
+            "%s/a.py:1 — nit — Absolute path.\n" % root)
+    rc, out = run(repo, "add", rd, "code-review", reply(tmp_path, text))
+    assert rc == 0, out
+    rows = json.loads((rd / "candidates.json").read_text())
+    assert [r["path"] for r in rows] == ["mathlib/auth/token.py", "a.py"]
