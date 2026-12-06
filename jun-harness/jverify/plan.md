@@ -64,8 +64,12 @@ jun-harness/jverify/
  "status": "pass | fail | unknown",
  "checks": [{"id": "I-1", "status": "fail", "why": "existing test deleted",
              "evidence": ["internal/auth/token_test.go:12", "logs/intake.log"]}],
+ "needs_person": [{"rule": "I-2", "evidence": "internal/x.go:7", "why": "nolint with a reason"}],
  "notes": []}
 ```
+
+- `needs_person`: 통과했지만 사람이 봐야 하는 것. 에이전트는 보고서의 "Needs a person"에 그대로 옮긴다.
+- 스킬마다 필드를 더할 수 있다. 위 필드는 모든 스킬에 있다.
 
 ## 5. 단계
 
