@@ -140,6 +140,9 @@ PR 하나가 한 단계다. 머지되면 그 스킬은 바로 쓸 수 있다.
 - **옮길 출처:** `static.py`, `baseline.py`, `tools/setup.sh`, `tools/versions.toml`,
   `tools/update-vulndb.sh`.
 - **테스트:** shim으로 CLI 테스트, 픽스처로 real 테스트. 사례 `missing-module-001`.
+- **구현에서 정한 것:** `setup.sh`와 `versions.toml`은 옮기지 않고, 설치 명령(버전 고정)을
+  SKILL.md와 unknown 결과에 둔다. 설치는 사용자 동의가 있을 때만 한다. 쓰이지 않는 require는
+  `go build`가 잡지 못해 `S-tidy`(`go mod tidy -diff`)를 더했다. 검사기 설정은 base 것을 쓴다.
 
 ### V5 jverify-mutation (4층)
 
