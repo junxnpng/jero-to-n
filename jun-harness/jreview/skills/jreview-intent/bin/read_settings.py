@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read the model and effort of one jreview stage from a settings file.
 
-Usage: read_settings.py <settings file> <find | intent | verify>
+Usage: read_settings.py [--record <run folder>] <settings file | -> <find | intent | verify>
 
 The file is a small YAML subset (the shape of the jflow engines file):
 
@@ -17,10 +17,20 @@ opus, sonnet, haiku, fable), `effort` (optional: low, medium, high, xhigh, max; 
 engine's default, nothing is passed), `engine` (optional; only `claude`). Other top-level
 keys and other roles are ignored.
 
-Exit 0 and one line `<stage>: model <model>, effort <effort | default>`.
+`-` in place of the file means no settings: the line is `<stage>: model session, effort
+session` (the subagents get the session's model and effort).
+
+Exit 0 and one line `<stage>: model <model>, effort <effort | default | session>`.
 Exit 1 and one line `settings <file>: <what is wrong>` when the file is missing, unreadable,
 not in this shape, or holds a value a subagent does not accept.
 Exit 2 on a usage error.
+
+`--record <run folder>`: also write that line to `<run folder>/packet/settings.txt`, replacing
+the line that starts `<stage>:` (and any repeat of it) or adding it at the end; the other
+lines stay as they are. Nothing is written when the settings are wrong; exit 1 and one line
+`run folder <folder>: <what is wrong>` when `<run folder>/packet/` is not a folder or the file
+cannot be written. A skill makes this one call instead of editing the file itself, so the line
+is written the same way by every stage and every time.
 
 This file is copied byte for byte into each skill that starts subagents (jreview-find,
 jreview-intent, jreview-verify), since a skill reads nothing outside its own folder;
@@ -28,6 +38,7 @@ tests/test_read_settings.py checks that the copies are the same.
 
 Python 3.9, standard library only.
 """
+import os
 import re
 import sys
 
@@ -160,22 +171,69 @@ def resolve(text, stage):
     return merged["model"], merged.get("effort", "default")
 
 
-def main(argv):
-    if len(argv) != 3 or argv[2] not in STAGES:
-        sys.stderr.write("usage: read_settings.py <settings file> <%s>\n" % " | ".join(STAGES))
-        return 2
-    path, stage = argv[1], argv[2]
+def record(run, stage, line):
+    """Replace or add the line of `stage` in <run>/packet/settings.txt; keep the others."""
+    packet = os.path.join(run, "packet")
+    if not os.path.isdir(packet):
+        raise SettingsError("no packet/ folder")
+    target = os.path.join(packet, "settings.txt")
     try:
-        with open(path, encoding="utf-8") as handle:
-            text = handle.read()
-        model, effort = resolve(text, stage)
+        with open(target, encoding="utf-8") as handle:
+            old = handle.read().splitlines()
+    except FileNotFoundError:
+        old = []
     except (OSError, UnicodeDecodeError) as error:
-        print("settings %s: cannot read: %s" % (path, getattr(error, "strerror", None) or error))
-        return 1
-    except SettingsError as error:
-        print("settings %s: %s" % (path, error))
-        return 1
-    print("%s: model %s, effort %s" % (stage, model, effort))
+        raise SettingsError("cannot read packet/settings.txt: %s"
+                            % (getattr(error, "strerror", None) or error))
+    lines, placed = [], False
+    for item in old:
+        if item.startswith(stage + ":"):
+            if not placed:
+                lines.append(line)
+                placed = True
+        elif item.strip():
+            lines.append(item)
+    if not placed:
+        lines.append(line)
+    temp = target + ".tmp"
+    try:
+        with open(temp, "w", encoding="utf-8") as handle:
+            handle.write("\n".join(lines) + "\n")
+        os.replace(temp, target)
+    except OSError as error:
+        raise SettingsError("cannot write packet/settings.txt: %s" % (error.strerror or error))
+
+
+def main(argv):
+    args, run = argv[1:], None
+    if len(args) == 4 and args[0] == "--record":
+        run, args = args[1], args[2:]
+    if len(args) != 2 or args[1] not in STAGES or (run is not None and not run):
+        sys.stderr.write("usage: read_settings.py [--record <run folder>] <settings file | -> <%s>\n"
+                         % " | ".join(STAGES))
+        return 2
+    path, stage = args
+    if path == "-":
+        model, effort = "session", "session"
+    else:
+        try:
+            with open(path, encoding="utf-8") as handle:
+                text = handle.read()
+            model, effort = resolve(text, stage)
+        except (OSError, UnicodeDecodeError) as error:
+            print("settings %s: cannot read: %s" % (path, getattr(error, "strerror", None) or error))
+            return 1
+        except SettingsError as error:
+            print("settings %s: %s" % (path, error))
+            return 1
+    line = "%s: model %s, effort %s" % (stage, model, effort)
+    if run is not None:
+        try:
+            record(run, stage, line)
+        except SettingsError as error:
+            print("run folder %s: %s" % (run, error))
+            return 1
+    print(line)
     return 0
 
 
