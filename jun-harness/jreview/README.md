@@ -22,7 +22,7 @@ so far:
 | `skills/jreview-find/` | `/jreview-find [base] [--run <folder>] [--settings <file>] [--deadline <unix s>]`: lists suspected defects the branch adds, unverified, in `candidates.json` |
 | `skills/jreview-intent/` | `/jreview-intent [base] [--run <folder>] [--settings <file>] [--deadline <unix s>] intent: <text or file> criteria: <text or file>`: one subagent checks each acceptance criterion against the code at the head; each unmet or unclear criterion becomes one unverified candidate (`source: intent`) in `candidates.json`. Without intent and criteria it says "intent check skipped" and adds nothing |
 | `skills/jreview-verify/` | `/jreview-verify --run <folder> [--settings <file>] [--deadline <unix s>] [--previous <folder>]`: checks each candidate with an independent verifier (claim, rules and the code only), writes `findings.json` (checked by its `bin/check_findings.py`), `dropped.json` and `report.md`; with `--previous`, also rechecks an earlier run's findings (re-review, below) |
-| `skills/jreview/` | `/jreview [base] [--settings <file>] [--previous <folder>] [intent: ... criteria: ...]`: the one command. Runs `jreview-find`, then `jreview-intent` when intent or criteria are given, then `jreview-verify` on the run folder find made, through the Skill tool in the same session, and prints the report's first lines and the paths of `findings.json` and `report.md` |
+| `skills/jreview/` | `/jreview [base] [--settings <file>] [--previous <folder>] [intent: ... criteria: ...]`: the one command. Runs `jreview-find`, grades the change with jverify's `jverify-grade`, then `jreview-intent` when intent or criteria are given, then `jreview-verify` on the run folder find made, through the Skill tool in the same session, and prints the report's first lines (with the `grade:` line) and the paths of `findings.json` and `report.md` |
 
 A complete review is one call, `/jreview main`, or the same in two calls: `/jreview-find
 main`, then `/jreview-verify --run <the run folder it printed>`. `jreview` holds no review
@@ -39,6 +39,25 @@ and the other add to it with `--run`. Both fix the change and write the run fold
 with their own `bin/start_run.py` (two identical copies, which also hold the default rules
 used when the base branch has no `REVIEW.md`; a unit test keeps them the same); verify checks
 the run folder with `bin/check_run.py` before it writes anything.
+
+### Grade (risk tier)
+
+After find, `jreview` grades the change green, yellow or red with jverify's own skill
+`jverify-grade` (`../jverify/skills/jverify-grade/`); jreview has no tier rule of its own. It
+calls that skill by name through the Skill tool, as it calls `jreview-find`, with `--base <merge
+base> --head <head>` from the run's `packet/meta.txt` (fixed SHAs), and runs only its
+`scripts/grade.py` (from the folder the Skill tool gives for it), none of the jverify skills it
+recommends. `grade.py` writes its own `result.json` under `.git/jverify/<head>/jverify-grade/`;
+`jreview` writes no file: it passes `--grade <grade> (<why>)` to `jreview-verify`, which writes
+`grade: ...` as a line of `report.md` (after `base:`), and the final message shows it. The
+reason is the `why` of `checks` in `result.json`, e.g. `harm: none; size: green; spread:
+not-wide`. When `jverify-grade` is not installed, the change is empty (exit 2) or
+`grade.py` fails (exit 3; it needs Python 3.11 or newer as `python3`), the line is `grade: not
+graded (<reason>)` and the review goes on: the grade never stops a review. `jreview-verify`
+called by hand without `--grade` writes no grade line. **Nothing uses the grade yet**: step
+5a-1 will call the extra reviewers on yellow and red. Install `jverify-grade` from
+`../jverify` (`../jverify/install.sh --apply --only jverify-grade`), not with this folder's
+`install.sh`.
 
 ### Settings: model and effort of the subagents
 
@@ -144,7 +163,8 @@ Install one skill at a time (dry run first; nothing is installed unless named):
 `--skills-dir DIR` names another skills folder. Tests: `tests/run.sh unit` (install and
 checker tests, no model calls), `tests/run.sh find` (two `claude -p` runs on the scratch
 repository), `tests/run.sh verify` (find then verify on `bug` and `clean`, four `claude -p`
-runs), `tests/run.sh jreview` (`/jreview main` on `bug` and `clean`, two runs) and
+runs), `tests/run.sh jreview` (`/jreview main` on `bug` and `clean`, two runs, with
+`../jverify/skills/jverify-grade` linked too; checks the `grade:` line) and
 `tests/run.sh intent` (intent then verify on `intent-gap`, `/jreview` with criteria on
 `bug-fixed`, three runs) and `tests/run.sh settings` (`/jreview` with a haiku settings file,
 with a bad settings file, and verify with a past deadline, three runs) and `tests/run.sh
