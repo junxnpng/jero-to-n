@@ -64,7 +64,7 @@ n="--apply --backup-existing moves the file to link-backups/ and links everythin
 run ./setup.sh --apply --backup-existing --claude "$T"
 moved="$(find "$T/link-backups" -name settings.json -type f 2>/dev/null | head -n 1 || true)"
 if [ "$RC" -eq 0 ] && has "setup: done" && [ -L "$T/settings.json" ] && [ -L "$T/hooks" ] \
-  && [ -L "$T/skills/making-slides" ] && [ -L "$T/agents/ws-chief.md" ] \
+  && [ -L "$T/skills/making-slides" ] && [ -L "$T/agents/jflow-chief.md" ] \
   && [ -n "$moved" ] && [ "$(cat "$moved")" = '{"theme": "dark"}' ] \
   && python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$T/settings.json"; then
   ok "$n"
@@ -193,6 +193,7 @@ else no "$n"; fi
 rm "jun-harness/claude/notes -> old.txt"
 
 # --- sync-from-vault.sh ------------------------------------------------------------------
+rm -f .relay-kept.sha256  # the real repo's kept files are its own business: start with none
 "${GIT[@]}" add -A
 "${GIT[@]}" commit -q -m "state after the setup tests"
 R="$TMP/relay"  # a made-up relay: this repo's sources in the relay layout, then changed
@@ -210,15 +211,17 @@ if [ "$RC" -eq 0 ] && has "already matches the relay"; then ok "$n"; else no "$n
 
 echo "- A rule from work." >> "$R/jun-harness/AGENTS.md"
 printf '#!/usr/bin/env bash\necho new\n' > "$R/jun-harness/claude/new-tool.sh"
-rm "$R/jun-harness/claude/agents/ws-web.md"
+rm "$R/jun-harness/claude/agents/jflow-web.md"
 echo "# a new comment" >> "$R/jun-scripts/skills.list"
 echo "# relay-only change" >> "$R/jun-scripts/link.sh"
+echo >> "$R/jun-harness/claude/jflow/config.json"  # still JSON; only this repo's copy is linked
 
 n="sync dry run lists added, changed and deleted files and changes nothing"
 run ./sync-from-vault.sh --relay "$R"
 if [ "$RC" -eq 0 ] && has "jun-harness/AGENTS.md" && has "jun-harness/claude/new-tool.sh" \
-  && has "deleting jun-harness/claude/agents/ws-web.md" && has "skills.list" \
+  && has "deleting jun-harness/claude/agents/jflow-web.md" && has "skills.list" \
   && has "build scripts (link.sh, tools/) changed" && has "dry run, nothing changed" \
+  && has "mirrored jflow config changes" \
   && [ -z "$("${GIT[@]}" status --porcelain)" ]; then
   ok "$n"
 else no "$n"; fi
@@ -226,7 +229,7 @@ else no "$n"; fi
 n="sync --apply mirrors the relay, restores executable bits, leaves the scripts alone"
 run ./sync-from-vault.sh --apply --relay "$R"
 if [ "$RC" -eq 0 ] && grep -q "A rule from work" jun-harness/AGENTS.md \
-  && [ -x jun-harness/claude/new-tool.sh ] && [ ! -e jun-harness/claude/agents/ws-web.md ] \
+  && [ -x jun-harness/claude/new-tool.sh ] && [ ! -e jun-harness/claude/agents/jflow-web.md ] \
   && grep -q "a new comment" skills.list && ! grep -q "relay-only change" link.sh \
   && [ -x jun-harness/claude/hooks/secret_guard.py ] \
   && [ -z "$("${GIT[@]}" status --porcelain -- link.sh tools setup.sh)" ]; then
@@ -241,6 +244,7 @@ echo local > jun-skills/making-slides/.venv/marker
 echo "- One more rule." >> "$R/jun-harness/AGENTS.md"
 run ./sync-from-vault.sh --apply --relay "$R"
 if [ "$RC" -eq 0 ] && grep -q "One more rule" jun-harness/AGENTS.md \
+  && ! has "mirrored jflow config" \
   && [ "$(cat jun-skills/making-slides/.venv/marker)" = local ]; then
   ok "$n"
 else no "$n"; fi
@@ -314,6 +318,77 @@ if [ "$RC" -eq 1 ] && has "secret in" && has "Anthropic API key" && ! has "$fake
   ok "$n"
 else no "$n"; fi
 rm "$R/jun-skills/making-slides/notes.txt"
+
+# --- kept files: mirrored files this repo keeps its own version of ---
+K=jun-skills/making-slides/scripts/render_figure.py
+n="sync --keep refuses a path outside the mirrored folders, a .. path and a file the relay lacks"
+run ./sync-from-vault.sh --keep link.sh --relay "$R"; rc_a=$RC
+run ./sync-from-vault.sh --keep jun-skills/../link.sh --relay "$R"; rc_b=$RC
+run ./sync-from-vault.sh --keep jun-skills/making-slides/none.py --relay "$R"
+if [ "$rc_a" -eq 1 ] && [ "$rc_b" -eq 1 ] && [ "$RC" -eq 1 ] && has "not a plain file in" \
+  && [ ! -e .relay-kept.sha256 ]; then
+  ok "$n"
+else no "$n"; fi
+
+n="a kept file is left out of the plan and survives --apply; the rest is mirrored"
+./sync-from-vault.sh --keep "$K" --relay "$R" >/dev/null
+echo "# this node's change" >> "$K"
+"${GIT[@]}" add -A
+"${GIT[@]}" commit -q -m "keep our render_figure.py"
+run ./sync-from-vault.sh --relay "$R"
+dry_ok=0
+if [ "$RC" -eq 0 ] && has "jun-harness/AGENTS.md" && ! has " $K" && ! has "the relay changed" \
+  && has "1 kept file(s) are not mirrored"; then dry_ok=1; fi
+run ./sync-from-vault.sh --apply --relay "$R"
+if [ "$dry_ok" -eq 1 ] && [ "$RC" -eq 0 ] && grep -q "this node's change" "$K" \
+  && grep -q "Another rule" jun-harness/AGENTS.md; then
+  ok "$n"
+else no "$n"; fi
+"${GIT[@]}" add -A
+"${GIT[@]}" commit -q -m synced-kept
+
+n="sync says when the relay changes a kept file, until --keep records the new version"
+echo "# a change at the source" >> "$R/$K"
+run ./sync-from-vault.sh --relay "$R"
+said=0
+if [ "$RC" -eq 0 ] && has "the relay changed $K" && has "--keep $K" \
+  && has "already matches the relay"; then said=1; fi
+./sync-from-vault.sh --keep "$K" --relay "$R" >/dev/null
+run ./sync-from-vault.sh --relay "$R"
+if [ "$said" -eq 1 ] && [ "$RC" -eq 0 ] && ! has "the relay changed" \
+  && grep -q "this node's change" "$K" && ! grep -q "a change at the source" "$K"; then
+  ok "$n"
+else no "$n"; fi
+
+n="sync says when a kept file equals the relay's again"
+cp "$R/$K" "$K"
+run ./sync-from-vault.sh --relay "$R"
+if [ "$RC" -eq 0 ] && has "kept file $K equals the relay's again"; then ok "$n"; else no "$n"; fi
+"${GIT[@]}" checkout -q -- "$K"
+
+n="a kept file stays when the relay drops it"
+"${GIT[@]}" add -A
+"${GIT[@]}" commit -q -m "kept list refreshed"
+rm "$R/$K"
+echo "- A rule after the drop." >> "$R/jun-harness/AGENTS.md"
+run ./sync-from-vault.sh --apply --relay "$R"
+if [ "$RC" -eq 0 ] && has "the relay no longer has $K" && grep -q "this node's change" "$K" \
+  && grep -q "A rule after the drop" jun-harness/AGENTS.md; then
+  ok "$n"
+else no "$n"; fi
+"${GIT[@]}" add -A
+"${GIT[@]}" commit -q -m synced-after-drop
+cp "$K" "$R/$K"
+
+n="sync refuses a kept list it cannot read and changes nothing"
+echo "not-a-hash  $K" >> .relay-kept.sha256
+echo "- A rule that must wait." >> "$R/jun-harness/AGENTS.md"
+run ./sync-from-vault.sh --apply --relay "$R"
+if [ "$RC" -eq 1 ] && has "expected '<sha256>  <path>'" \
+  && ! grep -q "A rule that must wait" jun-harness/AGENTS.md; then
+  ok "$n"
+else no "$n"; fi
+"${GIT[@]}" checkout -q -- .relay-kept.sha256
 
 n="sync refuses a relay that is not whole (a missing folder deletes nothing here)"
 mv "$R/jun-skills" "$R/jun-skills.away"

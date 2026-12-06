@@ -2,19 +2,31 @@
 # Bring the personal settings from the vault relay folder into this repo's work tree.
 # Usage: ./sync-from-vault.sh [--apply] [--relay DIR]
 #        ./sync-from-vault.sh --scripts-diff | --scripts-seen [--relay DIR]
+#        ./sync-from-vault.sh --keep PATH [--relay DIR]
 #   (no option)     dry run: list what would be added, changed or deleted here. Changes nothing.
 #   --apply         mirror the relay into the work tree. Nothing is committed.
 #   --scripts-diff  show how the relay's build scripts differ from this repo's. Changes nothing.
 #   --scripts-seen  record the relay's build scripts as reviewed (writes .relay-scripts.sha256).
+#   --keep PATH     keep this repo's own version of one mirrored file (PATH from the top of
+#                   this repo, e.g. jun-skills/<skill>/scripts/x.py): a sync no longer writes
+#                   or deletes it. Records the relay's version of it in .relay-kept.sha256.
 #   --relay DIR     the relay folder: it holds jun-harness/, jun-skills/ and jun-scripts/
 #                   (default: $JERO_RELAY; there is no built-in path).
 # Mirrored:     jun-harness/, jun-skills/ (deletions included) and skills.list (jun-scripts/).
 # Not mirrored: link.sh and tools/. This repo keeps its own versions (they also run on macOS).
 #               When the relay's versions change, every run says so until --scripts-seen.
+#               mac-harness/ is this repo's own layer and is never touched. It holds this
+#               repo's copy of the jflow config: when the mirrored one
+#               (jun-harness/claude/jflow/config.json) changes, the run says so.
 # Local folders: a folder under jun-harness/ named in harness-local.list is this repo's own
 #               (a spec or plan of a tool not built yet). A sync never writes or deletes
 #               it, also when the relay holds a folder of that name (the run says so), and
 #               its uncommitted files do not stop --apply.
+# Kept files:   a mirrored file this node has to change (a script that names a Linux-only
+#               tool) is listed in .relay-kept.sha256 by --keep. Every run then says when
+#               the relay's version of it changed since (compare, carry over, --keep again),
+#               when the relay dropped it, and when both are equal again (remove its line;
+#               the fix reached the source). To stop keeping a file, delete its line.
 # Files that git ignores in the mirrored folders (a .venv, caches) are left alone: they are
 # not sources, and git could not bring them back.
 # Checked before anything is written:
@@ -33,9 +45,9 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && env pwd -P)"
 export PYTHONDONTWRITEBYTECODE=1  # a dry run writes nothing, not even a bytecode cache
-MODE=dry RELAY="${JERO_RELAY:-}"
+MODE=dry RELAY="${JERO_RELAY:-}" KEEP=""
 usage() {
-  echo "usage: $0 [--apply | --scripts-diff | --scripts-seen] [--relay DIR]" >&2
+  echo "usage: $0 [--apply | --scripts-diff | --scripts-seen | --keep PATH] [--relay DIR]" >&2
   exit 2
 }
 while [ $# -gt 0 ]; do
@@ -43,6 +55,7 @@ while [ $# -gt 0 ]; do
     --apply) MODE=apply ;;
     --scripts-diff) MODE=scripts-diff ;;
     --scripts-seen) MODE=scripts-seen ;;
+    --keep) [ $# -ge 2 ] && [ -n "$2" ] || usage; MODE=keep; KEEP="$2"; shift ;;
     --relay) [ $# -ge 2 ] && [ -n "$2" ] || usage; RELAY="$2"; shift ;;
     -h|--help) sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
     *) echo "sync: unknown argument $1" >&2; usage ;;
@@ -65,6 +78,7 @@ while IFS= read -r name; do
 done <<EOF
 $LOCAL_OUT
 EOF
+KEPT_FILE="$REPO/.relay-kept.sha256"
 
 # --- the relay must be whole ---------------------------------------------------------------
 for d in "${DIRS[@]}" jun-scripts; do
@@ -110,6 +124,100 @@ fi
 if [ "$MODE" = scripts-seen ]; then
   scripts_hash > "$SEEN_FILE"
   echo "sync: recorded the relay's build scripts as reviewed in $SEEN_FILE"
+  exit 0
+fi
+
+kept() {  # the mirrored files this repo keeps its own version of ($KEPT_FILE)
+  #   kept excludes DIR  one anchored rsync pattern per kept file below DIR
+  #   kept notes         what the user should know about each kept file
+  #   kept add PATH      record the relay's version of PATH (a new line, or a refreshed one)
+  "$PY" - "$REPO" "$RELAY" "$KEPT_FILE" "$@" <<'PYEOF'
+import hashlib, os, sys
+repo, relay, listfile, mode, *rest = sys.argv[1:]
+DIRS = ("jun-harness", "jun-skills")
+NAME = os.path.basename(listfile)
+
+def refuse(msg):
+    sys.stderr.write(f"sync: refused: {msg}\n")
+    sys.exit(1)
+
+def sha(path):
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+def plain_file(path):
+    return os.path.isfile(path) and not os.path.islink(path)
+
+def check_path(rel, where):
+    parts = rel.split("/")
+    if (len(parts) < 2 or parts[0] not in DIRS or any(p in ("", ".", "..") for p in parts)
+            or any(c in rel for c in "*?[\\\n") or rel != rel.strip()):
+        refuse(f"{where}: {rel!r} is not a plain file path below {' or '.join(DIRS)}")
+
+def read():
+    entries = {}
+    if not os.path.lexists(listfile):
+        return entries
+    if not plain_file(listfile):
+        refuse(f"{NAME} is not a plain file")
+    with open(listfile, encoding="utf-8") as f:
+        for n, line in enumerate(f, 1):
+            line = line.rstrip("\n")
+            if not line.strip() or line.startswith("#"):
+                continue
+            digest, sep, rel = line.partition("  ")
+            if not sep or len(digest) != 64 or set(digest) - set("0123456789abcdef"):
+                refuse(f"{NAME}:{n}: expected '<sha256>  <path>'")
+            check_path(rel, f"{NAME}:{n}")
+            if rel in entries:
+                refuse(f"{NAME}:{n}: {rel} is listed twice")
+            entries[rel] = digest
+    return entries
+
+entries = read()
+if mode == "excludes":
+    for rel in entries:
+        top, below = rel.split("/", 1)
+        if top == rest[0]:
+            print("/" + below)
+elif mode == "notes":
+    for rel, digest in entries.items():
+        here, there = os.path.join(repo, rel), os.path.join(relay, rel)
+        if not plain_file(here):
+            print(f"sync: note: kept file {rel} is missing here. Restore it, or delete its line\n"
+                  f"  in {NAME} to mirror the relay's version again.")
+        elif not plain_file(there):
+            print(f"sync: note: the relay no longer has {rel}; this repo keeps its own version.")
+        elif sha(here) == sha(there):
+            print(f"sync: note: kept file {rel} equals the relay's again:\n"
+                  f"  delete its line in {NAME}.")
+        elif sha(there) != digest:
+            print(f"sync: note: the relay changed {rel} since this repo's version was made.\n"
+                  f"  Compare: diff -u '{here}' '{there}'\n"
+                  f"  Carry over what applies, then: ./sync-from-vault.sh --keep {rel}")
+    if entries:
+        print(f"sync: {len(entries)} kept file(s) are not mirrored ({NAME})")
+elif mode == "add":
+    rel = rest[0]
+    check_path(rel, "--keep")
+    for root, label in ((repo, "this repo"), (relay, "the relay")):
+        if not plain_file(os.path.join(root, rel)):
+            refuse(f"--keep: {rel} is not a plain file in {label}")
+    entries[rel] = sha(os.path.join(relay, rel))
+    tmp = listfile + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write("# Mirrored files this repo keeps its own version of (sync-from-vault.sh --keep).\n"
+                "# <sha256 of the relay's version when this repo's version was made>  <path>\n")
+        for path in sorted(entries):
+            f.write(f"{entries[path]}  {path}\n")
+    os.replace(tmp, listfile)
+    print(f"sync: {rel} is kept: a sync no longer writes or deletes it ({NAME})")
+else:
+    refuse(f"kept: unknown mode {mode}")
+PYEOF
+}
+if [ "$MODE" = keep ]; then
+  kept add "$KEEP"
   exit 0
 fi
 
@@ -182,6 +290,7 @@ changes=0
 : > "$TMP/plan"
 for d in "${DIRS[@]}"; do
   excludes_for "$d"
+  kept excludes "$d" >> "$TMP/excl.$d"
   if [ "$d" = jun-harness ]; then
     for name in ${LOCAL_DIRS[@]+"${LOCAL_DIRS[@]}"}; do printf '/%s/\n' "$name" >> "$TMP/excl.$d"; done
   fi
@@ -199,6 +308,11 @@ list_change=0
 if ! cmp -s "$RELAY/jun-scripts/skills.list" "$REPO/skills.list"; then list_change=1; fi
 if [ -s "$TMP/plan" ]; then changes=1; cat "$TMP/plan"; fi
 if [ "$list_change" -eq 1 ]; then changes=1; echo ">f skills.list"; fi
+if grep -q ' jun-harness/claude/jflow/config\.json$' "$TMP/plan"; then
+  echo "sync: note: the mirrored jflow config changes. This repo links its own copy,"
+  echo "  mac-harness/claude/jflow/config.mac.json: carry over what applies here."
+fi
+kept notes
 for name in ${LOCAL_DIRS[@]+"${LOCAL_DIRS[@]}"}; do
   if [ -e "$RELAY/jun-harness/$name" ]; then
     echo "sync: note: the relay holds jun-harness/$name, which is this repo's own folder"

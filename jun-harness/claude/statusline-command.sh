@@ -96,18 +96,18 @@ eval "$(jq -r '
   @sh "stdin_5h_reset=\(.rate_limits.five_hour.resets_at // "")",
   @sh "stdin_7d_used=\(.rate_limits.seven_day.used_percentage // "")",
   @sh "stdin_7d_reset=\(.rate_limits.seven_day.resets_at // "")",
-  @sh "ws_sid=\(.session_id // "" | tostring)",
-  @sh "ws_has_limits=\(.rate_limits | type == "object")"
+  @sh "jflow_sid=\(.session_id // "" | tostring)",
+  @sh "jflow_has_limits=\(.rate_limits | type == "object")"
 ' <<< "$input")"
 
-# ── ws limits file (session structure) ───────────────────────────────────────
-# Writes <data_root>/run/limits.json only when: the ws config exists and is enabled, this
-# session has a ws marker, rate_limits is present, and the file is older than 60 s. Never
+# ── jflow limits file (session structure) ───────────────────────────────────────
+# Writes <data_root>/run/limits.json only when: the jflow config exists and is enabled, this
+# session has a jflow marker, rate_limits is present, and the file is older than 60 s. Never
 # changes the lines printed below; any failure is ignored. Outside the structure it costs no
 # extra process: the session id and rate_limits come from the jq call above, and data_root
 # is read from the config with a bash pattern so the marker is checked before any jq runs;
 # only a session with a marker reads the config again with jq (enabled, data_root).
-ws_root_of() {  # sets ws_root: $1 with ~ and $HOME expanded as the ws tool does
+jflow_root_of() {  # sets jflow_root: $1 with ~ and $HOME expanded as the jflow tool does
   local root=$1
   case "$root" in
     \~) root="$HOME" ;;
@@ -115,21 +115,21 @@ ws_root_of() {  # sets ws_root: $1 with ~ and $HOME expanded as the ws tool does
   esac
   root=${root//\$HOME/$HOME}
   root=${root//\$\{HOME\}/$HOME}
-  ws_root=$root
+  jflow_root=$root
 }
-ws_write_limits() {
-  case "$ws_sid" in
+jflow_write_limits() {
+  case "$jflow_sid" in
     ""|*[!A-Za-z0-9_.-]*) return 0 ;;
   esac
-  [ "$ws_has_limits" = "true" ] || return 0
-  local cfg="${WS_CONFIG:-$HOME/.config/ws/config.json}"
+  [ "$jflow_has_limits" = "true" ] || return 0
+  local cfg="${JFLOW_CONFIG:-$HOME/.config/jflow/config.json}"
   [ -f "$cfg" ] || return 0
   local text="" root
   IFS= read -r -d '' text < "$cfg" || true
   [[ $text =~ \"data_root\"[[:space:]]*:[[:space:]]*\"([^\"\\]*)\" ]] || return 0
-  ws_root_of "${BASH_REMATCH[1]}"
-  root=$ws_root
-  [ -n "$root" ] && [ -f "$root/run/sessions/$ws_sid.json" ] || return 0
+  jflow_root_of "${BASH_REMATCH[1]}"
+  root=$jflow_root
+  [ -n "$root" ] && [ -f "$root/run/sessions/$jflow_sid.json" ] || return 0
   local out="$root/run/limits.json" now
   now=$(date +%s)
   if [ -f "$out" ] && [ $(( now - $(get_mtime "$out") )) -le 60 ]; then
@@ -140,9 +140,9 @@ ws_write_limits() {
   conf=$(jq -r 'if .enabled == true then (.data_root // empty) else empty end' "$cfg" 2>/dev/null) \
     || return 0
   [ -n "$conf" ] || return 0
-  ws_root_of "$conf"
-  [ "$ws_root" = "$root" ] || return 0
-  local sid=$ws_sid
+  jflow_root_of "$conf"
+  [ "$jflow_root" = "$root" ] || return 0
+  local sid=$jflow_sid
   local tmp="$out.tmp$$"
   jq -c --arg t "$(TZ=Asia/Seoul date +%Y-%m-%dT%H:%M:%S+09:00)" --arg sid "$sid" \
     '{t: $t, five_hour: .rate_limits.five_hour, seven_day: .rate_limits.seven_day,
@@ -151,7 +151,7 @@ ws_write_limits() {
   rm -f "$tmp" 2>/dev/null
   return 0
 }
-ws_write_limits >/dev/null 2>&1 || true
+jflow_write_limits >/dev/null 2>&1 || true
 
 # ── Project & Branch ──────────────────────────────────────────────────────────
 project=$(basename "$cwd" 2>/dev/null)
