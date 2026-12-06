@@ -6,6 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = sorted(p for p in (ROOT / "skills").iterdir() if p.is_dir())
 MAX_SKILL_LINES = 100
+SHARED = ("gitread.py", "globs.py")
 
 
 def front_matter(text):
@@ -32,6 +33,13 @@ class Skills(unittest.TestCase):
                 self.assertEqual(meta.get("name"), folder.name)
                 self.assertGreater(len(meta.get("description", "")), 40)
                 self.assertLessEqual(len(text.splitlines()), MAX_SKILL_LINES)
+
+    def test_shared_modules_are_the_same_in_every_skill(self):
+        # Each skill installs on its own, so it keeps its own copy of these files.
+        for name in SHARED:
+            copies = {p.read_bytes() for p in ROOT.glob(f"skills/*/scripts/{name}")}
+            with self.subTest(module=name):
+                self.assertEqual(len(copies), 1, f"copies of {name} differ")
 
     def test_readme_lists_every_skill(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")

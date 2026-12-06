@@ -1,0 +1,282 @@
+"""jverify-grade on the sessiond fixture: the seeded cases, the limits and the settings."""
+import contextlib
+import importlib.util
+import io
+import json
+import os
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[1]
+TESTKIT = SKILL.parents[1] / "testkit"
+sys.path.insert(0, str(SKILL / "scripts"))      # grade.py imports its own modules
+sys.path.insert(0, str(TESTKIT))
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+grade = load("grade", SKILL / "scripts" / "grade.py")
+repo_mod = load("repo", TESTKIT / "repo.py")
+ClassCleanup, Repo, cases = repo_mod.ClassCleanup, repo_mod.Repo, repo_mod.cases
+CACHE = "internal/cache/cache.go"
+GO_FUNC = "\nfunc extra{n}() int {{ return {n} }}\n"
+
+
+def run(repo, *extra, base="origin/main"):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+        code = grade.main(["--repo", repo.path, "--base", base, "--out", str(repo.out), *extra])
+    path = repo.out / "result.json"
+    result = json.loads(path.read_text(encoding="utf-8")) if code != 3 else None
+    if path.exists():
+        path.unlink()
+    return code, result, out.getvalue()
+
+
+def step(result, name):
+    return next(s for s in result["steps"] if s["step"] == name)
+
+
+def lines(n, start=0):
+    return "".join(f"var v{i} = {i}\n" for i in range(start, start + n))
+
+
+class SeededCases(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.repo = Repo(ClassCleanup(cls))
+
+    def test_every_case_with_an_expected_grade_gets_it(self):
+        graded = [c for c in cases() if "expected_grade" in c]
+        self.assertGreaterEqual(len(graded), 3)
+        for case in graded:
+            with self.subTest(case=case["id"]):
+                self.repo.change(patch=case["patch"], parent=case["pinned_commit"])
+                code, result, _ = run(self.repo)
+                self.assertEqual((code, result["grade"]), (0, case["expected_grade"]))
+
+    def test_grading_auth_is_red_by_its_path_and_goes_to_a_person(self):
+        case = next(c for c in cases() if c["id"] == "grading-auth-001")
+        self.repo.change(patch=case["patch"], parent=case["pinned_commit"])
+        code, result, out = run(self.repo)
+        self.assertEqual(step(result, "harm")["rule"], "sensitive.auth")
+        self.assertEqual(step(result, "harm")["evidence"], "internal/auth/token.go")
+        self.assertIn("jverify-acceptance", result["recommended"])
+        self.assertEqual([p["rule"] for p in result["needs_person"]], ["grade-red"])
+        self.assertIn("jverify-grade: red", out)
+
+    def test_clean_case_is_green_and_asks_for_the_cheap_skills_only(self):
+        case = next(c for c in cases() if c["id"] == "clean-audit-001")
+        self.repo.change(patch=case["patch"], parent=case["pinned_commit"])
+        _code, result, _ = run(self.repo)
+        self.assertEqual(result["recommended"], ["jverify-intake", "jverify-static", "jverify-tests"])
+        self.assertEqual(result["needs_person"], [])
+        self.assertEqual(result["totals"]["changed_lines"], 3)
+
+
+class Limits(unittest.TestCase):
+    """Each limit of green, at the limit and one past it."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.repo = Repo(ClassCleanup(cls))
+        cls.cache = cls.repo.read(CACHE)
+
+    def grade_of(self, files):
+        self.repo.change(files)
+        code, result, _ = run(self.repo)
+        self.assertEqual(code, 0)
+        return result
+
+    def test_ten_changed_lines_are_green_eleven_are_not(self):
+        self.assertEqual(self.grade_of({CACHE: self.cache + lines(10)})["grade"], "green")
+        result = self.grade_of({CACHE: self.cache + lines(11)})
+        self.assertEqual((result["grade"], step(result, "size")["rule"]), ("yellow", "changed-lines"))
+
+    def test_three_files_are_green_four_are_not(self):
+        files = {f"internal/cache/extra{n}.go": "package cache\n" for n in range(3)}
+        self.assertEqual(self.grade_of(files)["grade"], "green")
+        files["internal/cache/extra3.go"] = "package cache\n"
+        result = self.grade_of(files)
+        self.assertEqual((result["grade"], step(result, "size")["rule"]), ("yellow", "files"))
+
+    def test_two_packages_are_not_green(self):
+        result = self.grade_of({CACHE: self.cache + "\n", "internal/api/extra.go": "package api\n"})
+        self.assertEqual((result["grade"], step(result, "size")["rule"]), ("yellow", "packages"))
+
+    def test_a_config_file_or_a_test_file_is_not_green(self):
+        result = self.grade_of({"config/app.yaml": "a: 1\n"})
+        self.assertEqual((result["grade"], step(result, "size")["rule"]), ("yellow", "config-file"))
+        result = self.grade_of({"internal/cache/more_test.go": "package cache\n"})
+        self.assertEqual((result["grade"], step(result, "size")["rule"]), ("yellow", "tests-changed"))
+
+    def test_docs_lock_and_generated_lines_are_not_counted(self):
+        result = self.grade_of({"internal/cache/README.md": "x\n" * 50, CACHE: self.cache + "\n"})
+        self.assertEqual((result["grade"], result["totals"]["changed_lines"]), ("green", 1))
+        result = self.grade_of({"go.sum": "x\n" * 50, CACHE: self.cache + "\n"})
+        self.assertEqual((result["grade"], result["totals"]["files"]), ("green", 1))
+        result = self.grade_of({"internal/cache/cache.pb.go": lines(50)})
+        self.assertEqual(result["grade"], "green")
+
+    def test_a_change_cannot_mark_its_own_file_generated(self):
+        marker = "// Code generated by hand. DO NOT EDIT.\n"
+        result = self.grade_of({CACHE: marker + self.cache + lines(20)})
+        self.assertEqual(result["grade"], "yellow")
+        result = self.grade_of({"internal/cache/new.go": marker + "package cache\n" + lines(20)})
+        self.assertEqual(result["grade"], "yellow")
+
+    def test_a_file_generated_on_the_base_is_not_counted(self):
+        gen = "internal/cache/table.go"
+        base = self.repo.change({gen: "// Code generated by tablegen. DO NOT EDIT.\n\npackage cache\n"})
+        self.repo.change({gen: self.repo.read(gen, base) + lines(30)}, parent=base)
+        code, result, _ = run(self.repo, base=base)
+        self.assertEqual((code, result["grade"], result["files"][0]["kind"]), (0, "green", "generated"))
+
+    def test_twenty_one_files_or_four_packages_move_the_grade_up(self):
+        files = {f"internal/cache/extra{n}.go": "package cache\n" for n in range(21)}
+        result = self.grade_of(files)
+        self.assertEqual((result["grade"], step(result, "spread")["rule"]), ("red", "files"))
+        files = {f"internal/{p}/extra.go": f"package {p}\n" for p in ("cache", "api", "admin", "gateway")}
+        result = self.grade_of(files)
+        self.assertEqual((result["grade"], step(result, "spread")["rule"]), ("red", "packages"))
+
+
+class Harm(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.repo = Repo(ClassCleanup(cls))
+        cls.cache = cls.repo.read(CACHE)
+
+    def test_an_added_goroutine_is_red_but_a_comment_about_one_is_not(self):
+        self.repo.change({CACHE: self.cache + "\nfunc spawn() { go func() {}() }\n"})
+        self.assertEqual(run(self.repo)[1]["grade"], "red")
+        self.repo.change({CACHE: self.cache + "\nfunc spawn() {\n\tgo work()\n}\n"})
+        _c, result, _ = run(self.repo)
+        self.assertEqual((result["grade"], step(result, "harm")["rule"]), ("red", "content.concurrency"))
+        self.repo.change({CACHE: self.cache + "// go see the docs; sync.Mutex is not used here\n"})
+        self.assertEqual(run(self.repo)[1]["grade"], "green")
+
+    def test_a_checker_setting_is_red(self):
+        self.repo.change({"staticcheck.conf": self.repo.read("staticcheck.conf") + "\n"})
+        _c, result, _ = run(self.repo)
+        self.assertEqual(step(result, "harm")["rule"], "sensitive.verification")
+
+    def test_the_change_cannot_loosen_its_own_rules(self):
+        config = "[grading.green]\nmax_changed_lines = 1000\n"
+        self.repo.change({".jverify/config.toml": config, CACHE: self.cache + lines(20)})
+        _c, result, _ = run(self.repo)
+        self.assertEqual(result["grade"], "red")
+        self.assertEqual(step(result, "size")["rule"], "changed-lines")
+
+
+class Settings(unittest.TestCase):
+    """.jverify/config.toml on the base: grade with --base set to the commit that adds it."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.repo = Repo(ClassCleanup(cls))
+        cls.cache = cls.repo.read(CACHE)
+
+    def with_config(self, config, files=None):
+        base = self.repo.change({".jverify/config.toml": config, **(files or {})})
+        return base
+
+    def test_base_settings_change_the_numbers_and_add_classes(self):
+        base = self.with_config('[grading.green]\nmax_changed_lines = 30\nallow_config_paths = ["config/**"]\n'
+                                '[[sensitive]]\nclass = "billing"\npaths = ["**/cache/**"]\n')
+        self.repo.change({"config/app.yaml": "a: 1\n"}, parent=base)
+        self.assertEqual(run(self.repo, base=base)[1]["grade"], "green")
+        self.repo.change({CACHE: self.cache + lines(20)}, parent=base)
+        _c, result, _ = run(self.repo, base=base)
+        self.assertEqual((result["grade"], step(result, "harm")["rule"]), ("red", "sensitive.billing"))
+
+    def test_bad_settings_are_ignored_with_a_note(self):
+        base = self.with_config('[grading.green]\nmax_changed_lines = "lots"\n'
+                                '[[sensitive]]\nclass = "x"\npaths = ["a"]\ncontent = {go = ["("]}\n')
+        self.repo.change({CACHE: self.cache + lines(11)}, parent=base)
+        _c, result, _ = run(self.repo, base=base)
+        self.assertEqual(result["grade"], "yellow")
+        self.assertEqual(len(result["notes"]), 2, result["notes"])
+        base = self.with_config("not toml [")
+        self.repo.change({CACHE: self.cache + "\n"}, parent=base)
+        _c, result, _ = run(self.repo, base=base)
+        self.assertIn("not TOML", result["notes"][0])
+
+    def test_a_package_many_others_import_moves_the_grade_up(self):
+        importer = 'package {p}\n\nimport (\n\tc "example.test/sessiond/internal/cache"\n)\n\nvar _ = c.New\n'
+        base = self.with_config("[grading.wide]\nmin_fan_in = 2\n", {
+            "internal/api/uses_cache.go": importer.format(p="api"),
+            "internal/admin/uses_cache.go": importer.format(p="admin")})
+        self.repo.change({CACHE: self.cache + "\n"}, parent=base)
+        _c, result, _ = run(self.repo, base=base)
+        self.assertEqual((result["grade"], step(result, "spread")["rule"]), ("yellow", "fan-in"))
+        self.assertEqual(result["packages"], [{"path": "internal/cache", "fan_in": 2}])
+
+
+class Command(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.repo = Repo(ClassCleanup(cls))
+
+    def test_min_grade_raises_and_never_lowers(self):
+        self.repo.change({CACHE: self.repo.read(CACHE) + "\n"})
+        _c, result, _ = run(self.repo, "--min-grade", "yellow")
+        self.assertEqual((result["grade"], result["steps"][-1]["step"]), ("yellow", "min-grade"))
+        self.repo.change({"internal/auth/token.go": self.repo.read("internal/auth/token.go") + "\n"})
+        self.assertEqual(run(self.repo, "--min-grade", "green")[1]["grade"], "red")
+
+    def test_an_empty_change_is_unknown(self):
+        self.repo.change({})
+        code, result, _ = run(self.repo)
+        self.assertEqual((code, result["status"], result["grade"], result["recommended"]),
+                         (2, "unknown", None, []))
+
+    def test_a_bad_base_is_an_error_not_a_grade(self):
+        self.assertEqual(run(self.repo, base="no-such-branch")[0], 3)
+
+    def test_a_path_that_is_not_utf8_is_graded(self):
+        # Made with plumbing: the file system may refuse such a name.
+        self.repo.git("checkout", "-q", "-B", "nonutf8", self.repo.base)
+        env = {**os.environ, **repo_mod.GIT_ENV}
+        blob = subprocess.run(["git", "-C", self.repo.path, "hash-object", "-w", "--stdin"], input=b"package cache\n",
+                              check=True, capture_output=True, env=env).stdout.decode().strip()
+        subprocess.run(["git", "-C", self.repo.path, "update-index", "--add", "--cacheinfo",
+                        f"100644,{blob},".encode() + b"internal/cache/x\xff.go"], check=True, env=env)
+        self.repo.git("commit", "-q", "-m", "non-utf8")
+        code, result, _ = run(self.repo)
+        self.assertEqual((code, result["grade"]), (0, "green"))
+        self.assertEqual(result["files"][0]["path"], "internal/cache/x\\xff.go")
+
+
+class FanIn(unittest.TestCase):
+    def test_imports_are_read_from_blocks_and_single_lines(self):
+        texts = {
+            "go.mod": "module m.test/x\n",
+            "a/a.go": 'package a\nimport "m.test/x/p"\n',
+            "b/b.go": 'package b\nimport (\n\t"fmt"\n\tq "m.test/x/p"\n)\n',
+            "c/c_test.go": 'package c\nimport "m.test/x/p"\n',
+            "p/p2.go": 'package p\nimport "m.test/x/p"\n',
+            "vendor/v/v.go": 'package v\nimport "m.test/x/p"\n'}
+
+        class FakeBlobs:
+            def text(self, sha):
+                return texts[sha]
+
+        listing = "\0".join(f"100644 blob {p}\t{p}" for p in texts) + "\0"
+        original = grade.git
+        grade.git = lambda *a, **k: listing
+        try:
+            self.assertEqual(grade.go_fan_in("r", "h", FakeBlobs(), ["p"]), {"p": 2})
+        finally:
+            grade.git = original
+
+
+if __name__ == "__main__":
+    unittest.main()

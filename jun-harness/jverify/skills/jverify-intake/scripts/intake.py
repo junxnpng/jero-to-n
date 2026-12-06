@@ -20,7 +20,7 @@ Rules (`person`: passes, listed in needs_person for a person to look at):
         sanitizers                                                                 -> fail
         CI files changed, a submodule changed                                      -> person
   I-5   a new dependency                                                           -> person
-How the change is read: gitread.py.
+How the change is read: gitread.py. Path patterns: globs.py.
 """
 import argparse
 import collections
@@ -33,36 +33,12 @@ from pathlib import Path
 
 from codemap import Unparsable, functions, ini_sections, toml_tables
 from gitread import Blobs, GitError, changed_files, git
+from globs import matches
 
 RULES = Path(__file__).resolve().parent / "rules.toml"
 SKILL = "jverify-intake"
 REBIND = re.compile(r"^\s*(?:del\s+)?(?:\w+\.)*(\w+)\s*(?:=(?!=)|,|$)")
 QUIET = re.compile(r"^\s*(?:$|#|//|import\b|from\s+\S+\s+import\b|\)|\"|')")
-
-
-def _glob_rx(pattern):
-    """`**` crosses folders, `*` and `?` do not; a pattern without a slash: any folder."""
-    if "/" not in pattern:
-        pattern = "**/" + pattern
-    out, i = [], 0
-    while i < len(pattern):
-        if pattern.startswith("**/", i):
-            out.append("(?:[^/]+/)*")
-            i += 3
-        elif pattern.startswith("**", i):
-            out.append(".*")
-            i += 2
-        elif pattern[i] in "*?":
-            out.append("[^/]*" if pattern[i] == "*" else "[^/]")
-            i += 1
-        else:
-            out.append(re.escape(pattern[i]))
-            i += 1
-    return re.compile("".join(out) + r"\Z")
-
-
-def matches(path, patterns):
-    return any(_glob_rx(p).match(path) for p in patterns)
 
 
 def load_rules(blobs, base):
