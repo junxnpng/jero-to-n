@@ -1035,6 +1035,11 @@ for raw in open(log):
         m = json.loads(raw)
     except ValueError:
         continue
+    # A subagent's final reply may reach the log only as the Agent call's tool_result.
+    if m.get("type") == "user" and not m.get("parent_tool_use_id"):
+        for c in m["message"].get("content") or []:
+            if isinstance(c, dict) and c.get("type") == "tool_result":
+                sub.setdefault(c.get("tool_use_id"), []).append(json.dumps(c.get("content")))
     if m.get("type") != "assistant":
         continue
     parent = m.get("parent_tool_use_id")
