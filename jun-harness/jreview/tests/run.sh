@@ -997,7 +997,8 @@ run_settings() {
 # Check round 2: $1 = label, $2 = run folder copy, $3 = round 1 folder. One recheck verifier
 # per earlier finding (this checkout's recheck.md, not pasted, the previous head, no earlier
 # evidence, role-read: recheck); jreview passed --previous to verify only; the planted finding
-# resolved and not in findings.json; new findings only high; checker ok; report.md lines.
+# resolved and not in findings.json; new findings only high; checker ok; report.md lines;
+# no Agent call carries model or effort; packet/settings.txt has the find and verify session lines.
 check_rereview() {
   python3 - "$OUT/$1.jsonl" "$2" "$3" "$SRC/skills/jreview-verify" <<'EOF'
 import glob, json, os, re, subprocess, sys
@@ -1049,6 +1050,9 @@ for raw in open(log):
                 c.get("text", "") if c.get("type") == "text" else json.dumps(c.get("input", "")))
         elif c.get("type") == "tool_use" and c["name"] == "Agent":
             agents[c["id"]] = c["input"].get("prompt", "")
+            if "model" in c["input"] or "effort" in c["input"]:
+                fails.append("without --settings an Agent call carries model or effort: %r" % (
+                    {k: c["input"][k] for k in ("model", "effort") if k in c["input"]},))
         elif c.get("type") == "tool_use" and c["name"] == "Skill":
             skill_calls.append((c["input"].get("skill", "").split(":")[-1], c["input"].get("args", "") or ""))
 
@@ -1078,6 +1082,17 @@ for aid, p in rechecks.items():
         fails.append("a recheck prompt carries earlier evidence")
     if not any(re.search(r"role-read: recheck\b", t) for t in sub.get(aid, [])):
         fails.append("a recheck verifier never wrote 'role-read: recheck'")
+if "exactly `role-read: recheck`" not in " ".join(open(role_real).read().split()[-40:]):
+    fails.append("recheck.md no longer ends with the literal 'role-read: recheck' instruction")
+
+# Without --settings find and verify record the session's model and effort.
+try:
+    settings = [l.strip() for l in open(os.path.join(run, "packet", "settings.txt"))]
+except OSError:
+    settings = []
+for stage in ("find", "verify"):
+    if "%s: model session, effort session" % stage not in settings:
+        fails.append("packet/settings.txt lacks '%s: model session, effort session'" % stage)
 
 rechecked = load(os.path.join(run, "rechecked.json")) or []
 outcome = {r.get("id"): r.get("outcome") for r in rechecked if isinstance(r, dict)}
