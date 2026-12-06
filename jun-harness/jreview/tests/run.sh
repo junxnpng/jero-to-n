@@ -4,7 +4,8 @@
 # usage: run.sh [unit | find | verify | jreview | intent | settings]
 #
 #   unit   (default) fast tests, no model calls: shellcheck (when installed), the install
-#          tests, the checker and settings reader tests (python3 -m pytest, when installed)
+#          tests, the checker, previous-folder and settings reader tests (python3 -m pytest,
+#          when installed)
 #   find   behaviour runs of the jreview-find skill: builds the scratch repository in a new
 #          temporary folder, links the skill into the scratch repository's own .claude/skills/
 #          (the real ~/.claude/skills is not changed), runs `claude -p "/jreview-find main"`
@@ -47,7 +48,7 @@
 # Exit 0 when everything run passed, 1 when something failed, 2 for a usage error.
 set -euo pipefail
 
-usage() { sed -n '2,47p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,48p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 HERE="$(cd "$(dirname "$0")" && pwd -P)"
 SRC="$(dirname "$HERE")"
@@ -73,12 +74,12 @@ run_unit() {
   fi
   echo "== install tests"
   bash "$HERE/test_install.sh" || rc=1
-  echo "== checker and settings reader tests"
+  echo "== checker, previous-folder and settings reader tests"
   if python3 -m pytest --version > /dev/null 2>&1; then
     (cd "$HERE" && python3 -m pytest -q -p no:cacheprovider test_check_findings.py \
-      test_read_settings.py) || rc=1
+      test_check_previous.py test_read_settings.py) || rc=1
   else
-    echo "checker and settings reader tests: skipped (pytest is not installed for python3)"
+    echo "python tests: skipped (pytest is not installed for python3)"
   fi
   return "$rc"
 }
