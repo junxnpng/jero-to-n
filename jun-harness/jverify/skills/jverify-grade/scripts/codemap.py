@@ -6,7 +6,10 @@ import re
 import tomllib
 
 # A method is named <receiver type>.<name>, so methods of two types never share a name.
-GO_FUNC = re.compile(r"^func\s+(?:\(\s*(?:\w+\s+)?\*?\s*(\w+)[^)]*\)\s*)?(\w+)")
+GO_FUNC = re.compile(r"^func\s+(?:\(\s*(?:\w+\s+)?\(?\s*\*?\s*(\w+)[^)]*\)\s*\)?\s*)?(\w+)")
+GO_TYPE = re.compile(r"^type\s+(\w+)")
+GO_TYPE_GROUP = re.compile(r"^type\s*\(\s*$")
+GO_GROUPED_TYPE = re.compile(r"^\s+(\w+)\b")
 
 
 class Unparsable(Exception):
@@ -66,25 +69,52 @@ def functions(text, lang):
                 out.append((name, i + 1, _go_end(lines, i) + 1))
         return out
     if lang == "python":
-        try:
-            tree = ast.parse(text)
-        except (SyntaxError, ValueError) as e:
-            raise Unparsable(str(e)) from e
-        out = []
-
-        def visit(node, prefix):
-            for n in ast.iter_child_nodes(node):
-                if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-                    if not isinstance(n, ast.ClassDef):
-                        first = min([n.lineno] + [d.lineno for d in n.decorator_list])
-                        out.append((prefix + n.name, first, n.end_lineno))
-                    visit(n, prefix + n.name + ".")
-                else:
-                    visit(n, prefix)
-
-        visit(tree, "")
-        return out
+        return [(name, first, last) for kind, name, first, last in _python_defs(text) if kind == "def"]
     return []
+
+
+def scopes(text, lang):
+    """The names functions can be declared in: Go types, Python classes and functions
+    (qualified as in functions()). Raises Unparsable for Python that does not parse."""
+    if text is None:
+        return set()
+    if lang == "go":
+        out, grouped = set(), False
+        for line in text.splitlines():
+            if grouped:
+                grouped = not line.startswith(")")
+                m = GO_GROUPED_TYPE.match(line) if grouped else None
+            else:
+                grouped = bool(GO_TYPE_GROUP.match(line))
+                m = None if grouped else GO_TYPE.match(line) or GO_FUNC.match(line)
+            if m and m.group(1):
+                out.add(m.group(1))
+        return out
+    if lang == "python":
+        return {name for _kind, name, _first, _last in _python_defs(text)}
+    return set()
+
+
+def _python_defs(text):
+    """[("def" | "class", qualified name, first line, last line)] of a Python text."""
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError) as e:
+        raise Unparsable(str(e)) from e
+    out = []
+
+    def visit(node, prefix):
+        for n in ast.iter_child_nodes(node):
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                kind = "class" if isinstance(n, ast.ClassDef) else "def"
+                first = min([n.lineno] + [d.lineno for d in n.decorator_list])
+                out.append((kind, prefix + n.name, first, n.end_lineno))
+                visit(n, prefix + n.name + ".")
+            else:
+                visit(n, prefix)
+
+    visit(tree, "")
+    return out
 
 
 def toml_tables(text, names):

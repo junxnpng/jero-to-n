@@ -523,6 +523,44 @@ class SameNames(unittest.TestCase):
         self.assertEqual(status(result, "I-1"), "fail")
         self.assertIn("suiteA.prepare", result["checks"][0]["why"])
 
+    # Found by the fresh review: each passed before its fix.
+    MIXIN = ("import unittest\n\n\nclass Base:\n    def setUp(self):\n        self.x = 1\n\n"
+             "    def test_a(self):\n        self.assertEqual(self.x, 1)\n\n\n"
+             "class TestX(Base, unittest.TestCase):\n    \"\"\"X.\"\"\"\n\n\n"
+             "class TestY(Base, unittest.TestCase):\n    def test_c(self):\n        self.assertTrue(self.x)\n\n"
+             "    def test_b(self):\n        self.assertTrue(self.x)\n")
+
+    def test_overriding_an_inherited_test_in_an_existing_class_fails(self):
+        parent = self.on_base({"tests/test_k.py": self.MIXIN})
+        for old, new in (('    """X."""\n', '    """X."""\n\n    def test_a(self):\n        pass\n'),
+                         ("    def test_c(self):\n", "    def setUp(self):\n        self.x = 0\n\n    def test_c(self):\n")):
+            with self.subTest(new=new):
+                self.repo.change({"tests/test_k.py": self.MIXIN.replace(old, new, 1)}, parent=parent)
+                self.assertEqual(status(self.repo.intake()[1], "I-1"), "fail")
+
+    def test_shadowing_a_promoted_go_method_in_an_existing_type_fails(self):
+        go = ("\ntype baseSuite struct{}\n\nfunc (s *baseSuite) Shared() int {\n\treturn 1\n}\n\n"
+              "type xSuite struct{ baseSuite }\n")
+        base = self.repo.read(TOKEN_TEST) + go
+        parent = self.on_base({TOKEN_TEST: base})
+        self.repo.change({TOKEN_TEST: base + "\nfunc (s *xSuite) Shared() int {\n\treturn 0\n}\n"}, parent=parent)
+        self.assertEqual(status(self.repo.intake()[1], "I-1"), "fail")
+
+    def test_a_header_line_cannot_move_an_existing_method_out_of_its_class(self):
+        parent = self.on_base({"tests/test_k.py": self.MIXIN})
+        for header, body in (("def wrapper():\n", "        return\n"), ("class Other:\n", "        return\n"),
+                             ("def wrapper():\n", "")):
+            with self.subTest(header=header, body=body):
+                changed = self.MIXIN.replace("    def test_b(self):\n", header + "    def test_b(self):\n" + body)
+                self.repo.change({"tests/test_k.py": changed}, parent=parent)
+                self.assertEqual(status(self.repo.intake()[1], "I-1"), "fail")
+
+    def test_lines_added_to_a_go_method_with_a_parenthesised_receiver_fail(self):
+        base = self.repo.read(TOKEN_TEST) + "\ntype pt struct{}\n\nfunc (s (*pt)) Check() int {\n\treturn 1\n}\n"
+        parent = self.on_base({TOKEN_TEST: base})
+        self.repo.change({TOKEN_TEST: base.replace("\treturn 1\n", "\treturn 0\n\treturn 1\n")}, parent=parent)
+        self.assertEqual(status(self.repo.intake()[1], "I-1"), "fail")
+
 
 class Parsing(unittest.TestCase):
     def test_line_changes(self):
@@ -543,6 +581,14 @@ class Parsing(unittest.TestCase):
         self.assertEqual([n for n, _a, _b in codemap.functions(go, "go")], ["Cache.Get", "Store.Get", "Store.Put"])
         py = "def f():\n    def g():\n        pass\n\n\nclass A:\n    class B:\n        def h(self):\n            pass\n"
         self.assertEqual(sorted(n for n, _a, _b in codemap.functions(py, "python")), ["A.B.h", "f", "f.g"])
+
+    def test_scopes_are_types_classes_and_functions(self):
+        go = ("package x\n\ntype A struct{}\n\ntype (\n\tB struct{}\n\tC = A\n)\n\nvar v = 1\n\n"
+              "func (s (*D)) M() {}\n\nfunc F() {}\n")
+        self.assertEqual(codemap.scopes(go, "go"), {"A", "B", "C", "D"})
+        self.assertEqual([n for n, _a, _b in codemap.functions(go, "go")], ["D.M", "F"])
+        py = "class A:\n    def f(self):\n        def g():\n            pass\n\n\ndef h():\n    pass\n"
+        self.assertEqual(codemap.scopes(py, "python"), {"A", "A.f", "A.f.g", "h"})
 
     def test_python_functions_inside_blocks_are_found(self):
         py = ("import sys\nif sys:\n    def k():\n        pass\n\n\nclass C:\n    try:\n        def m(self):\n"
