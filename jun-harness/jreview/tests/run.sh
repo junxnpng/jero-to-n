@@ -16,12 +16,13 @@
 #          bug a false claim is added to candidates.json first. Checks findings.json (with
 #          the checker), dropped.json, candidates.json and report.md. Logs under
 #          tests/runs/verify/<UTC time>/. Calls the model (costs money).
-#   jreview behaviour runs of the one command (jreview, jreview-find and jreview-verify
-#          linked): `claude -p "/jreview main"` once on bug and once on clean. Same checks as
-#          verify (without the false claim), plus: the session called the Skill tool for
-#          jreview-find, then jreview-verify with --run <the run folder>, and the one find
-#          subagent read find.md whole. Logs under tests/runs/jreview/<UTC time>/. Calls the
-#          model (costs money).
+#   jreview behaviour runs of the one command (jreview, jreview-find, jreview-verify and
+#          ../jverify's jverify-grade linked): `claude -p "/jreview main"` once on bug and
+#          once on clean. Same checks as verify (without the false claim), plus: the session
+#          called the Skill tool for jreview-find, jverify-grade, then jreview-verify with
+#          --run <the run folder> and --grade, the one find subagent read find.md whole, and
+#          report.md and the last message carry a grade: line (green, or not graded with a
+#          reason). Logs under tests/runs/jreview/<UTC time>/. Calls the model (costs money).
 #   intent behaviour runs of jreview-intent (all four skills linked): on intent-gap,
 #          /jreview-intent main with the intent and criteria files (no find), then
 #          /jreview-verify --run <folder>: the unmet criterion must reach findings.json. On
@@ -287,6 +288,15 @@ print("PASS: role read whole from %s; rows and status line well formed" % role_r
 EOF
 }
 
+# The folder of a skill: jverify-* from ../jverify/skills (jreview calls jverify-grade), the
+# others from skills/ here.
+skill_src() {
+  case "$1" in
+    jverify-*) echo "$(dirname "$SRC")/jverify/skills/$1" ;;
+    *) echo "$SRC/skills/$1" ;;
+  esac
+}
+
 # Build the scratch repository and link the named skills into its .claude/skills/:
 # $1 = kind (folder under tests/runs/), then the skill names. Sets OUT, TMP, REPO.
 setup_scratch() {
@@ -301,10 +311,11 @@ setup_scratch() {
     [ "${JREVIEW_PROJECT_ONLY:-}" != 1 ] || break
     if [ -n "${HOME:-}" ] && { [ -e "$mine" ] || [ -L "$mine" ]; }; then
       real="$(cd "$mine" 2> /dev/null && pwd -P)" || real="(unreadable)"
-      if [ "$real" != "$SRC/skills/$name" ]; then
+      if [ "$real" != "$(skill_src "$name")" ]; then
         echo "FAIL: $mine is installed and points at $real, which would be tested instead of"
-        echo "      $SRC/skills/$name. Run this from the checkout it points at, or remove"
-        echo "      it first (install.sh --remove $name from that checkout)."
+        echo "      $(skill_src "$name"). Run this from the checkout it points at, or remove"
+        echo "      it first (install.sh --remove $name from that checkout), or set"
+        echo "      JREVIEW_PROJECT_ONLY=1."
         return 1
       fi
     fi
@@ -320,7 +331,7 @@ setup_scratch() {
   REPO="$TMP/scratch/repo"
   mkdir -p "$REPO/.claude/skills"
   for name in "$@"; do
-    ln -s "$SRC/skills/$name" "$REPO/.claude/skills/$name"
+    ln -s "$(skill_src "$name")" "$REPO/.claude/skills/$name"
   done
   echo ".claude/" >> "$(git -C "$REPO" rev-parse --absolute-git-dir)/info/exclude"
   echo "scratch repository: $REPO; logs: $OUT"
@@ -366,9 +377,9 @@ check_verify() {
     line="$(git -C "$REPO" show bug:mathlib/stats.py | grep -n 'return ordered\[len(ordered) // 2\]' | cut -d: -f1)"
   fi
   python3 - "$OUT/$label.jsonl" "$run" "$SRC/skills" "$kind" "$line" \
-    "$false_id" "$OUT/$label-before.json" "$mode" "$real" <<'EOF'
+    "$false_id" "$OUT/$label-before.json" "$mode" "$real" "$REPO" <<'EOF'
 import json, os, re, subprocess, sys
-log, run, skills, kind, line, false_id, before, mode, real = sys.argv[1:10]
+log, run, skills, kind, line, false_id, before, mode, real, repo = sys.argv[1:11]
 fails = []
 skill = os.path.join(skills, "jreview-verify")
 role_real = os.path.realpath(os.path.join(skill, "verify.md"))
@@ -391,12 +402,14 @@ if not os.path.exists(before):
     before = os.path.join(run, "candidates.json")
 evidence = [r.get("evidence") for r in json.load(open(before))
             if isinstance(r.get("evidence"), str) and r["evidence"].strip()]
-agents, sub, skill_calls = {}, {}, []
+agents, sub, skill_calls, last = {}, {}, [], ""
 for raw in open(log):
     try:
         m = json.loads(raw)
     except ValueError:
         continue
+    if m.get("type") == "result":
+        last = m.get("result") or ""
     # A subagent's final reply may reach the log only as the Agent call's tool_result.
     if m.get("type") == "user" and not m.get("parent_tool_use_id"):
         for c in m["message"].get("content") or []:
@@ -436,9 +449,29 @@ if mode in ("jreview", "jreview+intent"):
             del agents[aid]
     # The slash command may itself show up as a Skill call of jreview; only the others count.
     skill_calls = [c for c in skill_calls if c[0].split(":")[-1] != "jreview"]
+    print("    Skill calls: %s" % ", ".join("%s %s" % c for c in skill_calls))
+    # The grade: one jverify-grade call when it is linked; verify gets --grade; report.md
+    # and the last message carry a grade line (green on bug and clean, or not graded with a
+    # reason, such as a Python older than 3.11).
+    grade_calls = [c for c in skill_calls if c[0].split(":")[-1] == "jverify-grade"]
+    skill_calls = [c for c in skill_calls if c[0].split(":")[-1] != "jverify-grade"]
+    if os.path.exists(os.path.join(repo, ".claude", "skills", "jverify-grade")) and len(grade_calls) != 1:
+        fails.append("expected one Skill call of jverify-grade, saw %d" % len(grade_calls))
+    if not any(re.search(r"--grade\s+\S", a) for n, a in skill_calls if n.endswith("jreview-verify")):
+        fails.append("jreview-verify was not called with --grade")
+    try:
+        glines = [l.strip() for l in open(os.path.join(run, "report.md")) if l.startswith("grade:")]
+    except OSError:
+        glines = []
+    print("    report " + (glines[0] if glines else "has no grade: line"))
+    if len(glines) != 1 or not re.fullmatch(r"grade: (green|yellow|red|not graded) \(.+\)", glines[0]):
+        fails.append("report.md grade lines: %r" % glines)
+    elif kind in ("bug", "clean") and not re.match(r"grade: (green|not graded) ", glines[0]):
+        fails.append("%s should be green or not graded: %r" % (kind, glines[0]))
+    if not re.search(r"^\W*grade: (green|yellow|red|not graded)", last, re.M):
+        fails.append("the last message has no grade: line")
     names = [n.split(":")[-1] for n, _ in skill_calls]
     want_names = ["jreview-find"] + (["jreview-intent"] if mode == "jreview+intent" else []) + ["jreview-verify"]
-    print("    Skill calls: %s" % ", ".join("%s %s" % c for c in skill_calls))
     def run_arg(args):
         mo = re.search(r"--run\s+(\S+)", args)
         return os.path.realpath(mo.group(1).rstrip("/")) if mo else None
@@ -625,7 +658,7 @@ jreview_run() {
 }
 
 run_jreview() {
-  setup_scratch jreview jreview jreview-find jreview-verify || return 1
+  setup_scratch jreview jreview jreview-find jreview-verify jverify-grade || return 1
   local rc=0
   jreview_run bug || rc=1
   jreview_run clean || rc=1
