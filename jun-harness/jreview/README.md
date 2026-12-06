@@ -51,7 +51,9 @@ roles:
   verify: {model: opus}                    # optional: find, intent or verify; missing keys come from review
 ```
 
-`model` is required (`opus`, `sonnet`, `haiku`, `fable`: what the Agent tool accepts);
+`roles.review` with a `model` is required (`opus`, `sonnet`, `haiku`, `fable`: what the Agent
+tool accepts); every stage line present is checked by every stage, so a file that passes for
+find passes for verify;
 `effort` is optional (`low`, `medium`, `high`, `xhigh`, `max`; absent: nothing is passed, the
 default applies); `engine` is optional and must be `claude`. A role line may also be a block
 of indented `key: value` lines. Other top-level keys and other roles are ignored, so the jflow

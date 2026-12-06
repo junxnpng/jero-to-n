@@ -45,7 +45,7 @@ def test_copies_are_the_same_file():
      "verify: model opus, effort high"),
     ("roles:\n  review: {model: sonnet, effort: high}\n  verify: {model: opus}\n", "find",
      "find: model sonnet, effort high"),
-    ("roles:\n  find: {model: haiku}\n", "find", "find: model haiku, effort default"),
+    ("roles:\n  review: {model: sonnet}\n  find: {effort: low}\n", "find", "find: model sonnet, effort low"),
     # other top-level keys and other roles (a jflow engines file) are ignored
     ("format: 1\nother:\n  x: y\nroles:\n  impl: {engine: codex, model: gpt}\n"
      "  review: {model: haiku}\n", "find", "find: model haiku, effort default"),
@@ -66,6 +66,18 @@ def test_valid(tmp_path, text, stage, want):
     ("model: haiku\n", "find", "no roles: section"),
     ("roles:\n  impl: {model: haiku}\n", "verify", "no roles.review line"),
     ("roles:\n  verify: {model: haiku}\n", "find", "no roles.review line"),
+    ("roles:\n  find: {model: haiku}\n", "find", "no roles.review line"),
+    ("roles:\n  review: {effort: low}\n  find: {model: haiku}\n", "find", "no model in roles.review"),
+    # every stage line present is checked, whatever stage is asked
+    ("roles:\n  review: {model: sonnet}\n  verify: {model: gpt-5}\n", "find",
+     "roles.verify: model gpt-5 is not one of"),
+    ("roles:\n  review: {model: sonnet}\n  verify: {modle: opus}\n", "find",
+     "roles.verify: unknown key modle"),
+    ("roles:\n  review: {model: sonnet}\n  intent: {effort: extreme}\n", "verify",
+     "roles.intent: effort extreme is not one of"),
+    ("roles:\n  review: {model: sonnet}\n  find: {engine: codex}\n", "intent",
+     "roles.find: engine codex is not supported"),
+    ("roles:\n  review: {model: haiku, effort: default}\n", "find", "effort default is not one of"),
     ("roles:\n  review: {model: haiku\n", "find", "expected {key: value"),
     ("roles:\n  review: {model haiku}\n", "find", "is not key: value"),
     ("roles:\n  review: [haiku]\n", "find", "expected {key: value"),
