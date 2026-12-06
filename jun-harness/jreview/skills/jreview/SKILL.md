@@ -1,6 +1,6 @@
 ---
 name: jreview
-description: Reviews the current branch against a base branch in one call - runs jreview-find, grades the change with jverify-grade, adds the built-in reviewers through jreview-sources on a yellow or red grade, then jreview-verify on the run folder find made - and prints the report. Use when asked to review a branch or diff with jreview.
+description: Reviews the current branch against a base branch in one call - runs jreview-find, grades the change with jverify-grade, adds the built-in reviewers and Codex through jreview-sources on a yellow or red grade, then jreview-verify on the run folder find made - and prints the report. Use when asked to review a branch or diff with jreview.
 ---
 
 # jreview
@@ -15,7 +15,9 @@ step 2 (never call it in parallel with a skill).
 
 1. Arguments: base branch = the first word that is not an option or its value (default
    `main`); `--settings <file>` (model and effort of the subagents); `--previous <run
-   folder>` (a re-review of that earlier run: for verify only). Text after
+   folder>` (a re-review of that earlier run: for verify only); `--skip <name>[,<name>]`
+   (sources switched off, for jreview-sources only: each name must be `code-review`,
+   `security-review` or `codex`, else say "unknown source <name>" and stop now). Text after
    `intent:` or `criteria:` is the intent and the acceptance criteria (text or file paths),
    passed on unchanged in step 4. `<opts>` = `--deadline <the number that call printed>` (the time
    limit of the whole run, fixed; never compute it yourself), then `--settings <file as an
@@ -39,7 +41,7 @@ step 2 (never call it in parallel with a skill).
    Follow its steps to the end, then come back here. No such skill: say "intent not checked:
    install.sh --apply jreview-intent" and go on. Its failure does not stop the review.
 5. Sources: only when `<grade>` starts with `yellow` or `red`: call the Skill tool with skill
-   `jreview-sources` and args `--run <run> <opts>`; follow its steps to the end, then come
+   `jreview-sources` and args `--run <run> <opts>`, plus `--skip <names>` when given; follow its steps to the end, then come
    back here. No such skill: say "sources: not run: install.sh --apply jreview-sources" and go
    on; its failure does not stop the review. Any other grade: say "sources: skipped (grade
    <the grade word: green or not graded>)".
