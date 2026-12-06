@@ -98,10 +98,13 @@ usual on the new head. Verify then:
 
 - refuses, before any subagent and writing nothing, an earlier folder that is not a finished
   verify (`report.md` must start `status: complete` or `status: incomplete`), has no head in
-  `packet/meta.txt` or no `findings.json` the checker accepts, or is itself round 2 ("at most 2
-  rounds"); `bin/check_previous.py` decides this. Through `/jreview` the refusal comes at the
-  verify stage, after find has run; the run folder can then be verified again with a correct
-  `--previous`.
+  `packet/meta.txt`, whose head is not a commit of this repository or whose `base:` differs,
+  has no `findings.json` the checker accepts, or is itself round 2 ("at most 2 rounds": a
+  `rechecked.json`, or a `round:` line other than 1 or a `previous:` line in its report);
+  `bin/check_previous.py` decides this. An earlier head that is not an ancestor of the new one
+  (a rebase) is allowed; the report's `previous head:` line says `ancestor` or `not an
+  ancestor`. Through `/jreview` the refusal comes at the verify stage, after find has run; the
+  run folder can then be verified again with a correct `--previous`.
 - rechecks each earlier finding with its own verifier subagent (`recheck.md`, in the same
   batches of up to 5, under the same deadline and with the same model and effort as the
   verifiers), which answers `still-present`, `resolved` or
@@ -111,13 +114,19 @@ usual on the new head. Verify then:
   commit messages. `still-present` and `resolved` need a cited `file:line`; anything else is
   `not-rechecked`, which never counts as fixed and makes the status `incomplete`.
 - keeps a new candidate only when confirmed at `high` (else `dropped:below-high-in-re-review`)
-  and not the same defect at the same path as a kept earlier finding
-  (`dropped:duplicate-of:<F id>`).
+  and not the same defect at the same path as an earlier finding
+  (`dropped:duplicate-of:<F id>`, at any severity; an earlier finding rechecked `resolved` is
+  then `still-present` again, with its id and severity).
 - writes `findings.json` = the still-present and not-rechecked earlier findings with their
   ids, then the new `high` ones numbered after the highest earlier id (the format is
-  unchanged, so the checker accepts it); `rechecked.json` (each earlier finding with its
-  outcome and evidence); and in `report.md` the lines `round: 2`, `previous: <folder>` and a
+  unchanged, so the checker accepts it); `rechecked.json` (each earlier finding as it was,
+  with `outcome`, `evidence` and `new_line`); and in `report.md` the lines `round: 2`,
+  `previous: <folder>`, `previous head: <sha> (ancestor | not an ancestor)` and a
   `## Previous findings` section with each earlier finding's outcome.
+
+A round-1 folder can be the `--previous` of more than one run, so a failed round 2 can be
+redone. Reusing it after a finished round 2 makes a new round 2 against round 1 only: the new
+findings of the first round 2 are not in round 1's `findings.json`, so nobody rechecks them.
 
 Install one skill at a time (dry run first; nothing is installed unless named):
 
@@ -136,8 +145,9 @@ runs), `tests/run.sh jreview` (`/jreview main` on `bug` and `clean`, two runs) a
 `tests/run.sh intent` (intent then verify on `intent-gap`, `/jreview` with criteria on
 `bug-fixed`, three runs) and `tests/run.sh settings` (`/jreview` with a haiku settings file,
 with a bad settings file, and verify with a past deadline, three runs) and `tests/run.sh
-rereview` (`/jreview` on `bug`, then `/jreview --previous` on `bug-fixed`, then a refused third
-round, three runs); logs in `tests/runs/`, ignored by git. `unit` also runs the settings
+rereview` (`/jreview` on `bug`, verify `--previous` on the same head with the planted defect
+again and a false claim, then `/jreview --previous` on `bug-fixed`, then a refused third round,
+four runs); logs in `tests/runs/`, ignored by git. `unit` also runs the settings
 reader and `check_previous.py` tests. A behaviour run
 stops when a skill it tests is installed in `~/.claude/skills` and points elsewhere, since that
 copy would be tested instead; `JREVIEW_PROJECT_ONLY=1 tests/run.sh <kind>` runs `claude -p`
