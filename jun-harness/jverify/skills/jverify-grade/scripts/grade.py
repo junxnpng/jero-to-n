@@ -31,15 +31,18 @@ try:
     os.environ.pop(REEXEC, None)      # not passed on to what this run starts
 except ModuleNotFoundError:           # Python older than 3.11: rerun under a newer one once
     import shutil
+    import subprocess
     if REEXEC not in os.environ:
         os.environ[REEXEC] = sys.executable
         for _name in PYTHONS:
             _exe = shutil.which(_name)
-            if _exe:
-                try:
+            try:                      # a shim of an unselected version or an old Python: next
+                if _exe and subprocess.run([_exe, "-c", "import tomllib"], stdin=subprocess.DEVNULL,
+                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                           timeout=60).returncode == 0:
                     os.execv(_exe, [_exe, os.path.abspath(__file__), *sys.argv[1:]])
-                except OSError:
-                    continue
+            except (OSError, subprocess.TimeoutExpired):
+                continue
     print("jverify-grade: needs Python 3.11 or newer; none of " + ", ".join(PYTHONS)
           + " on PATH runs it", file=sys.stderr)
     sys.exit(3)                       # an error, never "fail"

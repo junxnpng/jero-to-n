@@ -565,7 +565,25 @@ class OldPython(unittest.TestCase):
 
     def test_the_system_python3_runs_it(self):
         self.assertTrue(os.access(SYSTEM_PYTHON, os.X_OK), f"{SYSTEM_PYTHON} is missing")
-        proc, result = self.start(self.bin(python3_12=[sys.executable]), python=[SYSTEM_PYTHON])
+        old = subprocess.run([SYSTEM_PYTHON, "-c", "import sys; print(sys.version_info < (3, 11))"],
+                             capture_output=True, text=True, check=True).stdout.strip() == "True"
+        folder = self.bin(python3_12=[sys.executable])
+        stub = Path(folder, "python3.12")
+        stub.write_text(f'#!/bin/sh\n: > "$0.used"\nexec {shlex.quote(sys.executable)} "$@"\n', encoding="utf-8")
+        proc, result = self.start(folder, python=[SYSTEM_PYTHON])
+        self.assertEqual(proc.returncode, EXPECTED, proc.stderr)
+        CHECK(self, result)
+        # An old system Python must have reached the result through the rerun.
+        self.assertEqual(Path(folder, "python3.12.used").exists(), old)
+
+    def test_a_newer_name_that_fails_to_start_is_passed_over(self):
+        # A pyenv or asdf shim for a version that is not selected exits 127.
+        proc, result = self.start(self.bin(python3_13=127, python3_12=[sys.executable]))
+        self.assertEqual(proc.returncode, EXPECTED, proc.stderr)
+        CHECK(self, result)
+
+    def test_a_newer_name_for_an_old_python_is_passed_over(self):
+        proc, result = self.start(self.bin(python3_13=self.old, python3_12=[sys.executable]))
         self.assertEqual(proc.returncode, EXPECTED, proc.stderr)
         CHECK(self, result)
 
@@ -575,9 +593,15 @@ class OldPython(unittest.TestCase):
         CHECK(self, result)
 
     def test_takes_the_newest_first(self):
-        proc, result = self.start(self.bin(python3_13=[sys.executable], python3_12=97, python3_11=98))
+        names = ("python3.13", "python3.12", "python3.11")
+        folder = self.bin(**{n.replace(".", "_"): [sys.executable] for n in names})
+        for n in names:                             # each one works; each notes that it ran
+            Path(folder, n).write_text(f'#!/bin/sh\n: > "$0.used"\nexec {shlex.quote(sys.executable)} "$@"\n',
+                                       encoding="utf-8")
+        proc, result = self.start(folder)
         self.assertEqual(proc.returncode, EXPECTED, proc.stderr)
         CHECK(self, result)
+        self.assertEqual([n for n in names if Path(folder, n + ".used").exists()], ["python3.13"])
 
     def test_skips_a_name_it_cannot_run(self):
         folder = self.bin(python3_12=[sys.executable])
