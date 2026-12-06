@@ -1,0 +1,45 @@
+# jverify
+
+에이전트가 만든 코드 변경을 검증하는 스킬 모음입니다. 검사 하나가 스킬 하나이고, 각 스킬은 다른 스킬
+없이 혼자 돕니다. 필요한 스킬만 골라 설치하면 됩니다. 계획과 단계는 `plan.md`에 있습니다.
+
+## 스킬과 단계 상태
+
+| 단계 | 스킬 | 하는 일 | 상태 |
+|---|---|---|---|
+| V0 | `jverify-basics` | 검증의 기본: 완료의 정의, 순서, 금지 사항, 보고 형식 (md만) | 머지 대기 |
+| V1 | jverify-intake | 1층: diff로 테스트 삭제·skip·약화, 설정 완화를 잡는다 | 예정 |
+| V2 | jverify-grade | 0층: 위험 등급과 돌릴 검사 목록 | 예정 |
+| V3 | jverify-tests | 3층: base 대비 새 테스트 실패, 불안정한 테스트 | 예정 |
+| V4 | jverify-static | 2층: 정적 검사기의 새 결과 | 예정 |
+| V5 | jverify-mutation | 4층: 테스트가 실패할 수 있는지 | 예정 |
+| V6 | jverify-review | 7층: jreview 리뷰와 결함 재현 | 예정 |
+| V7 | jverify-acceptance | 수용 기준, 잠금, 항목 상태 | 예정 |
+| V8 | jverify-run | 등급에 따라 스킬을 묶어 돌리고 판정과 인계 문서를 만든다 | 예정 |
+
+스크립트가 있는 스킬은 결과를 `.git/jverify/<head-sha>/<스킬>/result.json`에 씁니다. 종료 코드는
+0 pass, 1 fail, 2 unknown, 3 오류입니다. 형식은 `plan.md` 4장에 있습니다.
+
+## 설치
+
+복사하지 않고 링크합니다. 이 폴더를 고치면 설치된 스킬에 바로 반영됩니다.
+
+```bash
+jun-harness/jverify/install.sh                                # 무엇을 할지 보기 (기본: dry run)
+jun-harness/jverify/install.sh --apply                        # 모든 스킬을 ~/.claude/skills에
+jun-harness/jverify/install.sh --apply --only jverify-basics  # 한 스킬만
+jun-harness/jverify/install.sh --check                        # 설치 상태 확인 (맞으면 0)
+jun-harness/jverify/install.sh --remove                       # 설치한 링크만 지우기
+```
+
+다른 폴더에 설치하려면 `--skills-dir <절대 경로>`를 씁니다. 스크립트가 만들지 않은 폴더나 파일은
+건드리지 않고, 그런 것이 있으면 아무것도 바꾸지 않고 멈춥니다.
+
+## 테스트
+
+```bash
+python3.12 -m unittest discover -s jun-harness/jverify/tests
+shellcheck -x -S style jun-harness/jverify/install.sh
+```
+
+스킬마다 자기 테스트가 `skills/<스킬>/tests/`에 있습니다(V1부터).
