@@ -64,6 +64,5 @@ of the criteria:
 code that implements the criterion, or at the place where missing behaviour would have to be;
 they are required for `not met` and `unclear`.
 
-After the JSON block, end your answer with one last line: the word `role-read`, a colon, a
-space, and the name of this file without its extension. It shows you read this file to the
-end.
+After the JSON block, end your answer with one last line, exactly `role-read: intent`. It
+shows you read this file to the end.

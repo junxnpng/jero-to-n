@@ -63,6 +63,5 @@ is other wrong behaviour on a reachable path; `low` is real but minor (hard to r
 misleading error). When you found nothing worth fixing, write the line
 `no finding worth fixing` and then the block `[]`.
 
-After the JSON block, end your answer with one last line: the word `role-read`, a colon, a
-space, and the name of this file without its extension. It shows you read this file to the
-end.
+After the JSON block, end your answer with one last line, exactly `role-read: find`. It
+shows you read this file to the end.

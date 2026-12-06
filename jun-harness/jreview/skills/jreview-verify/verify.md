@@ -57,6 +57,5 @@ Your answer has exactly one fenced JSON block, an object:
 `severity` is required for `confirmed` and may be `null` for `unconfirmed`. `line` is the line
 in the claimed file where the defect is (it may differ from the claim's line).
 
-After the JSON block, end your answer with one last line: the word `role-read`, a colon, a
-space, and the name of this file without its extension. It shows you read this file to the
-end.
+After the JSON block, end your answer with one last line, exactly `role-read: verify`. It
+shows you read this file to the end.
