@@ -196,6 +196,14 @@ PR 하나가 한 단계다. 머지되면 그 스킬은 바로 쓸 수 있다. V0
   그 이유를 낸다. 설치되지 않았거나 아직 없는 스킬은 판정에 `not-run`으로 남긴다.
 - **나중에 더할 것:** V6, V7의 결과, `handoff.md`, `confirm`/`waive`/`status`. V6, V7이 머지될 때
   함께 늘린다.
+- **구현에서 정한 것(첫 판):**
+  - 판정은 `pass`, `fail`, `person` 셋이고 종료 코드는 0, 1, 2(3은 오류)다. unknown, 오류,
+    `not-run`은 `person`이다. 그래서 review와 acceptance가 없는 지금은 yellow와 red가 늘 `person`이다.
+  - 결과는 `record.json` 대신 다른 스킬과 같은 `jverify-run/result.json`에 쓰고, 계약 필드에
+    `verdict`, `reasons`, `skills`를 더한다.
+  - head와 base는 처음에 커밋으로 고정해 모든 스킬에 같은 값을 넘긴다. 스킬 결과는 이번 실행이
+    쓴 것이고, 스킬 이름, head, 종료 코드가 맞을 때만 읽는다. 아니면 `error`다.
+  - 실패한 스킬이 있어도 나머지를 모두 돌린다. 스킬별 옵션은 넘기지 않는다.
 
 ### 이 계획 밖
 
