@@ -51,7 +51,9 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     svg = out / (src.stem + ".svg")
     if src.suffix == ".drawio":
-        run(["xvfb-run", "-a", cfg["drawio"], "--no-sandbox", "--disable-gpu", "-x", "-f", "svg",
+        # Linux servers have no display, so draw.io runs under a virtual one; macOS needs none.
+        display = ["xvfb-run", "-a"] if sys.platform.startswith("linux") else []
+        run([*display, cfg["drawio"], "--no-sandbox", "--disable-gpu", "-x", "-f", "svg",
              "-o", str(svg), str(src)])
     elif src.suffix == ".mmd":
         env = dict(os.environ, PUPPETEER_CACHE_DIR=cfg["puppeteer_cache"])

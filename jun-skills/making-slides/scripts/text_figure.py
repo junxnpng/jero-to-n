@@ -20,20 +20,25 @@ from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
 
-DEFAULT_FONT_GLOB = os.path.expanduser("~/.local/share/fonts/d2coding/D2Coding-Ver*.ttf")
+# Linux (a .ttf unpacked by hand), then macOS (the Homebrew cask font-d2coding installs a .ttc).
+DEFAULT_FONT_GLOBS = [os.path.expanduser(g) for g in (
+    "~/.local/share/fonts/d2coding/D2Coding-Ver*.ttf",
+    "~/Library/Fonts/D2Coding-Ver*.tt[fc]",
+)]
 
 
 def find_font(path):
     if path:
         return path
-    hits = sorted(glob.glob(DEFAULT_FONT_GLOB))
-    if not hits:
-        sys.exit("D2Coding not found; install from github.com/naver/d2-coding-font or pass --font-file")
-    return hits[-1]
+    for pattern in DEFAULT_FONT_GLOBS:
+        hits = sorted(glob.glob(pattern))
+        if hits:
+            return hits[-1]
+    sys.exit("D2Coding not found; install from github.com/naver/d2-coding-font or pass --font-file")
 
 
 def render(lines, font_file, size, color, accent, bg, pad, radius):
-    font = TTFont(font_file)
+    font = TTFont(font_file, fontNumber=0)  # a .ttc holds several faces: 0 is the regular one
     cmap, hmtx, glyphs = font.getBestCmap(), font["hmtx"], font.getGlyphSet()
     upm = font["head"].unitsPerEm
     scale = size / upm

@@ -14,3 +14,10 @@ making-slides/skills/outlining-talks   claude
 making-slides/skills/drawing-diagrams  claude
 making-slides/skills/building-decks    claude
 making-slides/skills/reviewing-slides  claude
+# pstack imports (MIT, github.com/cursor/plugins at 4d5593ed; notice in jun-skills/THIRD_PARTY/pstack-LICENSE).
+unslop                             claude
+tdd                                claude
+correct                            claude
+technical-writing                  claude
+# mattpocock import (MIT, github.com/mattpocock/skills at bbadaa6; notice in jun-skills/THIRD_PARTY/mattpocock-LICENSE).
+spec-interview                     claude
