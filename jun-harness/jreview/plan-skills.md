@@ -151,7 +151,7 @@ Split (decided after PR 4) into three pull requests, in this order: **5b** tiers
 ### Step 6. Settings and re-review
 
 Split into two pull requests: **6a** settings and the time limit (built, see
-`impl-notes-skills-6a.md`), **6b** `--previous`.
+`impl-notes-skills-6a.md`), **6b** `--previous` (built, see `impl-notes-skills-6b.md`).
 
 - 6a: read `roles.review` from the engines file (path given as input, as decided for jflow) and
   pass model and effort to the subagents; missing settings: ask, as the spec says. Built as
@@ -161,7 +161,9 @@ Split into two pull requests: **6a** settings and the time limit (built, see
 - 6a: time limit of 600 s for the whole run. Built as `--deadline` from `jreview`: no new
   subagent after it; a running one is not stopped.
 - 6b: `--previous <run folder>`: check each earlier finding (still present, resolved, not
-  rechecked) and accept new findings only at `high`; at most 2 rounds.
+  rechecked) and accept new findings only at `high`; at most 2 rounds. Built in
+  `jreview-verify` (`--previous`, `recheck.md`, `bin/check_previous.py`); `jreview` passes it
+  on; find and intent are unchanged.
 
 ### Step 7 (only if the evaluation set asks for it). Repro
 
@@ -178,7 +180,7 @@ PR 3 = step 3, PR 4 = step 4. Steps 5 to 7 are decided after PR 4 is in use.
 Every test can be run for one step alone, so a pull request runs only what it touches:
 
 - `tests/run.sh unit` runs the fast tests (install, the checker); seconds, no model calls.
-- `tests/run.sh find|verify|jreview|intent|settings` runs the behaviour runs of that skill only (one
+- `tests/run.sh find|verify|jreview|intent|settings|rereview` runs the behaviour runs of that skill only (one
   scratch repository, two to three `claude -p` calls).
 - `tests/run.sh` with no argument runs `unit` only. Behaviour runs are always named.
 
