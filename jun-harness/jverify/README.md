@@ -12,7 +12,7 @@
 | V2 | `jverify-grade` | 0층: diff로 위험 등급(green/yellow/red)과 다음에 돌릴 스킬 목록을 낸다 | 머지됨 |
 | V3 | `jverify-tests` | 3층: 변경된 Go 패키지의 테스트를 head와 base에서 돌려 새 실패, 빌드 깨짐, 사라지거나 skip된 테스트, 불안정한 테스트만 낸다 | 머지됨 |
 | V4 | `jverify-static` | 2층: head와 base에서 Go 빌드, vet, tidy, staticcheck, govulncheck, gofmt, gitleaks를 돌려 변경이 새로 만든 결과만 낸다 | 머지됨 |
-| V5 | jverify-mutation | 4층: 테스트가 실패할 수 있는지 | 예정 |
+| V5 | `jverify-mutation` | 4층: base 테스트를 head 코드에서(M-0), 바뀐 줄의 gremlins 변이를 잡는지(M-1), base 테스트가 잡던 변이를 놓치지 않는지(M-4), 새 테스트가 base 코드에서 실패하는지(M-2) | 머지 대기 |
 | V6 | jverify-review | 7층: jreview 리뷰와 결함 재현 | 예정 |
 | V7 | jverify-acceptance | 수용 기준, 잠금, 항목 상태 | 예정 |
 | V8 | jverify-run | 등급에 따라 스킬을 묶어 돌리고 판정과 인계 문서를 만든다 | 예정 (V5 다음, 처음엔 V0~V5만) |
@@ -48,10 +48,11 @@ python3.12 -m unittest discover -s jun-harness/jverify/skills/jverify-intake/tes
 python3.12 -m unittest discover -s jun-harness/jverify/skills/jverify-grade/tests
 python3.12 -m unittest discover -s jun-harness/jverify/skills/jverify-tests/tests  # Go가 필요합니다
 python3.12 -m unittest discover -s jun-harness/jverify/skills/jverify-static/tests # Go와 gitleaks가 필요합니다
+python3.12 -m unittest discover -s jun-harness/jverify/skills/jverify-mutation/tests # Go와 gremlins가 필요합니다
 shellcheck -x -S style jun-harness/jverify/install.sh jun-harness/jverify/skills/jverify-static/scripts/update-vulndb.sh
 ```
 
 스킬마다 자기 테스트가 `skills/<스킬>/tests/`에 있습니다. 실제 저장소가 필요한 테스트는
 `testkit/`의 Go 픽스처(sessiond)와 심은 결함 사례(`testkit/cases/`)를 씁니다. 픽스처 저장소를
-만드는 테스트 도우미는 `testkit/repo.py`입니다. `gitread.py`, `globs.py`, `codemap.py`, `tree.py`는 쓰는 스킬마다 같은 사본을 두고,
+만드는 테스트 도우미는 `testkit/repo.py`입니다. `gitread.py`, `globs.py`, `codemap.py`, `tree.py`, `gotest.py`는 쓰는 스킬마다 같은 사본을 두고,
 사본이 같은지는 `tests/test_skills.py`가 봅니다.
