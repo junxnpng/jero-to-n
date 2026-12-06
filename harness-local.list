@@ -1,6 +1,0 @@
-# Folders directly under jun-harness/ that belong to this repo only (specs, designs and
-# plans of tools not built yet). One folder name per line.
-# They are not built into dist/ (tools/merge.py) and not mirrored from the vault relay
-# (sync-from-vault.sh): a sync neither writes nor deletes them. Read by tools/localdirs.py.
-jreview
-jverify
