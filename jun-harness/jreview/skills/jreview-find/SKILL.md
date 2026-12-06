@@ -69,7 +69,7 @@ Write `<run>/find-status.txt`, one line: `find: ok, <N> candidates` or
 `find: failed: <reason>`. Then print that line, the run folder path, the uncommitted-changes
 note of 2.4 if any, and the new candidates, one per line:
 `<id> <order_severity> <path>:<line> <claim>`, or "no candidates". Say that they are
-unverified; `/jreview-verify --run <run>` checks them once it exists.
+unverified; `/jreview-verify --run <run>` checks them.
 
 ## Default rules
 
