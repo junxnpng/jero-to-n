@@ -11,9 +11,11 @@ The file is a small YAML subset (the shape of the jflow engines file):
       verify: {model: opus}        # optional per-stage line; missing keys come from review
 
 Each role line is a flow mapping `{key: value, ...}` or a block of deeper `key: value`
-lines. Keys: `model` (required: opus, sonnet, haiku, fable), `effort` (optional: low, medium,
-high, xhigh, max; absent = the engine's default, nothing is passed), `engine` (optional; only
-`claude`). Other top-level keys and other roles are ignored.
+lines. `roles.review` is required; the stage lines (find, intent, verify) are optional, and
+every one present is checked whatever stage is asked. Keys: `model` (required in review:
+opus, sonnet, haiku, fable), `effort` (optional: low, medium, high, xhigh, max; absent = the
+engine's default, nothing is passed), `engine` (optional; only `claude`). Other top-level
+keys and other roles are ignored.
 
 Exit 0 and one line `<stage>: model <model>, effort <effort | default>`.
 Exit 1 and one line `settings <file>: <what is wrong>` when the file is missing, unreadable,
@@ -124,33 +126,38 @@ def parse(text):
     return fmt, roles
 
 
+def check_line(name, line):
+    for key in line:
+        if key not in ROLE_KEYS:
+            raise SettingsError("roles.%s: unknown key %s (keys: %s)" % (name, key, ", ".join(ROLE_KEYS)))
+    engine = line.get("engine", "claude")
+    if engine != "claude":
+        raise SettingsError("roles.%s: engine %s is not supported (only claude)" % (name, engine))
+    if "model" in line and line["model"] not in MODELS:
+        raise SettingsError("roles.%s: model %s is not one of %s" % (name, line["model"], ", ".join(MODELS)))
+    if "effort" in line and line["effort"] not in EFFORTS:
+        raise SettingsError("roles.%s: effort %s is not one of %s" % (name, line["effort"], ", ".join(EFFORTS)))
+
+
 def resolve(text, stage):
+    """Check the review line and every stage line present (so a file that passes for one stage
+    passes for all), then return (model, effort) of the stage."""
     fmt, roles = parse(text)
     if fmt is not None and fmt != "1":
         raise SettingsError("format %s is not supported (only 1)" % fmt)
     if roles is None:
         raise SettingsError("no roles: section")
-    if "review" not in roles and stage not in roles:
-        raise SettingsError("no roles.review line (nor roles.%s)" % stage)
+    if "review" not in roles:
+        raise SettingsError("no roles.review line")
+    if "model" not in roles["review"]:
+        raise SettingsError("no model in roles.review")
     merged = {}
+    for name in ("review",) + STAGES:
+        if name in roles:
+            check_line(name, roles[name])
     for name in ("review", stage):
-        line = roles.get(name, {})
-        for key in line:
-            if key not in ROLE_KEYS:
-                raise SettingsError("roles.%s: unknown key %s (keys: %s)" % (name, key, ", ".join(ROLE_KEYS)))
-        merged.update(line)
-    engine = merged.get("engine", "claude")
-    if engine != "claude":
-        raise SettingsError("engine %s is not supported (only claude)" % engine)
-    model = merged.get("model")
-    if model is None:
-        raise SettingsError("no model in roles.review (nor roles.%s)" % stage)
-    if model not in MODELS:
-        raise SettingsError("model %s is not one of %s" % (model, ", ".join(MODELS)))
-    effort = merged.get("effort", "default")
-    if effort != "default" and effort not in EFFORTS:
-        raise SettingsError("effort %s is not one of %s" % (effort, ", ".join(EFFORTS)))
-    return model, effort
+        merged.update(roles.get(name, {}))
+    return merged["model"], merged.get("effort", "default")
 
 
 def main(argv):
