@@ -10,7 +10,7 @@
 | V0 | `jverify-basics` | 검증의 기본: 완료의 정의, 순서, 금지 사항, 보고 형식 (md만) | 머지 대기 |
 | V1 | `jverify-intake` | 1층: diff로 테스트 삭제·skip·약화, 이유 없는 suppression, 설정 완화, 새 의존성을 잡는다 | 머지 대기 |
 | V2 | `jverify-grade` | 0층: diff로 위험 등급(green/yellow/red)과 다음에 돌릴 스킬 목록을 낸다 | 머지 대기 |
-| V3 | jverify-tests | 3층: base 대비 새 테스트 실패, 불안정한 테스트 | 예정 |
+| V3 | `jverify-tests` | 3층: 변경된 Go 패키지의 테스트를 head와 base에서 돌려 새 실패, 빌드 깨짐, 사라지거나 skip된 테스트, 불안정한 테스트만 낸다 | 머지 대기 |
 | V4 | jverify-static | 2층: 정적 검사기의 새 결과 | 예정 |
 | V5 | jverify-mutation | 4층: 테스트가 실패할 수 있는지 | 예정 |
 | V6 | jverify-review | 7층: jreview 리뷰와 결함 재현 | 예정 |
@@ -41,6 +41,7 @@ jun-harness/jverify/install.sh --remove                       # 설치한 링크
 python3.12 -m unittest discover -s jun-harness/jverify/tests                       # 설치와 스킬 모양
 python3.12 -m unittest discover -s jun-harness/jverify/skills/jverify-intake/tests # 스킬마다
 python3.12 -m unittest discover -s jun-harness/jverify/skills/jverify-grade/tests
+python3.12 -m unittest discover -s jun-harness/jverify/skills/jverify-tests/tests  # Go가 없으면 실제 실행 테스트는 skip
 shellcheck -x -S style jun-harness/jverify/install.sh
 ```
 
