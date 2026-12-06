@@ -11,7 +11,7 @@ the skills to run for it. It runs no code of the repository and needs no Go.
 
 ## Run
 
-Commit first: only committed changes are graded.
+Needs Python 3.11 or newer; an older one exits 3. Commit first: only committed changes are graded.
 
 ```bash
 python3 ~/.claude/skills/jverify-grade/scripts/grade.py [--base origin/main] [--min-grade yellow]

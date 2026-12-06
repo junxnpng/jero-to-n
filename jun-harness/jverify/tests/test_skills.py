@@ -1,5 +1,7 @@
 """Every skill folder follows the shape the plan sets (plan.md, chapters 2 and 6)."""
 import re
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -40,6 +42,16 @@ class Skills(unittest.TestCase):
             copies = {p.read_bytes() for p in ROOT.glob(f"skills/*/scripts/{name}")}
             with self.subTest(module=name):
                 self.assertEqual(len(copies), 1, f"copies of {name} differ")
+
+    def test_an_old_python_is_an_error_not_a_fail(self):
+        # The system python3 may be older than the skills need; exit 1 would read as "fail".
+        python = "/usr/bin/python3" if Path("/usr/bin/python3").exists() else sys.executable
+        for script in sorted(ROOT.glob("skills/*/scripts/*.py")):
+            if not script.read_text(encoding="utf-8").startswith("#!/usr/bin/env python3"):
+                continue
+            with self.subTest(script=script.name):
+                r = subprocess.run([python, str(script), "--help"], capture_output=True, text=True)
+                self.assertIn(r.returncode, (0, 3), r.stderr)
 
     def test_readme_lists_every_skill(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")

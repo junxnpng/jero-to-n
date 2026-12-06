@@ -7,8 +7,6 @@ import re
 import signal
 import subprocess
 
-TIMED_OUT = re.compile(r"panic: test timed out after")
-
 
 class GoMissing(Exception):
     pass
@@ -21,8 +19,7 @@ class Run:
         self.results = {}          # test id -> pass | fail | skip (the last result)
         self.packages = {}         # import path -> pass | fail | skip
         self.build_failed = set()  # import paths whose tests did not build
-        self.counts = {}           # top-level test id -> [runs, failed]
-        self.timed_out = set()     # import paths killed by -timeout
+        self.counts = {}           # top-level test id -> [runs that passed or failed, failed]
         self.events = 0
         self.output = []           # non-JSON lines and package output, for the log
 
@@ -58,8 +55,6 @@ def parse(text):
         run.events += 1
         test = ev.get("Test")
         if action == "output":
-            if TIMED_OUT.search(ev.get("Output", "")):
-                run.timed_out.add(pkg)
             if test is None:
                 run.output.append(ev.get("Output", "").rstrip("\n"))
             continue
@@ -70,7 +65,7 @@ def parse(text):
             elif action in ("pass", "fail", "skip"):
                 run.results[tid] = action
                 open_tests.pop(tid, None)
-                if "/" not in test:
+                if "/" not in test and action != "skip":     # a skip is not a run
                     c = run.counts.setdefault(tid, [0, 0])
                     c[0] += 1
                     c[1] += action == "fail"
@@ -106,7 +101,10 @@ def go_test(module_dir, packages, log, *, tmpdir, count=1, run_regex=None, timeo
     if run_regex:
         argv.append(f"-run={run_regex}")
     argv += packages
-    env = {**os.environ, "GOTOOLCHAIN": "local", "TMPDIR": tmpdir}   # never download another Go
+    # GOTOOLCHAIN=local: never download another Go. GOFLAGS and GOWORK of the caller would
+    # change what runs (-run, -tags, another workspace), so they are left out.
+    env = {k: v for k, v in os.environ.items() if k not in ("GOFLAGS", "GOWORK")}
+    env.update(GOTOOLCHAIN="local", TMPDIR=tmpdir)
     try:
         proc = subprocess.Popen(argv, cwd=module_dir, env=env, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, start_new_session=True)

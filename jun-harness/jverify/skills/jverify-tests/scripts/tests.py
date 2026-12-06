@@ -1,23 +1,27 @@
 #!/usr/bin/env python3
-"""jverify-tests: runs the Go tests of the changed packages on the head and on the
-merge-base, and reports only what the change made worse (layer 3).
+"""jverify-tests: runs the Go tests of the changed packages on the merge-base and on the
+head, and reports only what the change made worse (layer 3). Python 3.9 or newer.
 
 usage: tests.py [--repo DIR] [--base REF] [--head REF] [--all] [--reruns N]
                 [--timeout SECONDS] [--race] [--out DIR]
 
-Both commits are written out from git objects into temporary folders (no checkout, no
-.gitattributes), so uncommitted files are not tested. This runs the repository's tests:
-run it only on code you would run anyway.
+Each commit is written out of git objects into its own temporary folder (tree.py). The
+base runs first and its folder is removed before the head's code runs, so the head's
+tests cannot change the base's results. Uncommitted files are not tested. This runs the
+repository's tests as you: run it only on code you would run anyway.
 Exit codes: 0 pass, 1 fail, 2 unknown, 3 usage or git error.
 
 Checks (fail unless said otherwise):
-  T-build    a package's tests build on the base but not on the head
-  T-fail     a test fails on every run on the head and did not fail on the base;
-             a package fails (TestMain, init, a panic) when it did not on the base
-  T-set      a test that passed on the base is missing or skipped on the head
-  T-flaky    a failing test passes on a rerun, or a new test fails on one of its runs
-             -> unknown, and listed in needs_person
-Failures that the base has too are listed in needs_person, not failed.
+  T-build    a package's tests build on the base but not on the head, or go test runs on
+             the base and cannot run on the head
+  T-fail     a test fails on every run on the head and not on the base (new failing
+             subtests count too); a package fails with no failing test (TestMain, init,
+             a panic) when it did not on the base
+  T-set      a test or subtest that passed on the base is skipped on the head, or runs
+             under that name in no package of the head
+  T-flaky    a failing test passes on a rerun, or a new test fails on one of its runs or
+             cannot be rerun -> unknown, and listed in needs_person
+Failures and instability the base has too are listed in needs_person, not failed.
 """
 import argparse
 import json
@@ -29,229 +33,217 @@ import tempfile
 
 from gitread import Blobs, GitError, changed_files, git
 from gotest import GoMissing, go_test, run_regex, top
+from tree import Tree, TreeError, in_scope, owner
 
 SKILL = "jverify-tests"
 MAX_RERUN = 20
 SHOWN = 30
+WHOLE_WORKSPACE = ("go.work", "go.work.sum")
 
 
-class Tree:
-    """A commit written out into a folder, with the folders that hold Go files."""
+# --- what to run --------------------------------------------------------------------
 
-    def __init__(self, repo, sha, dest, blobs):
-        self.root, self.go_dirs, self.modules, self.skipped = dest, set(), {}, []
-        self.tmp = dest + "-tmp"
-        os.makedirs(self.tmp)
-        listing = git(repo, "ls-tree", "-r", "-z", "--full-tree", sha).split("\0")
-        for entry in filter(None, listing):
-            meta, path = entry.split("\t", 1)
-            mode, kind, obj = meta.split()
-            parts = path.split("/")
-            if kind != "blob" or any(p in ("", ".", "..", ".git") for p in parts):
-                self.skipped.append(path)     # submodules, and names git itself refuses
-                continue
-            target = os.path.join(dest, *parts)
-            os.makedirs(os.path.dirname(target), exist_ok=True)
-            data = blobs.data(obj) or b""
-            if mode == "120000":
-                os.symlink(os.fsdecode(data), target)
-            else:
-                with open(target, "wb") as f:
-                    f.write(data)
-                if mode == "100755":
-                    os.chmod(target, 0o755)
-            folder = os.path.dirname(path)
-            if path.endswith(".go"):
-                self.go_dirs.add(folder)
-            if parts[-1] == "go.mod":
-                for line in data.decode("utf-8", "replace").splitlines():
-                    if line.strip().startswith("module "):
-                        self.modules[folder] = line.split(None, 1)[1].strip().strip('"')
-
-    def module_of(self, folder):
-        roots = [m for m in self.modules if m == "" or folder == m or folder.startswith(m + "/")]
-        return max(roots, key=len) if roots else None
-
-
-def owner(path, tree):
-    """The package folder a changed file belongs to, or None: its own folder or the
-    nearest one above it that holds Go files (for test data and embedded files)."""
-    folder = os.path.dirname(path)
-    while True:
-        parts = folder.split("/")
-        if folder in tree.go_dirs and "testdata" not in parts and parts[0] != "vendor":
-            return folder
-        if not folder:
-            return None
-        folder = os.path.dirname(folder)
-
-
-def targets(changes, head_tree, all_packages):
-    """{module folder: [package patterns]} to run."""
-    out = {}
+def plan(changes, trees, all_packages):
+    """(package folders, module folders to run whole) for the change, from both trees."""
+    folders, whole = set(), set()
     for f in changes:
-        name = os.path.basename(f.path)
-        if all_packages or name in ("go.mod", "go.sum", "go.work", "go.work.sum"):
+        name, folder = os.path.basename(f.path), os.path.dirname(f.path) or "."
+        if all_packages or name in WHOLE_WORKSPACE:
+            for t in trees:
+                whole |= set(t.modules)
             continue
-        pkg = owner(f.path, head_tree)
-        mod = head_tree.module_of(pkg) if pkg is not None else None
-        if mod is not None:
-            rel = pkg[len(mod):].lstrip("/")
-            out.setdefault(mod, set()).add("./" + rel if rel else ".")
-    whole = all_packages or any(os.path.basename(f.path) in ("go.mod", "go.sum") for f in changes)
-    if whole:
-        for mod in head_tree.modules:
-            if all_packages or any(os.path.dirname(f.path) == mod for f in changes
-                                   if os.path.basename(f.path) in ("go.mod", "go.sum")):
-                out[mod] = {"./..."}
-    return {m: sorted(p) for m, p in sorted(out.items())}
+        if name in ("go.mod", "go.sum"):
+            whole.add(folder)
+            continue
+        if "vendor" in folder.split("/"):         # vendored code: the whole module
+            for t in trees:
+                mod = t.module_of(folder)
+                if mod is not None:
+                    whole.add(mod)
+        for t in trees:
+            pkg = owner(f.path, t)
+            if pkg is not None:
+                folders.add(pkg)
+    return folders, whole
 
 
-def exists(tree, mod, pattern):
-    if pattern == "./...":
-        return mod in tree.modules
-    rel = pattern.removeprefix(".").lstrip("/")
-    return "/".join(p for p in (mod, rel) if p) in tree.go_dirs
-
-
-class Merged:
-    """Runs of several modules seen as one."""
+class Side:
+    """The test results of one commit; test ids are `<package folder>:<Test>[/sub]`."""
 
     def __init__(self):
-        self.results, self.packages, self.build_failed, self.counts = {}, {}, set(), {}
-        self.errors = []
+        self.results, self.packages, self.counts = {}, {}, {}
+        self.build_failed, self.errors, self.stopped = set(), [], False
+        self.alone = set()         # packages that failed in a rerun with no failing test
 
-    def add(self, run, code, where):
+
+def _rel_folder(mod, pattern):
+    rel = pattern[2:] if pattern.startswith("./") else ""
+    return mod if not rel else rel if mod == "." else f"{mod}/{rel}"
+
+
+def run_side(tree, folders, whole, log, opts):
+    side, patterns = Side(), {}
+    for folder in sorted(folders):
+        target = tree.pattern(folder) if folder in tree.go_dirs and in_scope(folder) else None
+        if target:
+            patterns.setdefault(target[0], set()).add(target[1])
+    for mod in whole:
+        if mod in tree.modules:
+            patterns[mod] = {"./..."}
+    for mod, pats in sorted(patterns.items()):
+        run, code = go_test(os.path.join(tree.root, mod), sorted(pats), log, tmpdir=tree.tmp,
+                            timeout_s=opts.timeout, race=opts.race)
+        where = f"{mod} ({' '.join(sorted(pats))})"
         if code is None:
-            self.errors.append(f"{where}: go test ran past the time limit and was stopped")
+            side.stopped = True
+            side.errors.append(f"{where}: go test ran past the time limit and was stopped")
         elif run.events == 0 and code != 0:
-            self.errors.append(f"{where}: go test did not run (exit {code}): "
-                               + " | ".join(run.output[-3:]))
-        self.results.update(run.results)
-        self.packages.update(run.packages)
-        self.build_failed |= run.build_failed
-        for tid, c in run.counts.items():
-            self.counts[tid] = c
+            side.errors.append(f"{where}: go test did not run (exit {code}): " + " | ".join(run.output[-3:]))
 
-
-def run_side(tree, plan, log, opts):
-    side = Merged()
-    for mod, patterns in plan.items():
-        patterns = [p for p in patterns if exists(tree, mod, p)]
-        if patterns:
-            run, code = go_test(os.path.join(tree.root, mod), patterns, log, tmpdir=tree.tmp,
-                                timeout_s=opts.timeout, race=opts.race)
-            side.add(run, code, mod or ".")
+        def fold(tid):
+            pkg, _, name = tid.partition(":")
+            return f"{tree.folder_of(mod, pkg)}:{name}"
+        side.results.update({fold(t): r for t, r in run.results.items()})
+        side.counts.update({fold(t): c for t, c in run.counts.items()})
+        side.packages.update({tree.folder_of(mod, p): r for p, r in run.packages.items()})
+        side.build_failed |= {tree.folder_of(mod, p) for p in run.build_failed}
+        for pat in pats - {"./..."}:
+            if run.events and _rel_folder(mod, pat) not in side.packages:
+                side.errors.append(f"{_rel_folder(mod, pat)}: go test reported nothing for this package")
     return side
 
 
-def rerun(tree, test_ids, count, log, opts):
-    """{top-level id: (runs, failed)} of `count` more runs of each test."""
-    by_pkg = {}
+def rerun(tree, test_ids, count, log, opts, alone=None):
+    """{top-level id: (runs, failed)} of `count` more runs; tests that did not run again
+    are left out. Packages that fail in a rerun with no failing test go into `alone`."""
+    by_folder = {}
     for tid in test_ids:
-        pkg, _, name = tid.partition(":")
-        by_pkg.setdefault(pkg, []).append(name)
+        folder, _, name = tid.partition(":")
+        by_folder.setdefault(folder, []).append(name)
     out = {}
-    for pkg, names in by_pkg.items():
-        mod = next((m for m, path in tree.modules.items() if pkg == path or pkg.startswith(path + "/")), None)
-        if mod is None:
+    for folder, names in sorted(by_folder.items()):
+        target = tree.pattern(folder)
+        if target is None:
             continue
-        rel = pkg[len(tree.modules[mod]):].lstrip("/")
-        run, _code = go_test(os.path.join(tree.root, mod), ["./" + rel if rel else "."], log,
-                             tmpdir=tree.tmp, count=count, run_regex=run_regex(names),
-                             timeout_s=opts.timeout, race=opts.race)
-        for name in names:
-            runs, failed = run.counts.get(f"{pkg}:{name}", (0, 0))
-            out[f"{pkg}:{name}"] = (runs, failed) if runs else (count, count)   # did not start: failing
+        mod, pat = target
+        run, _code = go_test(os.path.join(tree.root, mod), [pat], log, tmpdir=tree.tmp, count=count,
+                             run_regex=run_regex(names), timeout_s=opts.timeout, race=opts.race)
+        for t, (runs, failed) in run.counts.items():
+            pkg, _, name = t.partition(":")
+            out[f"{tree.folder_of(mod, pkg)}:{name}"] = (runs, failed)
+        if alone is not None:
+            for pkg, r in run.packages.items():
+                if r == "fail" and pkg not in run.build_failed and \
+                        not any(t.startswith(pkg + ":") and v == "fail" for t, v in run.results.items()):
+                    alone.add(tree.folder_of(mod, pkg))
     return out
 
 
-def check(cid, items, why_fail, status="fail"):
+def settle(side, tree, log, opts):
+    """({top-level id: fail | flaky | unrun} of the side's failing tests, the reruns).
+    Packages that fail in a rerun with no failing test go into side.alone."""
+    failing = sorted({top(t) for t, r in side.results.items() if r == "fail"})
+    reruns = rerun(tree, failing[:MAX_RERUN], opts.reruns, log, opts, side.alone) \
+        if opts.reruns and failing else {}
+    state = {}
+    for tid in failing:
+        runs, failed = reruns.get(tid, (0, 0))
+        state[tid] = "unrun" if not runs else "flaky" if failed < runs else "fail"
+    return state, reruns
+
+
+# --- comparing ----------------------------------------------------------------------
+
+def check(cid, items, why, status="fail"):
     if items:
-        return {"id": cid, "status": status, "why": f"{why_fail} ({len(items)})", "evidence": items[:SHOWN]}
+        return {"id": cid, "status": status, "why": f"{why} ({len(items)})", "evidence": items[:SHOWN]}
     return {"id": cid, "status": "pass", "why": "nothing found", "evidence": []}
 
 
-def settle(side, tree, log, opts):
-    """{top-level id: fail | flaky} of the side's failing tests, by rerunning them."""
-    failing = sorted({top(t) for t, r in side.results.items() if r == "fail"})
-    reruns = rerun(tree, failing[:MAX_RERUN], opts.reruns, log, opts) if opts.reruns else {}
-    out = {}
-    for tid in failing:
+def _failures(head, base, head_state, base_state, reruns):
+    """(new failures, unstable on the head only, the base's own failures)"""
+    new_fail, flaky, old = [], [], []
+    for tid, hs in sorted(head_state.items()):
         runs, failed = reruns.get(tid, (0, 0))
-        out[tid] = "flaky" if runs and failed < runs else "fail"
-    return out, reruns, failing
-
-
-def compare(head, base, head_tree, base_tree, log, opts):
-    """(checks, needs_person, notes, counts)"""
-    person, notes = [], []
-    base_ok = not base.errors
-    # T-build
-    build = sorted(p for p in head.build_failed if p not in base.build_failed)
-    both = sorted(p for p in head.build_failed if p in base.build_failed)
-    # T-fail and T-flaky: failing top-level tests, rerun
-    head_state, reruns, failing = settle(head, head_tree, log, opts)
-    base_state = settle(base, base_tree, log, opts)[0] if base_ok else {}
-    new_fail, flaky, old_fail = [], [], []
-    for tid in failing:
-        runs, failed = reruns.get(tid, (0, 0))
-        if head_state[tid] == "flaky":
+        bs = base_state.get(tid)
+        if hs == "flaky":
             text = f"{tid}: failed, then passed {runs - failed} of {runs} reruns"
-            if tid in base_state:
-                old_fail.append(f"{text}; unstable on the base too")
+            if bs:
+                old.append(text + "; unstable or failing on the base too")
             else:
                 flaky.append(text)
-        elif base_state.get(tid) == "fail":
-            old_fail.append(tid)
+        elif bs == "fail":
+            subs = sorted(t for t, r in head.results.items() if r == "fail" and t != tid
+                          and top(t) == tid and base.results.get(t) != "fail")
+            new_fail += [f"{t}: a subtest that fails on the head and not on the base" for t in subs]
+            if not subs:
+                old.append(f"{tid}: fails on every run on the base too")
         else:
-            new_fail.append(tid + ("" if runs else " (not rerun: too many failing tests)"))
-    pkg_fail = sorted(p for p, r in head.packages.items() if r == "fail" and p not in head.build_failed
-                      and not any(t.startswith(p + ":") for t in failing))
-    for p in pkg_fail:
-        if base.packages.get(p) == "fail":
-            old_fail.append(f"{p} (package)")
+            new_fail.append(tid + ("" if runs else " (not rerun)"))
+    for pkg, r in sorted(head.packages.items()):
+        if r != "fail" or pkg in head.build_failed:
+            continue
+        mine = [t for t in head_state if t.startswith(pkg + ":")]
+        if mine and pkg not in head.alone:
+            continue                          # explained by its failing tests
+        if (base.packages.get(pkg) == "fail" and not mine) or pkg in base.alone:
+            old.append(f"{pkg}: the package fails on the base too")
         else:
-            new_fail.append(f"{p}: the package failed with no failing test (TestMain, init or a panic)")
-    # T-set
+            new_fail.append(f"{pkg}: the package failed with no failing test (TestMain, init or a panic)")
+    return new_fail, flaky, old
+
+
+def _set_changes(head, base, base_state):
+    """Tests that passed on the base and are skipped, or gone, on the head."""
     missing, skipped = [], []
-    if base_ok:
-        for tid, r in sorted(base.results.items()):
-            pkg = tid.partition(":")[0]
-            ran_on_base = r == "pass" or base_state.get(top(tid)) == "flaky"
-            if not ran_on_base or pkg not in head.packages or pkg in head.build_failed:
-                continue
-            if head.results.get(tid) == "skip":
-                skipped.append(f"{tid}: passed on the base, skipped on the head")
-            elif tid == top(tid) and tid not in head.results:
-                missing.append(f"{tid}: passed on the base, did not run on the head")
-    # new tests: run more times to see whether they are stable
-    new = sorted(t for t in head.counts if t not in base.counts and head.results.get(t) == "pass")
-    if new and opts.reruns and base_ok:
-        for tid, (runs, failed) in rerun(head_tree, new[:MAX_RERUN], opts.reruns, log, opts).items():
-            if failed:
-                flaky.append(f"{tid}: a new test that failed {failed} of {runs} reruns")
-    checks = [check("T-build", build, "tests no longer build"),
+    head_names = {t.partition(":")[2] for t in head.results}
+    for tid, r in sorted(base.results.items()):
+        folder, _, name = tid.partition(":")
+        if not (r == "pass" or base_state.get(top(tid)) == "flaky") or folder in head.build_failed:
+            continue
+        if head.results.get(tid) == "skip":
+            skipped.append(f"{tid}: passed on the base, skipped on the head")
+        elif tid not in head.results and name not in head_names \
+                and (tid == top(tid) or top(tid) in head.results):
+            missing.append(f"{tid}: passed on the base, did not run on the head")
+    return missing + skipped
+
+
+def compare(head, base, head_state, base_state, reruns, new_reruns, new, notes):
+    """(checks, needs_person)"""
+    build = sorted(p for p in head.build_failed if p not in base.build_failed)
+    both = sorted(p for p in head.build_failed if p in base.build_failed)
+    if head.errors and not base.errors and not head.stopped:
+        build += head.errors
+    new_fail, flaky, old = _failures(head, base, head_state, base_state, reruns)
+    for tid in new:
+        if tid not in new_reruns:
+            flaky.append(f"{tid}: a new test that could not be run again")
+        elif new_reruns[tid][1]:
+            flaky.append(f"{tid}: a new test that failed {new_reruns[tid][1]} of {new_reruns[tid][0]} reruns")
+    checks = [check("T-build", build, "tests no longer build or run"),
               check("T-fail", new_fail, "tests fail on the head and not on the base"),
-              check("T-set", missing + skipped, "tests that ran on the base do not run on the head"),
+              check("T-set", _set_changes(head, base, base_state),
+                    "tests that ran on the base do not run on the head"),
               check("T-flaky", flaky, "tests whose result changes from run to run", status="unknown")]
-    if not base_ok:
-        checks[2] = {"id": "T-set", "status": "unknown", "why": "the base's tests could not run",
-                     "evidence": base.errors[:3]}
-    person += [{"rule": "T-flaky", "evidence": e, "why": "an unstable test hides real failures"}
-               for e in flaky]
-    person += [{"rule": "T-fail", "evidence": t, "why": "fails on the base too; not caused by this change"}
-               for t in old_fail]
-    if both:
+    if both and not build:
         checks[0] = {"id": "T-build", "status": "unknown", "why": "tests do not build on the base either",
                      "evidence": both[:SHOWN]}
-    if len(failing) > MAX_RERUN:
-        notes.append(f"{len(failing)} failing tests; only the first {MAX_RERUN} were rerun")
-    counts = {"head_tests": sum(r != "skip" for r in head.results.values()),
-              "head_failed": len(failing), "head_skipped": sum(r == "skip" for r in head.results.values()),
-              "base_tests": sum(r != "skip" for r in base.results.values()), "new_tests": len(new)}
-    return checks, person, notes, counts
+    if base.errors and checks[2]["status"] == "pass":
+        checks[2] = {"id": "T-set", "status": "unknown", "why": "the base's tests could not all run",
+                     "evidence": base.errors[:3]}
+    if (head.stopped or (head.errors and base.errors)) and checks[1]["status"] == "pass":
+        checks[1] = {"id": "T-fail", "status": "unknown", "why": "the head's tests did not all run",
+                     "evidence": head.errors[:3]}
+    if len(head_state) > MAX_RERUN:
+        notes.append(f"{len(head_state)} failing tests; only the first {MAX_RERUN} were rerun")
+    person = [{"rule": "T-flaky", "evidence": e, "why": "an unstable test hides real failures"} for e in flaky]
+    person += [{"rule": "T-fail", "evidence": e, "why": "the base has this too; not caused by this change"}
+               for e in old]
+    return checks, person
 
+
+# --- a run --------------------------------------------------------------------------
 
 def run(repo, base_ref, head_ref, opts, folder):
     head = git(repo, "rev-parse", "--verify", f"{head_ref}^{{commit}}").strip()
@@ -259,49 +251,67 @@ def run(repo, base_ref, head_ref, opts, folder):
     base = git(repo, "merge-base", base_tip, head).strip()
     result = {"schema": 1, "skill": SKILL, "head": head, "base": base, "base_ref": base_ref,
               "base_tip": base_tip, "status": "pass", "checks": [], "needs_person": [], "notes": [],
-              "packages": {}, "counts": {}}
+              "packages": [], "counts": {}}
+    notes = result["notes"]
     if head_ref == "HEAD" and git(repo, "status", "--porcelain", "--untracked-files=normal").strip():
-        result["notes"].append("uncommitted or untracked files are not tested: commit them and run again")
+        notes.append("uncommitted or untracked files are not tested: commit them and run again")
     os.makedirs(folder, exist_ok=True)
     log = os.path.join(folder, "test.log")
     open(log, "w", encoding="utf-8").close()
-    work = tempfile.mkdtemp(prefix="jverify-tests-")
-    blobs = Blobs(repo)
+    blobs, work = Blobs(repo), []
     try:
         changes = changed_files(repo, base, head, blobs)
-        head_tree = Tree(repo, head, os.path.join(work, "head"), blobs)
-        plan = targets(changes, head_tree, opts.all)
-        result["packages"] = plan
         if not changes:
             return _unknown(result, "the change is empty: head is on the base branch; check --base")
-        if not plan:
-            result["notes"].append("no Go package is touched by the change; no test was run")
-            result["checks"] = [{"id": "T-run", "status": "pass", "why": "nothing to run", "evidence": []}]
-            return result
-        base_tree = Tree(repo, base, os.path.join(work, "base"), blobs)
+        work.append(tempfile.mkdtemp(prefix="jverify-tests-"))
+        base_tree = Tree(repo, base, os.path.join(work[-1], "tree"), blobs)
+        work.append(tempfile.mkdtemp(prefix="jverify-tests-"))
+        head_tree = Tree(repo, head, os.path.join(work[-1], "tree"), blobs)
         blobs.close()
         blobs = None
-        head_run = run_side(head_tree, plan, log, opts)
-        if head_run.errors:
-            return _unknown(result, *head_run.errors)
-        base_run = run_side(base_tree, plan, log, opts)
-        checks, person, notes, counts = compare(head_run, base_run, head_tree, base_tree, log, opts)
-        result.update(checks=checks, needs_person=person, counts=counts)
-        result["notes"] += notes + [f"base: {e}" for e in base_run.errors]
+        folders, whole = plan(changes, (base_tree, head_tree), opts.all)
+        result["packages"] = sorted(folders) + [f"{m}/..." for m in sorted(whole)]
+        if not folders and not whole:
+            if any(f.path.endswith(".go") for f in changes):
+                return _unknown(result, "Go files changed, but no package with a go.mod above it was found")
+            notes.append("no Go package is touched by the change; no test was run")
+            result["checks"] = [{"id": "T-run", "status": "pass", "why": "nothing to run", "evidence": []}]
+            return result
+        # The base first; its folder goes before the head's code runs.
+        base_side = run_side(base_tree, folders, whole, log, opts)
+        base_state = settle(base_side, base_tree, log, opts)[0]
+        _remove(work[0])
+        head_side = run_side(head_tree, folders, whole, log, opts)
+        head_state, reruns = settle(head_side, head_tree, log, opts)
+        new = sorted(t for t in head_side.counts if t not in base_side.counts
+                     and head_side.results.get(t) == "pass")[:MAX_RERUN]
+        if not (opts.reruns and not base_side.errors):
+            new = []
+        new_reruns = rerun(head_tree, new, opts.reruns, log, opts) if new else {}
+        checks, person = compare(head_side, base_side, head_state, base_state, reruns, new_reruns, new, notes)
+        notes += [f"base: {e}" for e in base_side.errors]
         if head_tree.skipped:
-            result["notes"].append(f"not written out (submodules and the like): {head_tree.skipped[:5]}")
+            notes.append(f"not written out (submodules and the like): {head_tree.skipped[:5]}")
+        result.update(checks=checks, needs_person=person, counts={
+            "head_tests": sum(r != "skip" for r in head_side.results.values()),
+            "head_failed": len(head_state),
+            "head_skipped": sum(r == "skip" for r in head_side.results.values()),
+            "base_tests": sum(r != "skip" for r in base_side.results.values()), "new_tests": len(new)})
         statuses = {c["status"] for c in checks}
         result["status"] = "fail" if "fail" in statuses else "unknown" if "unknown" in statuses else "pass"
-        if counts["head_tests"] == 0 and result["status"] == "pass":
+        if result["counts"]["head_tests"] == 0 and result["status"] == "pass":
             result["status"] = "unknown"
-            result["notes"].append("no test ran in the changed packages")
+            notes.append("no test ran in the changed packages")
         return result
     except GoMissing as e:
         return _unknown(result, str(e))
+    except TreeError as e:
+        return _unknown(result, f"cannot write the commit out: {e}")
     finally:
         if blobs is not None:
             blobs.close()
-        _remove(work)
+        for path in work:
+            _remove(path)
 
 
 def _unknown(result, *why):
@@ -311,21 +321,21 @@ def _unknown(result, *why):
 
 
 def _remove(path):
-    """Remove the temporary folder this run made, also files the tests made read-only."""
+    """Remove a temporary folder this run made, also files the tests made read-only."""
     def retry(func, p, _exc):
         os.chmod(os.path.dirname(p), stat.S_IRWXU)
         if not os.path.islink(p):
             os.chmod(p, stat.S_IRWXU)
         func(p)
     if os.path.isdir(path) and os.path.basename(path).startswith("jverify-tests-"):
-        shutil.rmtree(path, onexc=retry)
+        shutil.rmtree(path, onerror=retry)
 
 
 # --- command line -------------------------------------------------------------------
 
 def default_base(repo):
     ref = git(repo, "symbolic-ref", "-q", "refs/remotes/origin/HEAD", ok=(0, 1)).strip()
-    return ref.removeprefix("refs/remotes/") if ref else "main"
+    return ref[len("refs/remotes/"):] if ref.startswith("refs/remotes/") else "main"
 
 
 def out_dir(repo, head):
