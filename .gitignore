@@ -11,3 +11,6 @@ __pycache__/
 /dist.replaced-*/
 # jreview behaviour runs (tests/run.sh)
 /jun-harness/jreview/tests/runs/
+# feature-folder layout (scripts/install.sh)
+/research/
+/dist.next/
