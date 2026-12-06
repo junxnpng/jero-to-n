@@ -163,6 +163,15 @@ PR 하나가 한 단계다. 머지되면 그 스킬은 바로 쓸 수 있다. V0
 - **옮길 출처:** `review.py`의 재현 부분, `findings.py`, `claims.py`(인용 확인).
 - **빼는 것:** `agents/jverify-intent-reviewer.md`는 jreview와 겹치므로 jreview를 쓴다.
 - **테스트:** 가짜 리뷰어(`fake_reviewer.py`)로 CLI 테스트.
+- **구현에서 정한 것(2026-12-07):**
+  - jreview는 모든 finding을 `repro: null`로 쓴다. 재현 테스트를 쓰는 단계까지 포함하기로 하고
+    (사용자 결정), 둘로 나눈다. V6a: `review.py`가 jreview 실행 폴더(`--run`, 없으면 이 head와
+    merge base의 가장 최근 `.jreview/` 폴더)를 읽어 각 finding의 repro(`findings.json`의 `repro`,
+    없으면 `<run>/repros/<id>.json`)를 돌린다. V6b: 구현하지 않은 서브에이전트가 finding마다
+    `repros/<id>.json`을 쓰는 단계와 그 프롬프트.
+  - Go 테스트 repro만 돌린다. head에서 실패하면 base에서도 돌리고, base에서도 실패하면 이 변경이
+    만든 결함이 아니므로 사람 확인이다. 명령 repro(`kind: cmd`)는 돌리지 않고 사람 확인으로 넘긴다.
+  - 가짜 리뷰어 대신 테스트가 jreview 실행 폴더를 직접 만든다. 스크립트는 리뷰를 하지 않는다.
 
 ### V7a, V7b jverify-acceptance
 
