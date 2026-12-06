@@ -50,7 +50,7 @@ the run folder and `<repo>`.
 3. Write its reply to `<run>/candidates/find.txt` word for word. Then, in every case,
    `git worktree remove --force <worktree>` and `git worktree prune`.
 4. The subagent failed, or its reply has no JSON list block that parses, or a row lacks
-   `path`, `line` or `claim`: find failed. Change nothing in `candidates.json`; go to step 6.
+   `path`, `line` or `claim`, or its last line is not `role-read: find`: find failed. Change nothing in `candidates.json`; go to step 6.
 
 ## 5. Append to `candidates.json`
 
