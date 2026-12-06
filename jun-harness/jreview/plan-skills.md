@@ -142,10 +142,18 @@ Split (decided after PR 4) into three pull requests, in this order: **5b** tiers
   dropped, severities mapped), `security-review`, `codex review` read-only. A source that is
   missing or fails is listed in `report.md` as "not run" with its install line; the review goes
   on.
-- `jreview` decides the tier from changed paths and size (v1 `references/tiers.md`, cut to the
-  rule table) and calls `jreview-sources` for yellow and red.
+- 5b (built, see `impl-notes-skills-5b.md`; decided 2026-12-06: no tier rule of jreview's
+  own): `jreview` gets the grade (green, yellow, red) from jverify's `jverify-grade` skill,
+  called by name through the Skill tool after find with `--base <merge base> --head <head>` of
+  the run; it runs only `grade.py`. `jreview` passes `--grade <grade> (<why>)` to verify, which
+  writes the `grade:` line of `report.md`; the final message shows it. Not installed, empty
+  change or a `grade.py` error (such as Python older than 3.11): `grade: not graded (<reason>)`,
+  and the review goes on. Nothing uses the grade yet.
+- 5a-1: `jreview` calls `jreview-sources` for yellow and red.
 - Tests: the fake `codex` from `tests/fake-codex`; a missing source; the `yellow` and `red`
   scratch branches.
+  5b: `tests/run.sh jreview` checks the `grade:` line (green or not graded on `bug` and
+  `clean`).
 - Usable after merge: risky changes get the extra reviewers.
 
 ### Step 6. Settings and re-review
