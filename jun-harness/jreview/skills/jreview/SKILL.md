@@ -14,7 +14,7 @@ given.
    `main`); `--settings <file>` (model and effort of the subagents). Text after
    `intent:` or `criteria:` is the intent and the acceptance criteria (text or file paths),
    passed on unchanged in step 4. `<opts>` = `--deadline <date +%s now, plus 600>` (the time
-   limit of the whole run), then `--settings <file as an absolute path>` when given.
+   limit of the whole run, fixed), then `--settings <file as an absolute path>` when given.
 2. Call the Skill tool with skill `jreview-find` and args `<base> <opts>`. Follow its steps to
    the end of its message, then come back here. If the Skill tool has no such skill, say
    "jreview needs jreview-find and jreview-verify: install.sh --apply jreview-find
@@ -34,4 +34,5 @@ given.
    not reviewed) and, when step 4 ran, the line of `<run>/intent-status.txt` (or "intent not
    checked"). Then copy word for word the lines of `<run>/report.md` before its `## Dropped` line (or "no report.md":
    verify stopped; give its reason), then the paths of `<run>/findings.json` and
-   `<run>/report.md`, writing "(not written)" after each that does not exist.
+   `<run>/report.md`, writing "(not written)" after each that does not exist. With `time limit:
+   reached`, end with verify's time-limit line (never suggest verifying this folder again).

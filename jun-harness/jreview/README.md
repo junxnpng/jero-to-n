@@ -75,11 +75,16 @@ plus 600) and passes `--deadline <unix seconds>` to find, intent and verify. Eac
 the clock before it starts a subagent (find, intent, each batch of up to 5 verifiers). Past the
 deadline it starts none: find or intent fails with `time limit` (a failed find stops the
 review), and verify marks every candidate not yet sent `dropped:not-verified`, so the status
-is `incomplete`. `report.md` has the line `time limit: none | not reached | reached`. What it
-cannot do: a subagent that is running is not stopped (a foreground Agent call cannot be
-interrupted by the session), so a run can exceed 600 s by the length of the stage or verifier
-batch running at the deadline; and the check is a step the session follows, not a timer. The
-standalone skills have no limit unless `--deadline` is given.
+is `incomplete`; when no verifier was started at all, the status is `failed` and there is no
+`findings.json`, as when every verifier fails. `report.md` has the line `time limit: none |
+not reached | reached` (`none`: no `--deadline`; `reached`: a candidate was not sent because of
+it; `not reached` does not mean the run took under 600 s). What it cannot do: a subagent that
+is running is not stopped (a foreground Agent call cannot be interrupted by the session), so a
+run can exceed 600 s by the length of the stage or verifier batch running at the deadline;
+and the check is a step the session follows, not a timer. The 600 s are fixed (no option), and
+a run folder cut by the limit cannot be continued (verify says "already verified"): start a
+new run, or run the stages by hand without `--deadline`. The standalone skills have no limit
+unless `--deadline` is given.
 
 Install one skill at a time (dry run first; nothing is installed unless named):
 
