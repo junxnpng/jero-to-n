@@ -159,6 +159,25 @@ if [ "$RC" -eq 0 ] && [ ! -e skill/spec-interview/SKILL.md ] && [ -f skill/spec-
   && has "ignored files kept in skill/spec-interview"; then ok "$n"; else no "$n"; fi
 commit_all "spec-interview deleted"
 
+n="the same delete again with only ignored files left: nothing to do, no conflict"
+run "${R[@]}" --apply
+if [ "$RC" -eq 0 ] && has "receive: nothing to do" && ! has "changed on both sides"; then ok "$n"; else no "$n"; fi
+
+n="a conflict shows source files only: B's ignored files and junk in C stay out of the output"
+mkdir -p skill/unslop/.venv "$A/skill/unslop/__pycache__"
+echo "LOCAL-ONLY-VALUE" > skill/unslop/.venv/token
+echo "junk" > "$A/skill/unslop/__pycache__/a.pyc"
+echo "B changes unslop again" >> skill/unslop/SKILL.md
+commit_all "B changes unslop again"
+echo "A changes unslop again" >> "$A/skill/unslop/SKILL.md"
+make_c --base "skill/unslop=$(bases_of skill/unslop)" skill/unslop
+run "${R[@]}" --apply
+if [ "$RC" -eq 1 ] && has "stop: skill/unslop changed on both sides" && has "+A changes unslop again" \
+  && ! has "LOCAL-ONLY-VALUE" && ! has ".venv" && ! has "stray"; then ok "$n"; else no "$n"; fi
+run "${R[@]}" --apply --keep skill/unslop
+rm -rf skill/unslop/.venv "$A/skill/unslop/__pycache__"
+commit_all "keep unslop"
+
 # --- stops: exit 1, repo and git state unchanged -----------------------------------------
 stop_case() {  # $1 = name, $2 = text the output must hold; C is set up
   local before

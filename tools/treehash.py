@@ -73,13 +73,20 @@ def tree_of_folder(folder):
 
 
 def tree_of_feature(repo, name):
-    """Tree of repo/name over the files git would commit, or None if there is no folder."""
+    """Tree of repo/name over the files git would commit.
+
+    None when there is no folder, or when the folder holds no source files (only ignored
+    leftovers such as __pycache__ or .venv): such a folder counts as absent.
+    """
     folder = Path(repo) / name
     if not folder.exists() and not folder.is_symlink():
         return None
     if folder.is_symlink() or not folder.is_dir():
         raise TreeError(f"{folder}: not a folder")
-    return tree_of_lines(file_lines(folder, features.source_files(repo, name)))
+    files = features.source_files(repo, name)
+    if not files:
+        return None
+    return tree_of_lines(file_lines(folder, files))
 
 
 def main(argv):

@@ -37,6 +37,7 @@ from pathlib import Path
 
 import distctl  # entry_kind, scan, _exchange; the module itself is not changed
 import features
+import secretscan
 import settings_merge
 
 MARK = "# made by scripts/install.sh v1"
@@ -62,6 +63,18 @@ class Plan:
 
 def _digest(lines):
     return hashlib.sha256(("\n".join(lines) + "\n").encode("utf-8")).hexdigest()
+
+
+def masked(lines):
+    """Yield diff lines with any line that looks like a secret replaced by a note."""
+    try:
+        guard = secretscan._guard()
+    except secretscan.ScanError as e:
+        yield f"(diff not shown: {e})"
+        return
+    for line in lines:
+        kinds = guard.findings(line, os.environ)
+        yield f"{line[:1]}<line hidden: looks like {', '.join(kinds)}>" if kinds else line
 
 
 def _real(p):
@@ -526,6 +539,8 @@ def main(argv):
     dist = os.path.abspath(a.dist)
     if a.link:
         a.link = os.path.abspath(a.link)
+        if os.path.isdir(os.path.dirname(a.link)):
+            a.link = os.path.join(_real(os.path.dirname(a.link)), os.path.basename(a.link))
     plan = Plan()
     if not os.path.isdir(os.path.dirname(dist)):
         plan.stop(f"{os.path.dirname(dist)}: no such folder (the parent of --dist)", "create it, or give another --dist")
@@ -563,8 +578,8 @@ def main(argv):
                 print(f"  (.claude/{k} was changed by a tool; a copy is kept before it is rewritten)")
                 old = (Path(dist) / ".claude" / k).read_text(encoding="utf-8", errors="replace").splitlines()
                 new = entries[k][1].splitlines() if k in entries else []
-                for line in difflib.unified_diff(old, new, f"dist/.claude/{k} (now)", f"dist/.claude/{k} (new)",
-                                                 lineterm=""):
+                for line in masked(difflib.unified_diff(old, new, f"dist/.claude/{k} (now)",
+                                                        f"dist/.claude/{k} (new)", lineterm="")):
                     print("  " + line)
         if not dist_changes and not plan.stops:
             print("dist: up to date")
