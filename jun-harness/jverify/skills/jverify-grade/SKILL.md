@@ -5,13 +5,13 @@ description: Grades how risky a committed change is (green, yellow or red) from 
 
 # jverify-grade
 
-Layer 0 of jverify. It reads the diff between the merge-base and the head and gives the
-change a grade. The grade says how much checking the change needs, and `recommended` lists
-the skills to run for it. It runs no code of the repository and needs no Go.
+Layer 0 of jverify. It grades the diff between the merge-base and the head: how much checking
+the change needs, and in `recommended` the skills to run. It runs no repository code and needs no Go.
 
 ## Run
 
-Needs Python 3.11 or newer; an older one exits 3. Commit first: only committed changes are graded.
+Commit first: only committed changes are graded. An older `python3` than 3.11 reruns the
+script with `python3.13`, `python3.12` or `python3.11` from PATH; with none, exit 3.
 
 ```bash
 python3 ~/.claude/skills/jverify-grade/scripts/grade.py [--base origin/main] [--min-grade yellow]
