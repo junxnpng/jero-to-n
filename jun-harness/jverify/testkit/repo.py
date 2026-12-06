@@ -1,13 +1,15 @@
 """A clone of a fixture's remote for the skills' tests: each change is a new branch."""
+import importlib.util
 import os
 import subprocess
 import tempfile
 import tomllib
 from pathlib import Path
 
-import build
-
 HERE = Path(__file__).resolve().parent
+_spec = importlib.util.spec_from_file_location("jverify_testkit_build", HERE / "build.py")
+build = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(build)
 GIT_ENV = {"GIT_AUTHOR_NAME": "T", "GIT_AUTHOR_EMAIL": "t@example.test", "GIT_COMMITTER_NAME": "T",
            "GIT_COMMITTER_EMAIL": "t@example.test", "GIT_CONFIG_GLOBAL": os.devnull,
            "GIT_CONFIG_NOSYSTEM": "1"}

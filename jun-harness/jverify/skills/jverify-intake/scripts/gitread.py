@@ -30,20 +30,27 @@ class Blobs:
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         self.cache = {}
 
+    def data(self, name):
+        """The blob's bytes, not kept in the cache; None when there is no such object or
+        it is not a blob."""
+        if name is None or name == NULL:
+            return None
+        self.proc.stdin.write(name.encode("utf-8", errors="surrogateescape") + b"\n")
+        self.proc.stdin.flush()
+        header = self.proc.stdout.readline().decode(errors="replace").split()
+        if len(header) != 3:
+            return None                       # "<name> missing" and the like
+        body = self.proc.stdout.read(int(header[2]))
+        self.proc.stdout.read(1)              # the newline after the contents
+        return body if header[1] == "blob" else None
+
     def text(self, name):
         """The object's text, or None when there is no such object or it is not a blob."""
         if name is None or name == NULL:
             return None
         if name not in self.cache:
-            self.proc.stdin.write(name.encode("utf-8", errors="surrogateescape") + b"\n")
-            self.proc.stdin.flush()
-            header = self.proc.stdout.readline().decode(errors="replace").split()
-            if len(header) != 3:
-                self.cache[name] = None       # "<name> missing" and the like
-            else:
-                body = self.proc.stdout.read(int(header[2]))
-                self.proc.stdout.read(1)      # the newline after the contents
-                self.cache[name] = body.decode("utf-8", errors="replace") if header[1] == "blob" else None
+            body = self.data(name)
+            self.cache[name] = None if body is None else body.decode("utf-8", errors="replace")
         return self.cache[name]
 
     def close(self):
