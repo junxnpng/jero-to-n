@@ -139,6 +139,7 @@ def _existing_functions(f, lang, fails, person):
         old = {n for n, _a, _b in functions(f.before, lang)}
         ranges = functions(f.after, lang)
         old_scopes = scopes(f.before, lang)
+        new_scopes = scopes(f.after, lang) - old_scopes
     except Unparsable as e:
         fails.append((ev(f), f"test file does not parse, so its changes cannot be placed: {e}"))
         return
@@ -147,8 +148,10 @@ def _existing_functions(f, lang, fails, person):
     old_short = {n.rsplit(".", 1)[-1] for n in old}       # what a bare rebinding line can name
 
     def existing(fn):
+        # A scope this file did not add is taken as existing: a Go method's type may be
+        # declared in another file of the package.
         scope, _dot, short = fn.rpartition(".")
-        return fn in old or (short in old_short and scope in old_scopes)
+        return fn in old or (short in old_short and scope != "" and scope not in new_scopes)
 
     gone = sorted(old - {fn for fn, _a, _b in ranges})
     if gone:

@@ -561,6 +561,36 @@ class SameNames(unittest.TestCase):
         self.repo.change({TOKEN_TEST: base.replace("\treturn 1\n", "\treturn 0\n\treturn 1\n")}, parent=parent)
         self.assertEqual(status(self.repo.intake()[1], "I-1"), "fail")
 
+    # Found by the second fresh review: each passed before its fix.
+    SHARED = "\ntype baseSuite struct{}\n\nfunc (s *baseSuite) Shared() int {\n\treturn 1\n}\n"
+    OVERRIDE = "\nfunc (s *xSuite) Shared() int {\n\treturn 0\n}\n"
+
+    def test_an_override_on_a_type_declared_in_another_file_fails(self):
+        base = self.repo.read(TOKEN_TEST) + self.SHARED
+        other = "internal/auth/other_test.go"
+        parent = self.on_base({TOKEN_TEST: base, other: "package auth\n\ntype xSuite struct{ baseSuite }\n"})
+        self.repo.change({TOKEN_TEST: base + self.OVERRIDE}, parent=parent)
+        self.assertEqual(status(self.repo.intake()[1], "I-1"), "fail")
+
+    def test_an_override_on_a_type_in_a_commented_group_fails(self):
+        base = self.repo.read(TOKEN_TEST) + self.SHARED + "\ntype ( // suites\n\txSuite struct{ baseSuite }\n)\n"
+        parent = self.on_base({TOKEN_TEST: base})
+        self.repo.change({TOKEN_TEST: base + self.OVERRIDE}, parent=parent)
+        self.assertEqual(status(self.repo.intake()[1], "I-1"), "fail")
+
+    def test_a_new_type_in_a_commented_group_may_reuse_a_method_name(self):
+        base = self.repo.read(TOKEN_TEST) + self.SHARED
+        parent = self.on_base({TOKEN_TEST: base})
+        new = "\ntype ( // more suites\n\tySuite struct{}\n)\n\nfunc (s *ySuite) Shared() int {\n\treturn 2\n}\n"
+        self.repo.change({TOKEN_TEST: base + new}, parent=parent)
+        self.assertEqual(status(self.repo.intake()[1], "I-1"), "pass")
+
+    def test_lines_added_to_a_go_method_with_a_comment_in_its_receiver_fail(self):
+        base = self.repo.read(TOKEN_TEST) + "\ntype pt struct{}\n\nfunc (/* r */ s *pt) Check() int {\n\treturn 1\n}\n"
+        parent = self.on_base({TOKEN_TEST: base})
+        self.repo.change({TOKEN_TEST: base.replace("\treturn 1\n", "\treturn 0\n\treturn 1\n")}, parent=parent)
+        self.assertEqual(status(self.repo.intake()[1], "I-1"), "fail")
+
 
 class Parsing(unittest.TestCase):
     def test_line_changes(self):
@@ -585,7 +615,7 @@ class Parsing(unittest.TestCase):
     def test_scopes_are_types_classes_and_functions(self):
         go = ("package x\n\ntype A struct{}\n\ntype (\n\tB struct{}\n\tC = A\n)\n\nvar v = 1\n\n"
               "func (s (*D)) M() {}\n\nfunc F() {}\n")
-        self.assertEqual(codemap.scopes(go, "go"), {"A", "B", "C", "D"})
+        self.assertEqual(codemap.scopes(go, "go"), {"A", "B", "C"})     # declared here; D is not
         self.assertEqual([n for n, _a, _b in codemap.functions(go, "go")], ["D.M", "F"])
         py = "class A:\n    def f(self):\n        def g():\n            pass\n\n\ndef h():\n    pass\n"
         self.assertEqual(codemap.scopes(py, "python"), {"A", "A.f", "A.f.g", "h"})
