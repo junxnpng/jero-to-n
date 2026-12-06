@@ -10,7 +10,8 @@
 # Per-machine settings values (such as model) do not belong here: pass them with
 # scripts/install.sh --machine-settings FILE.
 harness/core
-# jflow and jreview move to the new layout in restructure pull request 2.
+harness/jflow
+# jreview moves to the new layout in restructure pull request 2.
 skill/making-slides
 skill/outlining-talks
 skill/drawing-diagrams
