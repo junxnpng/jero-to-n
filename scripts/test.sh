@@ -11,7 +11,10 @@
 # secret scan over harness/ skill/ upstream/, tests/test_tools.py, tests/test_install.sh,
 # test_receive.sh, test_offer.sh, and during the move (restructure pull requests 1-2)
 # tests/test_migration.sh and the old tests/test_build_link.sh and tests/test_setup.sh.
-# A feature test exits 0 (pass), 77 (skipped, with a reason) or anything else (fail).
+# A feature test exits 0 (pass), 77 (skipped, with a reason) or anything else (fail). A
+# test that passes may print "known failure: <test> (<why>)" lines for tests it lists as
+# failing on purpose (pre-existing, not fixed here); they are printed and counted in the
+# summary, never dropped.
 # Exit codes: 0 nothing failed, 1 something failed, 2 usage.
 set -euo pipefail
 
@@ -43,7 +46,7 @@ esac
 export JERO_OS="$OS"
 cd "$REPO"
 
-passed=0 failed=0 skipped=0 FAILED=()
+passed=0 failed=0 skipped=0 known=0 FAILED=() KNOWN=()
 LOG="$(mktemp -d)"  # on its own line: a failure stops the script here
 if [ -z "$LOG" ] || [ ! -d "$LOG" ]; then echo "mktemp gave no folder" >&2; exit 1; fi
 trap 'rm -rf -- "$LOG"' EXIT
@@ -53,6 +56,13 @@ step() {  # $1 = name; the rest is the command. Its output is shown only when it
   "$@" > "$LOG/out" 2>&1 || rc=$?
   if [ "$rc" -eq 0 ]; then
     passed=$((passed + 1)); echo "test: ok   $name"
+    while IFS= read -r line; do
+      case "$line" in
+        "known failure: "*)
+          known=$((known + 1)); KNOWN+=("${line#known failure: }")
+          echo "test:      $line" ;;
+      esac
+    done < "$LOG/out"
   elif [ "$rc" -eq 77 ]; then
     skipped=$((skipped + 1)); echo "test: skip $name ($(tail -1 "$LOG/out"))"
   else
@@ -92,6 +102,7 @@ if [ "$ONLY" != scripts ]; then
   done
 fi
 
-echo "test: $passed passed, $failed failed, $skipped skipped (system $OS)"
+echo "test: $passed passed, $failed failed, $skipped skipped, $known known failure(s) (system $OS)"
+for f in ${KNOWN[@]+"${KNOWN[@]}"}; do echo "test: known failure: $f"; done
 for f in ${FAILED[@]+"${FAILED[@]}"}; do echo "test: failed: $f"; done
 [ "$failed" -eq 0 ]
