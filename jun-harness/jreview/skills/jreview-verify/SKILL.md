@@ -26,9 +26,10 @@ block. `<skill>` is the folder of this file; read nothing else outside the run f
    failed (not finished)` ("already verified"); it has no `candidates.json` (also print
    `find-status.txt` if there); `candidates.json` is not a JSON list, or a row lacks
    `candidate`, `path`, `line` or `claim`; with `--previous`, `python3
-   <skill>/bin/check_previous.py <previous> <run>` exits non-zero (print its line, suggest no
-   way round it). Else `<previous>` = its `previous: ` value, `<prev head>` = the first word of
-   its `previous head: ` value. Never guess a folder.
+   <skill>/bin/check_previous.py <previous> <run>` exits non-zero (print its line and stop;
+   never suggest running without `--previous` or another way round). Else `<previous>` = its
+   `previous: ` value, `<prev line>` = its whole `previous head: ` line, `<prev head>` = the
+   sha in it. Never guess a folder.
 3. Always, also with zero candidates: `<set>` = the output of `python3
    <skill>/bin/read_settings.py --record <run> <the --settings file, or - without it> verify`
    (it checks the file and writes the `verify:` line of `packet/settings.txt`); it exits
@@ -120,13 +121,13 @@ Replace `report.md`. First lines, one each: `status: complete | incomplete | fai
 `not verified: <N>`, `verifiers failed: <N>`, `checker: <its last line>`, `model: <the lines
 of packet/settings.txt joined by "; ">`, `time limit: none | not reached | reached` (`none`:
 no `--deadline`; `reached`: a candidate or previous finding was not sent because of it; else
-`not reached`); with `--previous` also `round: 2`, `previous: <previous>`, `previous head:
-<its value from 1.2>`. Then `## Findings`: per finding by severity: id, severity,
-`path:line`, claim, the verifier's evidence, candidate id and source; or `none` (`complete`),
-or `none confirmed (<N> not checked)` otherwise. With `--previous`, then `## Previous
-findings`: per previous finding `<fid> <outcome> <severity> <path>:<line> <claim>` (the
-earlier `line`) and the evidence. Then `## Dropped`: one line per row, `<id> <reason>
-<path>:<line> <claim>`, or `none`. `complete` = every candidate verified or dropped as
+`not reached`); with `--previous` also `round: 2`, `previous: <previous>` and `<prev line>`
+whole (its `(ancestor)` or `(not an ancestor)` too). Then `## Findings`: per finding by
+severity: id, severity, `path:line`, claim, the verifier's evidence, candidate id and source;
+or `none` (`complete`), or `none confirmed (<N> not checked)` otherwise. With `--previous`,
+then `## Previous findings`: per previous finding `<fid> <outcome> <severity> <path>:<line>
+<claim>` (the earlier `line`) and the evidence. Then `## Dropped`: one line per row, `<id>
+<reason> <path>:<line> <claim>`, or `none`. `complete` = every candidate verified or dropped as
 duplicate, low cap or below high, no verifier failed, every previous finding rechecked, the
 checker accepted the file.
 

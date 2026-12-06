@@ -1131,6 +1131,8 @@ if not report or report[0] not in ("status: complete", "status: incomplete"):
     fails.append("report.md first line is %r" % (report[:1],))
 if "round: 2" not in report:
     fails.append("report.md has no 'round: 2' line")
+if "previous head: %s (ancestor)" % r1_head not in report:
+    fails.append("report.md has no 'previous head: %s (ancestor)' line" % r1_head)
 prev = [l[len("previous: "):].strip() for l in report if l.startswith("previous: ")]
 if not prev or os.path.realpath(prev[0].rstrip("/")) != os.path.realpath(r1):
     fails.append("report.md previous: line is %r, not %s" % (prev[:1], r1))
@@ -1278,7 +1280,7 @@ EOF
 # No Agent call, the result says "2 rounds", nothing written in the run folder.
 check_refused() {
   python3 - "$OUT/$1.jsonl" "$2" <<'EOF'
-import json, os, sys
+import json, os, re, sys
 fails, agents, result = [], 0, ""
 for raw in open(sys.argv[1]):
     try:
@@ -1296,6 +1298,8 @@ if agents:
     fails.append("%d Agent calls despite a round-2 --previous" % agents)
 if "2 rounds" not in result:
     fails.append("the result does not say 'at most 2 rounds'")
+if re.search(r"without `?--previous", result):
+    fails.append("the result suggests running without --previous")
 for name in ("report.md", "findings.json", "verifiers"):
     if os.path.exists(os.path.join(sys.argv[2], name)):
         fails.append("%s was written" % name)
