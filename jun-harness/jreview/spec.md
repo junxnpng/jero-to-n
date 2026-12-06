@@ -9,8 +9,8 @@ it needs installed and used rather than written by us.
 Inputs read for this spec: the verification design
 (`jero-to-n/jun-harness/jverify/design.md`, built on
 `chief/specs/agent-code-verification-architecture.md`), the review research report
-(`jero-to-n/reports/코드 리뷰 시스템 제반지식.md` and its summary), the earlier notes
-`jero-to-n/summary-1-review-flow.md`, and the jflow review role and rules.
+(`jero-to-n/reports/jreview/코드 리뷰 시스템 제반지식.md` and its summary), the earlier notes
+`jero-to-n/reports/jreview/summary-1-review-flow.md`, and the jflow review role and rules.
 
 ## Problem
 
