@@ -1,0 +1,27 @@
+---
+name: jreview
+description: Reviews the current branch against a base branch in one call - runs jreview-find, then jreview-verify on the run folder find made - and prints the report. Use when asked to review a branch or diff with jreview.
+---
+
+# jreview
+
+You only order other skills; their own `SKILL.md` says what each does. Never do their steps
+yourself, never review code, write no file of your own. Needs the skills `jreview-find` and
+`jreview-verify` installed beside this one.
+
+1. Arguments: base branch = the first word that is not an option (default `main`). Text after
+   `intent:` or `criteria:` is the intent and the acceptance criteria. If given, say "intent
+   and criteria are not checked yet (jreview-intent is not built)"; pass them to nothing.
+2. Call the Skill tool with skill `jreview-find` and args `<base>`. Follow its steps to the end
+   of its message, then come back here. If the Skill tool has no such skill, say
+   "jreview needs jreview-find and jreview-verify: install.sh --apply jreview-find
+   jreview-verify" and stop.
+3. `<run>` = the run folder find printed, as an absolute path. Stop, with find's message as the
+   result, when find printed no run folder (it stopped before making one) or
+   `<run>/find-status.txt` does not start with `find: ok`: say "not verified: <its line>".
+   Zero candidates is no reason to stop: verify then writes a report that says `none`.
+4. Call the Skill tool with skill `jreview-verify` and args `--run <run>`. Follow its steps to
+   the end, then come back here. No such skill: the message of step 2, and stop.
+5. End with: the lines of `<run>/report.md` before its `## Dropped` line (or "no report.md":
+   verify stopped; give its reason), then the paths of `<run>/findings.json` and
+   `<run>/report.md`, writing "(not written)" after each that does not exist.
