@@ -9,6 +9,7 @@ import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(os.path.dirname(HERE), "skills", "jreview-sources", "bin", "sources.py")
+FAKE_CODEX = os.path.join(HERE, "fake-codex")
 
 CODE_REVIEW = """Followed REVIEW.md from the default branch at ceafeb5a2085.
 
@@ -42,10 +43,10 @@ def git(repo, *args):
                           stdout=subprocess.PIPE, universal_newlines=True).stdout.strip()
 
 
-def run(cwd, *args):
+def run(cwd, *args, env=None):
     proc = subprocess.run([sys.executable, SCRIPT] + [str(a) for a in args], cwd=str(cwd),
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                          universal_newlines=True)
+                          universal_newlines=True, env=env)
     return proc.returncode, proc.stdout
 
 
@@ -101,7 +102,7 @@ def test_check_ready(repo):
     assert rc == 0
     lines = out.splitlines()
     assert lines[0].startswith("merge base: ") and lines[1].startswith("head: ")
-    assert lines[2:] == ["code-review: ready", "security-review: ready"]
+    assert lines[2:] == ["code-review: ready", "security-review: ready", "codex: ready"]
     assert status(rd) == []
 
 
@@ -112,7 +113,8 @@ def test_check_head_moved(repo):
     assert rc == 0
     assert "code-review: not run: HEAD is " in out
     assert "security-review: not run: HEAD is " in out
-    assert len(status(rd)) == 2
+    assert "codex: not run: HEAD is " in out
+    assert len(status(rd)) == 3
 
 
 def test_check_no_origin_head(repo):
@@ -277,8 +279,10 @@ def test_not_run(repo):
 
 
 @pytest.mark.parametrize("args", [
-    [], ["check"], ["add", "x", "codex", "r"], ["not-run", "x", "code-review"],
-    ["not-run", "x", "code-review", " "], ["other", "x"],
+    [], ["check"], ["add", "x", "codex-review", "r"], ["not-run", "x", "code-review"],
+    ["not-run", "x", "code-review", " "], ["other", "x"], ["check", "x", "--skip"],
+    ["check", "x", "--other", "y"], ["check", "x", "--skip", "a", "--skip", "b"],
+    ["codex", "x", "--deadline", "soon"], ["codex", "x", "--timeout"],
 ])
 def test_usage(tmp_path, args):
     assert run(tmp_path, *args)[0] == 2
@@ -294,3 +298,209 @@ def test_paths_made_relative(repo, tmp_path):
     assert rc == 0, out
     rows = json.loads((rd / "candidates.json").read_text())
     assert [r["path"] for r in rows] == ["mathlib/auth/token.py", "a.py"]
+
+
+# --- switching sources off
+
+ROLES = "roles:\n  review: {model: haiku}\n"
+
+
+def test_check_skip(repo):
+    rd = make_run(repo, [])
+    rc, out = run(repo, "check", rd, "--skip", "security-review,codex")
+    assert rc == 0, out
+    assert out.splitlines()[2:] == ["code-review: ready", "security-review: skipped (off)",
+                                    "codex: skipped (off)"]
+    assert status(rd) == ["security-review: skipped (off)", "codex: skipped (off)"]
+
+
+def test_check_settings_off_and_skip(repo, tmp_path):
+    rd = make_run(repo, [])
+    path = tmp_path / "s.yaml"
+    path.write_text(ROLES + "sources: {code-review: off, codex: on}\n")
+    rc, out = run(repo, "check", rd, "--settings", path, "--skip", "codex")
+    assert rc == 0, out
+    assert status(rd) == ["code-review: skipped (off)", "codex: skipped (off)"]
+    assert "security-review: ready" in out
+
+
+def test_check_off_wins_over_not_run(repo):
+    git(repo, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD")
+    rd = make_run(repo, [])
+    run(repo, "check", rd, "--skip", "security-review")
+    assert status(rd) == ["security-review: skipped (off)"]
+
+
+@pytest.mark.parametrize("opts, says", [
+    (["--skip", "security"], "--skip: unknown source security"),
+    (["--skip", "code-review,codex-review"], "--skip: unknown source codex-review"),
+    (["--settings", "BAD"], "unknown source codex-review"),
+    (["--settings", "MISSING"], "cannot read"),
+])
+def test_check_unknown_source_writes_nothing(repo, tmp_path, opts, says):
+    rd = make_run(repo, [])
+    bad = tmp_path / "bad.yaml"
+    bad.write_text(ROLES + "sources:\n  codex-review: off\n")
+    opts = [str(bad) if o == "BAD" else str(tmp_path / "no.yaml") if o == "MISSING" else o
+            for o in opts]
+    rc, out = run(repo, "check", rd, *opts)
+    assert rc == 1 and says in out, out
+    assert not (rd / "sources-status.txt").exists()
+
+
+def test_check_dash_settings_all_on(repo):
+    rd = make_run(repo, [])
+    rc, out = run(repo, "check", rd, "--settings", "-")
+    assert rc == 0 and out.count(": ready") == 3
+
+
+# --- codex: parser
+
+CODEX = """The verifier accepts empty and truncated signatures.
+
+Full review comments:
+
+- [P1] Require a complete signature before accepting a token — {root}/mathlib/auth/token.py:20-20
+  When `token` ends with a dot, `signature` is empty, so `compare_digest` returns `True`. An
+  attacker can pass tokens without a valid HMAC.
+
+- [P3] Name the hash in the docstring — /mathlib/auth/token.py:7-9
+  The docstring says SHA-1.
+- Untagged finding — mathlib/x.py:3
+  Body.
+"""
+
+
+def test_add_codex_text(repo, tmp_path):
+    rd = make_run(repo, [FIND_ROW])
+    text = CODEX.format(root=os.path.realpath(str(repo)))
+    rc, out = run(repo, "add", rd, "codex", reply(tmp_path, text))
+    assert rc == 0, out
+    new = json.loads((rd / "candidates.json").read_text())[1:]
+    assert [(r["candidate"], r["source"], r["path"], r["line"], r["order_severity"])
+            for r in new] == [
+        ("C4", "codex", "mathlib/auth/token.py", 20, "high"),
+        ("C5", "codex", "mathlib/auth/token.py", 7, "low"),
+        ("C6", "codex", "mathlib/x.py", 3, "medium")]
+    for r in new:
+        assert set(r) == {"candidate", "source", "path", "line", "order_severity", "claim",
+                          "evidence", "outcome"} and r["outcome"] is None
+    assert new[0]["claim"] == ("Require a complete signature before accepting a token: When "
+                               "`token` ends with a dot, `signature` is empty, so "
+                               "`compare_digest` returns `True`.")
+    assert "[P1]" not in new[0]["claim"]
+    assert new[0]["evidence"].endswith("without a valid HMAC.")
+    assert status(rd) == ["codex: ok, 3 candidates"]
+
+
+def test_add_codex_json(repo, tmp_path):
+    rd = make_run(repo, [])
+    data = {"findings": [
+        {"title": "[P0] Prefix match", "body": "Accepts any prefix. Fix it.", "priority": 0,
+         "code_location": {"absolute_file_path": os.path.join(str(repo), "a.py"),
+                           "line_range": {"start": 1, "end": 1}}},
+        {"title": "No line", "body": "x", "code_location": {"absolute_file_path": "a.py"}},
+    ], "overall_correctness": "patch is incorrect"}
+    rc, out = run(repo, "add", rd, "codex", reply(tmp_path, json.dumps(data)))
+    assert rc == 0, out
+    rows = json.loads((rd / "candidates.json").read_text())
+    assert [(r["path"], r["line"], r["order_severity"], r["claim"]) for r in rows] == [
+        ("a.py", 1, "high", "Prefix match: Accepts any prefix.")]
+
+
+def test_add_codex_no_findings(repo, tmp_path):
+    rd = make_run(repo, [])
+    rc, out = run(repo, "add", rd, "codex", reply(tmp_path, "The change looks correct.\n"))
+    assert rc == 0
+    assert status(rd) == ["codex: ok, 0 candidates"]
+
+
+def test_add_codex_unparsable(repo, tmp_path):
+    rd = make_run(repo, [])
+    rc, out = run(repo, "add", rd, "codex",
+                  reply(tmp_path, "Summary.\n\nReview comment:\n\n* something odd\n"))
+    assert rc == 1
+    assert status(rd)[0].startswith("codex: not run: unparsable output")
+    assert json.loads((rd / "candidates.json").read_text()) == []
+
+
+# --- codex: the run, with tests/fake-codex/codex on PATH
+
+def fake_env(tmp_path, mode="finding", path=None):
+    env = dict(os.environ)
+    env["PATH"] = (path if path is not None else FAKE_CODEX) + os.pathsep + "/usr/bin:/bin"
+    env["FAKE_CODEX"] = mode
+    env["FAKE_CODEX_AT"] = "a.py:1"
+    env["FAKE_CODEX_ARGS"] = str(tmp_path / "codex-args.txt")
+    return env
+
+
+def test_codex_run_finding(repo, tmp_path):
+    rd = make_run(repo, [FIND_ROW])
+    rc, out = run(repo, "codex", rd, env=fake_env(tmp_path))
+    assert rc == 0, out
+    rows = json.loads((rd / "candidates.json").read_text())
+    assert [(r["candidate"], r["source"], r["path"], r["line"], r["order_severity"])
+            for r in rows[1:]] == [("C4", "codex", "a.py", 1, "high")]
+    assert status(rd) == ["codex: ok, 1 candidate"]
+    assert (rd / "candidates" / "codex.txt").read_text().startswith("The verifier accepts")
+    args = (tmp_path / "codex-args.txt").read_text().split()
+    mb = git(repo, "merge-base", "main", "HEAD")
+    assert args[:4] == ["exec", "review", "--base", mb]
+    assert 'sandbox_mode="read-only"' in args and 'approval_policy="never"' in args
+    assert "--json" in args and "--ephemeral" in args
+    assert not any("danger" in a or "workspace-write" in a for a in args)
+    assert git(repo, "status", "--porcelain", "--untracked-files=no") == ""
+
+
+@pytest.mark.parametrize("mode, says", [
+    ("none", "codex: ok, 0 candidates"),
+    ("fail", "codex: not run: codex exited 1: The model is not supported (fake)."),
+    ("interrupted", "codex: not run: review interrupted"),
+    ("garbage", "codex: not run: unparsable output"),
+    ("logged-out", "codex: not run: not logged in (codex login)"),
+])
+def test_codex_run_outcomes(repo, tmp_path, mode, says):
+    rd = make_run(repo, [])
+    rc, out = run(repo, "codex", rd, env=fake_env(tmp_path, mode))
+    assert rc == (0 if mode == "none" else 1), out
+    assert status(rd)[0].startswith(says), status(rd)
+
+
+def test_codex_not_installed(repo, tmp_path):
+    rd = make_run(repo, [])
+    rc, out = run(repo, "codex", rd, env=fake_env(tmp_path, path=str(tmp_path / "empty")))
+    assert rc == 1
+    assert status(rd) == ["codex: not run: codex not installed (npm install -g @openai/codex, "
+                           "then codex login)"]
+
+
+def test_codex_timeout(repo, tmp_path):
+    rd = make_run(repo, [])
+    rc, out = run(repo, "codex", rd, "--timeout", "2", env=fake_env(tmp_path, "sleep"))
+    assert rc == 1
+    assert status(rd) == ["codex: not run: timed out after 2 s"]
+
+
+def test_codex_deadline_passed(repo, tmp_path):
+    rd = make_run(repo, [])
+    rc, out = run(repo, "codex", rd, "--deadline", "1000", env=fake_env(tmp_path))
+    assert rc == 1
+    assert status(rd) == ["codex: not run: time limit"]
+    assert not (tmp_path / "codex-args.txt").exists()
+
+
+def test_codex_head_moved(repo, tmp_path):
+    rd = make_run(repo, [])
+    git(repo, "checkout", "-q", "main")
+    rc, out = run(repo, "codex", rd, env=fake_env(tmp_path))
+    assert rc == 1 and status(rd)[0].startswith("codex: not run: HEAD is ")
+
+
+def test_three_sources_keep_order(repo, tmp_path):
+    rd = make_run(repo, [])
+    run(repo, "codex", rd, env=fake_env(tmp_path))
+    run(repo, "not-run", rd, "security-review", "time limit")
+    run(repo, "add", rd, "code-review", reply(tmp_path, CODE_REVIEW, "c.txt"))
+    assert status(rd) == ["code-review: ok, 3 candidates (1 pre-existing dropped)",
+                           "security-review: not run: time limit", "codex: ok, 1 candidate"]
