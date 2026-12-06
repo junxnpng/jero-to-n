@@ -20,30 +20,36 @@ so far:
 | Skill | What it does |
 |---|---|
 | `skills/jreview-find/` | `/jreview-find [base] [--run <folder>]`: lists suspected defects the branch adds, unverified, in `candidates.json` |
+| `skills/jreview-verify/` | `/jreview-verify --run <folder>`: checks each candidate with an independent verifier (claim, rules and the code only), writes `findings.json` (checked by its `bin/check_findings.py`), `dropped.json` and `report.md` |
+
+A complete review is two calls: `/jreview-find main`, then `/jreview-verify --run <the run
+folder it printed>`.
 
 Install one skill at a time (dry run first; nothing is installed unless named):
 
 ```
 ./install.sh --list                     # skills here and which are installed
-./install.sh jreview-find               # dry run: shows the link it would make
-./install.sh --apply jreview-find       # ~/.claude/skills/jreview-find -> skills/jreview-find
-./install.sh --check jreview-find
-./install.sh --remove jreview-find      # removes only its own link
+./install.sh jreview-find jreview-verify          # dry run: shows the links it would make
+./install.sh --apply jreview-find jreview-verify  # ~/.claude/skills/<name> -> skills/<name>
+./install.sh --check jreview-find jreview-verify
+./install.sh --remove jreview-verify              # removes only its own link
 ```
 
 `--skills-dir DIR` names another skills folder. Tests: `tests/run.sh unit` (install and
-checker tests, no model calls) and `tests/run.sh find` (two `claude -p` runs on the scratch
-repository; logs in `tests/runs/`, ignored by git). `tests/run.sh find` stops when a
-`jreview-find` installed in `~/.claude/skills` points elsewhere, since it would be tested
+checker tests, no model calls), `tests/run.sh find` (two `claude -p` runs on the scratch
+repository) and `tests/run.sh verify` (find then verify on `bug` and `clean`, four `claude -p`
+runs); logs in `tests/runs/`, ignored by git. A behaviour run stops when a skill it tests is
+installed in `~/.claude/skills` and points elsewhere, since that copy would be tested
 instead. `unit` says "skipped" when shellcheck or pytest is missing: check that both ran.
 
 ## The first version (`v1/`)
 
 `v1/` holds the first version, one skill of 240 lines with its roles, references, template
 and settings. It is source material for the small skills: nothing reads it, and the install
-script does not install it. `bin/check_findings.py` and its tests stay at the top level until
-`jreview-verify` takes them. The sections below describe v1; its paths are relative to `v1/`
-except `bin/` and `tests/`.
+script does not install it. The format checker moved to
+`skills/jreview-verify/bin/check_findings.py` (unchanged); its tests stay in `tests/`. The
+sections below describe v1; its paths are relative to `v1/` except `bin/` (now
+`skills/jreview-verify/bin/`) and `tests/`.
 
 ## Files (v1)
 
