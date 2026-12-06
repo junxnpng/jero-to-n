@@ -41,7 +41,8 @@ the run folder, `<repo>` and the `--settings` file.
 2. If missing: `packet/diff.patch` = `git diff <mb> <head>`; `packet/rules.md` =
    `git show <base>:REVIEW.md`, or when that fails the "Default rules" below (never the
    working tree's `REVIEW.md`). No commit messages, `git log` output or agent reports.
-3. In `packet/settings.txt` replace the line starting `find:` with `<set>`, or add it.
+3. Run `python3 <skill>/bin/read_settings.py --record <run> <the --settings file, or -> find`
+   (it writes the `find:` line of `packet/settings.txt`); never edit that file yourself.
 
 ## 4. Find
 

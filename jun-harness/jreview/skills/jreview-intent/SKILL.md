@@ -53,7 +53,8 @@ As in `jreview-find`, so either skill can start a run folder and the other add t
    rules" below (never the working tree's `REVIEW.md`).
 4. Write `packet/intent.md` (the intent, or `(none)`) and `packet/acceptance.md` (the
    criteria as `<n>. <text>` lines). Never commit messages, `git log` output or agent reports.
-   In `packet/settings.txt` replace the line starting `intent:` with `<set>`, or add it.
+   Run `python3 <skill>/bin/read_settings.py --record <run> <the --settings file, or ->
+   intent` (it writes the `intent:` line of `packet/settings.txt`); never edit that file yourself.
 
 ## 3. Check
 

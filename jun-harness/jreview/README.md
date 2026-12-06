@@ -66,7 +66,10 @@ folder; a unit test keeps them the same).
 
 What was used is recorded in the run folder: `packet/settings.txt` has one line per stage
 (`find: model haiku, effort low`; `session` when no settings were given, `default` for an
-absent effort), and `report.md` has the line `model: <those lines joined by "; ">`.
+absent effort), and `report.md` has the line `model: <those lines joined by "; ">`. Each stage
+writes its line with one call, `read_settings.py --record <run> <file, or - for none> <stage>`,
+which checks the file and replaces or adds the line; verify makes that call also when there
+are no candidates. `verifiers/` exists only when a verifier was started.
 
 ### Time limit
 

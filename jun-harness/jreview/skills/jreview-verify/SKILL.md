@@ -5,31 +5,33 @@ description: Checks every candidate in candidates.json of a jreview run folder w
 
 # jreview-verify
 
-Run the steps in order. Verifier subagents read the code; you do not review code yourself.
-Write only in the run folder, `.jreview/worktrees/`; never edit the code under review. Report;
-never block. `<skill>` is the folder of this file; read nothing else outside the run folder,
-`<repo>` and the `--settings` file.
+Run the steps in order; zero candidates still runs steps 1, 5 and 6. Verifier subagents
+read the code; you do not review code yourself. Write only in the run folder,
+`.jreview/worktrees/`; never edit the code under review. Report; never block. `<skill>` is the
+folder of this file; read nothing else outside the run folder, `<repo>` and the `--settings`
+file.
 
-## 1. Run folder (a stop in 1.1 or 1.2 leaves no file)
+## 1. Run folder (a stop in 1.1 to 1.3 leaves no file)
 
 1. `--run <folder>` is required; without it say "jreview-verify needs --run <run folder>" and
-   stop. `--settings <file>`: `<set>` = the output of `python3 <skill>/bin/read_settings.py
-   <file> verify`; it exits non-zero: print its output and stop. No `--settings`: `<set>` =
-   `verify: model session, effort session`. `--deadline <unix seconds>` (set by `jreview`):
-   start no verifier after it. `<repo>` = `git rev-parse --show-toplevel`; run every command
-   from `<repo>`. `<run>` = the folder as an absolute path; `<run name>` = its last part.
+   stop. `--settings <file>`: the settings file. `--deadline <unix seconds>` (set by
+   `jreview`): start no verifier after it. `<repo>` = `git rev-parse --show-toplevel`; run
+   every command from `<repo>`. `<run>` = the folder as an absolute path; `<run name>` = its
+   last part.
 2. Stop with a message naming what is wrong when: the folder does not exist; it has no
    `packet/meta.txt` with the lines `base: `, `merge base: `, `head: ` (take `<base>`, `<head>`
    from them) or no `packet/rules.md`; it has a `report.md` whose first line is not
    `status: failed (not finished)` ("already verified"); it has
    no `candidates.json` (also print `find-status.txt` if there); `candidates.json` is not a
    JSON list, or a row lacks `candidate`, `path`, `line` or `claim`. Never guess a folder.
-3. Only after an unfinished earlier verify (that first line): remove its worktrees
+3. Always, also with zero candidates: `<set>` = the output of `python3
+   <skill>/bin/read_settings.py --record <run> <the --settings file, or - without it> verify`
+   (it checks the file and writes the `verify:` line of `packet/settings.txt`); it exits
+   non-zero: print its output and stop (it wrote nothing).
+4. Only after an unfinished earlier verify (that first line): remove its worktrees
    `<repo>/.jreview/worktrees/<run name>-*`, then `verifiers/`, `findings.json`,
    `findings.invalid.json`, `dropped.json`.
-4. Always, with or without `--settings`: write `<run>/report.md` as the one line `status:
-   failed (not finished)` (step 6 replaces it); make `<run>/verifiers/`; in
-   `packet/settings.txt` replace the line starting `verify:` with `<set>`, or add it.
+5. Write `<run>/report.md` as the one line `status: failed (not finished)` (step 6 replaces it).
 
 ## 2. Order and limit (every row gets an `outcome` by step 5)
 
@@ -54,7 +56,8 @@ For each candidate to verify, `<id>` its `candidate`:
    contents of `packet/rules.md` in a fenced block. Never pass the row's `evidence`, `source`,
    `order_severity` or other candidates: the verifier must judge the claim alone. Do not copy,
    shorten or retell `verify.md`: the subagent reads it.
-3. Write its reply to `<run>/verifiers/<id>.txt` word for word. Then, in every case,
+3. Write its reply to `<run>/verifiers/<id>.txt` word for word (make `verifiers/` first if
+   missing; no verifier started: no `verifiers/`). Then, in every case,
    `git worktree remove --force <worktree>` and `git worktree prune`.
 4. Outcome. Failed: the subagent or worktree failed, the reply has no JSON object block that
    parses, or its last line is not `role-read: verify` → `dropped:verifier-failed` (status
