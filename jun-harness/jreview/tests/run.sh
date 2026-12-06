@@ -84,11 +84,13 @@ run_unit() {
 }
 
 # One claude -p call in the scratch repository: $1 = label, $2 = prompt. Writes
-# $OUT/<label>.jsonl, <label>.stderr, <label>.result.txt, <label>.worktrees.txt.
+# $OUT/<label>.jsonl, <label>.stderr, <label>.result.txt, <label>.worktrees.txt. Auto
+# permission mode: the allowed tools are pre-approved, recursive rm and sudo are refused.
 claude_run() {
   local label="$1" prompt="$2" rc=0
   (cd "$REPO" && timeout 1200 claude -p "$prompt" --model sonnet \
-    --output-format stream-json --verbose --max-budget-usd 5 \
+    --output-format stream-json --verbose --max-budget-usd 5 --permission-mode auto \
+    --disallowedTools "Bash(rm -rf *)" "Bash(rm -fr *)" "Bash(rm -r *)" "Bash(sudo *)" \
     --allowedTools Skill Agent Read Grep Glob Write Edit \
     "Bash(git *)" "Bash(mkdir *)" "Bash(date *)" "Bash(ls *)" "Bash(cat *)" \
     "Bash(grep *)" "Bash(printf *)" "Bash(echo *)" "Bash(wc *)" \

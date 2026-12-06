@@ -110,7 +110,8 @@ with a bad settings file, and verify with a past deadline, three runs); logs in
 stops when a skill it tests is installed in `~/.claude/skills` and points elsewhere, since that
 copy would be tested instead; `JREVIEW_PROJECT_ONLY=1 tests/run.sh <kind>` runs `claude -p`
 with `--setting-sources project,local`, which does not load `~/.claude/skills` (nor the other
-user settings), so the scratch links are tested. `unit` says "skipped" when shellcheck or
+user settings), so the scratch links are tested. Every behaviour call runs in auto permission
+mode with the listed tools pre-approved and `rm -rf`, `rm -r` and `sudo` refused. `unit` says "skipped" when shellcheck or
 pytest is missing: check that both ran.
 
 ## The first version (`v1/`)
