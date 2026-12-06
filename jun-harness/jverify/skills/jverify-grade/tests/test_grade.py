@@ -4,8 +4,11 @@ import importlib.util
 import io
 import json
 import os
+import shlex
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -380,6 +383,111 @@ class Review(unittest.TestCase):
             code = grade.main(["--repo", self.repo.path, "--base", "origin/main", "--out", str(blocker / "o")])
         self.assertEqual(code, 3)
 
+
+SCRIPT = SKILL / "scripts" / "grade.py"
+CHANGE = {"internal/auth/token.go": "package auth\n"}
+EXPECTED = 0
+
+
+def CHECK(test, result):
+    test.assertEqual(result["grade"], "red")
+
+
+SYSTEM_PYTHON = "/usr/bin/python3"           # 3.9 on macOS: no tomllib
+# Runs a script the way a Python without tomllib (older than 3.11) would.
+AS_OLD = """import os, runpy, sys
+sys.modules["tomllib"] = None
+sys.argv = sys.argv[1:]
+sys.path[0] = os.path.dirname(os.path.abspath(sys.argv[0]))
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+
+
+class OldPython(unittest.TestCase):
+    """Started by a Python older than 3.11, the script reruns itself under a newer one.
+
+    PATH holds only git and the stubs a test names, so the Pythons installed here do not matter.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.repo = Repo(ClassCleanup(cls))
+        cls.repo.change(CHANGE)
+        cls.as_old = cls.repo.out.parent / "as_old.py"
+        cls.as_old.write_text(AS_OLD, encoding="utf-8")
+        cls.old = [sys.executable, str(cls.as_old)]
+
+    def bin(self, **names):
+        """A PATH folder holding git and `names`: a command line to start, or an exit code.
+
+        Stub scripts, not links: macOS's /usr/bin/python3 picks what to run by its own name.
+        """
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        names.setdefault("git", [shutil.which("git")])
+        for name, target in names.items():
+            p = Path(tmp.name) / name.replace("_", ".")
+            line = f"exit {target}" if isinstance(target, int) else "exec " + shlex.join(target) + ' "$@"'
+            p.write_text(f"#!/bin/sh\n{line}\n", encoding="utf-8")
+            p.chmod(0o755)
+        return tmp.name
+
+    def start(self, folder, python=None, **env):
+        out = self.repo.out / "old"
+        proc = subprocess.run([*(python or self.old), str(SCRIPT), "--repo", self.repo.path, "--base",
+                               "origin/main", "--out", str(out)], capture_output=True, text=True,
+                              timeout=60, env={**os.environ, "PATH": folder, **env})
+        result = out / "result.json"
+        data = json.loads(result.read_text(encoding="utf-8")) if result.exists() else None
+        if result.exists():
+            result.unlink()
+        return proc, data
+
+    def test_the_system_python3_runs_it(self):
+        self.assertTrue(os.access(SYSTEM_PYTHON, os.X_OK), f"{SYSTEM_PYTHON} is missing")
+        proc, result = self.start(self.bin(python3_12=[sys.executable]), python=[SYSTEM_PYTHON])
+        self.assertEqual(proc.returncode, EXPECTED, proc.stderr)
+        CHECK(self, result)
+
+    def test_reruns_under_a_newer_python_on_path(self):
+        proc, result = self.start(self.bin(python3_12=[sys.executable]))
+        self.assertEqual(proc.returncode, EXPECTED, proc.stderr)
+        CHECK(self, result)
+
+    def test_takes_the_newest_first(self):
+        proc, result = self.start(self.bin(python3_13=[sys.executable], python3_12=97, python3_11=98))
+        self.assertEqual(proc.returncode, EXPECTED, proc.stderr)
+        CHECK(self, result)
+
+    def test_skips_a_name_it_cannot_run(self):
+        folder = self.bin(python3_12=[sys.executable])
+        bad = Path(folder) / "python3.13"           # executable bit, but exec fails (ENOEXEC)
+        bad.write_bytes(b"\x00\x01 not a program\n")
+        bad.chmod(0o755)
+        self.assertEqual(self.start(folder)[0].returncode, EXPECTED)
+
+    def test_without_a_newer_python_it_is_an_error(self):
+        proc, result = self.start(self.bin())
+        self.assertEqual((proc.returncode, result), (3, None))
+        self.assertIn("needs Python 3.11 or newer", proc.stderr)
+
+    def test_a_newer_name_for_an_old_python_does_not_loop(self):
+        proc, result = self.start(self.bin(python3_13=self.old))
+        self.assertEqual((proc.returncode, result), (3, None))
+
+    def test_a_rerun_does_not_rerun_again(self):
+        proc, _ = self.start(self.bin(python3_12=[sys.executable]), JVERIFY_REEXEC="x")
+        self.assertEqual(proc.returncode, 3)
+
+    def test_the_rerun_marker_is_not_passed_on(self):
+        # What the rerun starts must be able to rerun in turn.
+        folder = self.bin(python3_12=[sys.executable])
+        Path(folder, "git").write_text(f'#!/bin/sh\nexport -p > "$0.env"\nexec {shlex.quote(shutil.which("git"))} "$@"\n',
+                                       encoding="utf-8")
+        self.assertEqual(self.start(folder)[0].returncode, EXPECTED)
+        seen = Path(folder, "git.env").read_text(encoding="utf-8")
+        self.assertIn("PATH", seen)                  # the stub did record the environment
+        self.assertNotIn("JVERIFY_REEXEC", seen)
 
 if __name__ == "__main__":
     unittest.main()

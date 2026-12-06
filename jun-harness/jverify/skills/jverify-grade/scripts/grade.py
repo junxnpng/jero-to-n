@@ -23,11 +23,26 @@ import os
 import re
 import sys
 
+REEXEC = "JVERIFY_REEXEC"           # set while a rerun under a newer Python starts
+PYTHONS = ("python3.13", "python3.12", "python3.11")
+
 try:
     import tomllib
-except ModuleNotFoundError:           # Python older than 3.11: an error, never "fail"
-    print("jverify-grade: needs Python 3.11 or newer", file=sys.stderr)
-    sys.exit(3)
+    os.environ.pop(REEXEC, None)      # not passed on to what this run starts
+except ModuleNotFoundError:           # Python older than 3.11: rerun under a newer one once
+    import shutil
+    if REEXEC not in os.environ:
+        os.environ[REEXEC] = sys.executable
+        for _name in PYTHONS:
+            _exe = shutil.which(_name)
+            if _exe:
+                try:
+                    os.execv(_exe, [_exe, os.path.abspath(__file__), *sys.argv[1:]])
+                except OSError:
+                    continue
+    print("jverify-grade: needs Python 3.11 or newer; none of " + ", ".join(PYTHONS)
+          + " on PATH runs it", file=sys.stderr)
+    sys.exit(3)                       # an error, never "fail"
 from pathlib import Path
 
 from codemap import Unparsable, ini_sections, toml_tables

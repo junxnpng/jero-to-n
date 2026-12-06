@@ -7,18 +7,22 @@
 
 | 단계 | 스킬 | 하는 일 | 상태 |
 |---|---|---|---|
-| V0 | `jverify-basics` | 검증의 기본: 완료의 정의, 순서, 금지 사항, 보고 형식 (md만) | 머지 대기 |
-| V1 | `jverify-intake` | 1층: diff로 테스트 삭제·skip·약화, 이유 없는 suppression, 설정 완화, 새 의존성을 잡는다 | 머지 대기 |
-| V2 | `jverify-grade` | 0층: diff로 위험 등급(green/yellow/red)과 다음에 돌릴 스킬 목록을 낸다 | 머지 대기 |
-| V3 | `jverify-tests` | 3층: 변경된 Go 패키지의 테스트를 head와 base에서 돌려 새 실패, 빌드 깨짐, 사라지거나 skip된 테스트, 불안정한 테스트만 낸다 | 머지 대기 |
-| V4 | `jverify-static` | 2층: head와 base에서 Go 빌드, vet, tidy, staticcheck, govulncheck, gofmt, gitleaks를 돌려 변경이 새로 만든 결과만 낸다 | 머지 대기 |
+| V0 | `jverify-basics` | 검증의 기본: 완료의 정의, 순서, 금지 사항, 보고 형식 (md만) | 머지됨 |
+| V1 | `jverify-intake` | 1층: diff로 테스트 삭제·skip·약화, 이유 없는 suppression, 설정 완화, 새 의존성을 잡는다 | 머지됨 |
+| V2 | `jverify-grade` | 0층: diff로 위험 등급(green/yellow/red)과 다음에 돌릴 스킬 목록을 낸다 | 머지됨 |
+| V3 | `jverify-tests` | 3층: 변경된 Go 패키지의 테스트를 head와 base에서 돌려 새 실패, 빌드 깨짐, 사라지거나 skip된 테스트, 불안정한 테스트만 낸다 | 머지됨 |
+| V4 | `jverify-static` | 2층: head와 base에서 Go 빌드, vet, tidy, staticcheck, govulncheck, gofmt, gitleaks를 돌려 변경이 새로 만든 결과만 낸다 | 머지됨 |
 | V5 | jverify-mutation | 4층: 테스트가 실패할 수 있는지 | 예정 |
 | V6 | jverify-review | 7층: jreview 리뷰와 결함 재현 | 예정 |
 | V7 | jverify-acceptance | 수용 기준, 잠금, 항목 상태 | 예정 |
-| V8 | jverify-run | 등급에 따라 스킬을 묶어 돌리고 판정과 인계 문서를 만든다 | 예정 |
+| V8 | jverify-run | 등급에 따라 스킬을 묶어 돌리고 판정과 인계 문서를 만든다 | 예정 (V5 다음, 처음엔 V0~V5만) |
 
 스크립트가 있는 스킬은 결과를 `.git/jverify/<head-sha>/<스킬>/result.json`에 씁니다. 종료 코드는
 0 pass, 1 fail, 2 unknown, 3 오류입니다. 형식은 `plan.md` 4장에 있습니다.
+
+남은 순서는 V5 → V8 → V6 → V7입니다. 스크립트는 Python 3.11 이상이 필요합니다.
+`python3`가 그보다 오래됐으면 `jverify-intake`와 `jverify-grade`는 PATH의 `python3.13`,
+`python3.12`, `python3.11` 순서로 찾아 스스로 다시 실행하고, 없으면 3으로 끝납니다.
 
 ## 설치
 
