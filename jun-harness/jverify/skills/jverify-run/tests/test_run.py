@@ -328,7 +328,9 @@ class Real(unittest.TestCase):
                                         "jverify-mutation", "jverify-review"], result["checks"])
         self.assertEqual(checks["jverify-mutation"], "pass", result["checks"])
         self.assertEqual((checks["jverify-review"], code, result["verdict"], result["status"]),
-                         ("not-run", 2, "person", "unknown"))
+                         ("unknown", 2, "person", "unknown"))
+        own = json.loads(Path(next(c for c in result["checks"] if c["id"] == "jverify-review")["evidence"][0]).read_text())
+        self.assertIn("run /jreview first", own["checks"][0]["why"])
 
     def test_a_harmless_change_passes(self):
         audit = self.repo.read("internal/audit/audit.go")
