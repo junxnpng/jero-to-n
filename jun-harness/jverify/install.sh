@@ -14,14 +14,22 @@
 #   --only NAME        act on this skill only; repeat for more (default: every skill)
 #
 # The source of truth stays this folder: an edit here is live at once. The script refuses
-# rather than guesses: it never touches a DIR/<skill> it did not create, and it removes
-# only its own links and marker.
+# rather than guesses: it never touches a DIR/<skill> it did not create, nor anything in it
+# that is not one of its own links, and it checks every chosen skill before changing any.
 set -euo pipefail
 
 MARKER=.jverify-install
 
-usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0" >&2; exit 2; }
 refuse() { echo "install: refused: $*" >&2; exit 1; }
+
+# in_list WORD LIST...: exact membership.
+in_list() {
+  local w="$1" x
+  shift
+  for x in "$@"; do [ "$x" = "$w" ] && return 0; done
+  return 1
+}
 
 MODE=dry-run
 SKILLS_DIR="${HOME}/.claude/skills"
@@ -61,10 +69,7 @@ if [ "${#ONLY[@]}" -eq 0 ]; then
   SKILLS=("${ALL[@]}")
 else
   for s in "${ONLY[@]}"; do
-    case " ${ALL[*]} " in
-      *" $s "*) ;;
-      *) refuse "unknown skill: $s (known: ${ALL[*]})" ;;
-    esac
+    in_list "$s" "${ALL[@]}" || refuse "unknown skill: $s (known: ${ALL[*]})"
   done
   SKILLS=("${ONLY[@]}")
 fi
@@ -97,68 +102,86 @@ state() {
   fi
 }
 
-# Problems of an installed skill, one per line; nothing when it matches the source.
-problems() {
-  local e item
+# One line per item of an installed target: "<kind> <name>", kind one of
+#   ok       a link to its own entry of the source
+#   fix      a link of ours to fix: into the source but to another path or a gone entry
+#   missing  an entry with no item
+#   foreign  anything else: a file, a folder, a link pointing outside the source
+# The marker and .DS_Store are left out.
+items() {
+  local e item name to
   for e in "${ENTRIES[@]}"; do
-    if [ ! -L "$TARGET/$e" ]; then
-      echo "missing link: $TARGET/$e"
-    elif [ "$(readlink "$TARGET/$e")" != "$SRC/$e" ]; then
-      echo "wrong link: $TARGET/$e -> $(readlink "$TARGET/$e")"
-    fi
+    [ -e "$TARGET/$e" ] || [ -L "$TARGET/$e" ] || echo "missing $e"
   done
   while IFS= read -r -d '' item; do
-    item="${item##*/}"
-    [ "$item" = "$MARKER" ] && continue
-    [ "$item" = .DS_Store ] && continue
-    case " ${ENTRIES[*]} " in
-      *" $item "*) ;;
-      *) echo "unknown item: $TARGET/$item" ;;
+    name="${item##*/}"
+    [ "$name" = "$MARKER" ] || [ "$name" = .DS_Store ] && continue
+    if [ ! -L "$item" ]; then echo "foreign $name"; continue; fi
+    to="$(readlink "$item")"
+    case "$to" in
+      "$SRC"/*) ;;
+      *) echo "foreign $name"; continue ;;
     esac
+    if in_list "$name" "${ENTRIES[@]}" && [ "$to" = "$SRC/$name" ]; then
+      echo "ok $name"
+    else
+      echo "fix $name"
+    fi
   done < <(find "$TARGET" -mindepth 1 -maxdepth 1 -print0)
 }
 
-# An installed item no longer in the source is a stale link of ours: list it apart.
-stale_links() {
-  local item
-  while IFS= read -r -d '' item; do
-    [ -L "$item" ] || continue
-    case "$(readlink "$item")" in
-      "$SRC"/*) [ -e "$item" ] || echo "${item##*/}" ;;
-    esac
-  done < <(find "$TARGET" -mindepth 1 -maxdepth 1 -print0)
-}
-
+# Check every chosen skill first: nothing changes unless all of them can be handled.
 FAILED=0
 for skill in "${SKILLS[@]}"; do
   setup "$skill"
   STATE="$(state)"
-  [ "$STATE" != foreign ] ||
-    refuse "$TARGET exists and was not created by this script from $SRC; nothing changed"
+  if [ "$STATE" = foreign ]; then
+    msg="$TARGET exists and was not created by this script from $SRC"
+    if [ "$MODE" = check ]; then echo "$msg"; FAILED=1; continue; fi
+    refuse "$msg; nothing changed"
+  fi
+  [ "$STATE" = ours ] || continue
+  bad="$(items | sed -n 's/^foreign //p')"
+  if [ -n "$bad" ]; then
+    msg="$TARGET holds items this script did not create:"$'\n'"$bad"
+    if [ "$MODE" = check ]; then echo "$msg"; FAILED=1; continue; fi
+    refuse "$msg"$'\n'"nothing changed"
+  fi
+done
+
+for skill in "${SKILLS[@]}"; do
+  setup "$skill"
+  STATE="$(state)"
   case "$MODE" in
     check)
+      [ "$STATE" != foreign ] || continue
       if [ "$STATE" = absent ]; then echo "not installed: $TARGET"; FAILED=1; continue; fi
-      out="$(problems)"
-      if [ -n "$out" ]; then echo "$out"; FAILED=1; continue; fi
+      out="$(items | grep -v '^ok ' || true)"
+      [ -z "$(printf '%s' "$out" | grep '^foreign ' || true)" ] || continue
+      if [ -n "$out" ]; then
+        while IFS= read -r line; do
+          case "$line" in
+            missing\ *) echo "missing link: $TARGET/${line#* }" ;;
+            *) echo "link to fix: $TARGET/${line#* }" ;;
+          esac
+        done <<<"$out"
+        FAILED=1
+        continue
+      fi
       echo "ok: $TARGET -> $SRC"
       ;;
     dry-run | apply)
-      STALE=()
+      FIX=()
       if [ "$STATE" = ours ]; then
-        while IFS= read -r s; do [ -n "$s" ] && STALE+=("$s"); done < <(stale_links)
-        out="$(problems | grep '^unknown item: ' || true)"
-        for s in ${STALE[@]+"${STALE[@]}"}; do
-          out="$(printf '%s\n' "$out" | grep -vxF "unknown item: $TARGET/$s" || true)"
-        done
-        [ -z "$out" ] || refuse "$TARGET holds items this script did not create:"$'\n'"$out"
+        while IFS= read -r line; do
+          case "$line" in fix\ *) FIX+=("${line#fix }") ;; esac
+        done < <(items)
+      else
+        echo "create folder: $TARGET"
       fi
-      [ "$STATE" = ours ] || echo "create folder: $TARGET"
-      for s in ${STALE[@]+"${STALE[@]}"}; do echo "remove stale link: $TARGET/$s"; done
+      for f in ${FIX[@]+"${FIX[@]}"}; do echo "remove link: $TARGET/$f"; done
       for e in "${ENTRIES[@]}"; do
-        if [ "$STATE" = ours ] && [ -L "$TARGET/$e" ] &&
-          [ "$(readlink "$TARGET/$e")" = "$SRC/$e" ]; then
-          continue
-        fi
+        [ -L "$TARGET/$e" ] && [ "$(readlink "$TARGET/$e")" = "$SRC/$e" ] && continue
         echo "link: $TARGET/$e -> $SRC/$e"
       done
       [ "$MODE" = apply ] || continue
@@ -166,34 +189,24 @@ for skill in "${SKILLS[@]}"; do
         mkdir "$TARGET"
         printf '%s\n' "$SRC" > "$TARGET/$MARKER"
       fi
-      for s in ${STALE[@]+"${STALE[@]}"}; do rm -- "${TARGET:?}/$s"; done
+      for f in ${FIX[@]+"${FIX[@]}"}; do rm -- "$TARGET/$f"; done
       for e in "${ENTRIES[@]}"; do
-        if [ -L "$TARGET/$e" ]; then
-          [ "$(readlink "$TARGET/$e")" = "$SRC/$e" ] && continue
-          rm -- "$TARGET/$e"
-        elif [ -e "$TARGET/$e" ]; then
-          refuse "$TARGET/$e exists and is not a link"
-        fi
-        ln -s "$SRC/$e" "$TARGET/$e"
+        [ -L "$TARGET/$e" ] || ln -s "$SRC/$e" "$TARGET/$e"
       done
-      out="$(problems)"
+      out="$(items | grep -v '^ok ' || true)"
       [ -z "$out" ] || { echo "$out" >&2; exit 1; }
       echo "installed: $TARGET -> $SRC"
       ;;
     remove)
       if [ "$STATE" = absent ]; then echo "not installed: $TARGET"; continue; fi
-      out="$(problems | grep '^unknown item: ' || true)"
-      while IFS= read -r s; do
-        [ -n "$s" ] || continue
-        out="$(printf '%s\n' "$out" | grep -vxF "unknown item: $TARGET/$s" || true)"
-      done < <(stale_links)
-      [ -z "$out" ] || refuse "$TARGET holds items this script did not create:"$'\n'"$out"
-      while IFS= read -r -d '' item; do
-        [ -L "$item" ] || continue
-        case "$(readlink "$item")" in
-          "$SRC"/*) echo "remove link: $item"; rm -- "$item" ;;
+      while IFS= read -r line; do
+        case "$line" in
+          ok\ * | fix\ *)
+            echo "remove link: $TARGET/${line#* }"
+            rm -- "$TARGET/${line#* }"
+            ;;
         esac
-      done < <(find "$TARGET" -mindepth 1 -maxdepth 1 -print0)
+      done < <(items)
       if [ -e "$TARGET/.DS_Store" ]; then rm -- "$TARGET/.DS_Store"; fi
       rm -- "$TARGET/$MARKER"
       rmdir -- "$TARGET"
