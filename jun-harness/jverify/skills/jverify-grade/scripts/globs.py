@@ -6,7 +6,7 @@ import re
 
 
 @functools.lru_cache(maxsize=None)
-def glob_rx(pattern):
+def glob_rx(pattern, ignore_case=False):
     if "/" not in pattern:
         pattern = "**/" + pattern
     out, i = [], 0
@@ -23,8 +23,8 @@ def glob_rx(pattern):
         else:
             out.append(re.escape(pattern[i]))
             i += 1
-    return re.compile("".join(out) + r"\Z")
+    return re.compile("".join(out) + r"\Z", re.I if ignore_case else 0)
 
 
-def matches(path, patterns):
-    return any(glob_rx(p).match(path) for p in patterns)
+def matches(path, patterns, ignore_case=False):
+    return any(glob_rx(p, ignore_case).match(path) for p in patterns)

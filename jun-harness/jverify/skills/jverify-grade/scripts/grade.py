@@ -25,6 +25,7 @@ import sys
 import tomllib
 from pathlib import Path
 
+from codemap import Unparsable, ini_sections, toml_tables
 from gitread import Blobs, GitError, changed_files, git
 from globs import matches
 
@@ -32,10 +33,9 @@ RULES = Path(__file__).resolve().parent / "rules.toml"
 SKILL = "jverify-grade"
 GRADES = ("green", "yellow", "red")
 NOT_IN_LINES = ("test", "generated", "lock", "docs")
-NOT_IN_FILES = ("generated", "lock")
-IMPORT_BLOCK = re.compile(r'^import\s*\((.*?)^\)', re.M | re.S)
-IMPORT_ONE = re.compile(r'^import\s+(?:[\w.]+\s+)?"([^"]+)"', re.M)
-QUOTED = re.compile(r'"([^"]+)"')
+IMPORT_BLOCK = re.compile(r'^\s*import\s*\((.*?)\)', re.M | re.S)
+IMPORT_ONE = re.compile(r'^\s*import\s+((?:[\w.]+\s+)?"[^"]+")', re.M)
+IMPORT_SPEC = re.compile(r'(?:([\w.]+)\s+)?"([^"]+)"')
 MODULE = re.compile(r'^\s*module\s+"?([^\s"]+)"?', re.M)
 
 
@@ -54,18 +54,35 @@ def ev(path):
 
 # --- settings -----------------------------------------------------------------------
 
+def _strings(value):
+    return isinstance(value, list) and all(isinstance(v, str) for v in value)
+
+
 def _valid_sensitive(entry):
+    """True for a [[sensitive]] entry of the right shape whose regexes compile."""
     if not (isinstance(entry, dict) and isinstance(entry.get("class"), str)
-            and all(isinstance(p, str) for p in entry.get("paths", []))):
+            and _strings(entry.get("paths", []))):
         return False
-    for regexes in entry.get("content", {}).values():
-        for rx in regexes:
-            re.compile(rx)                    # raises re.error
+    for table in ("content", "imports"):
+        value = entry.get(table, {})
+        if not (isinstance(value, dict) and all(_strings(v) for v in value.values())):
+            return False
+    try:
+        for regexes in entry.get("content", {}).values():
+            for rx in regexes:
+                re.compile(rx)
+    except re.error:
+        return False
     return True
 
 
+def _table(value):
+    return value if isinstance(value, dict) else {}
+
+
 def load_rules(blobs, base):
-    """rules.toml with the settings of the base's .jverify/config.toml applied."""
+    """rules.toml with the settings of the base's .jverify/config.toml applied. A setting
+    of the wrong shape is left out and named in the notes."""
     with open(RULES, "rb") as f:
         rules = tomllib.load(f)
     notes, text = [], blobs.text(f"{base}:.jverify/config.toml")
@@ -75,33 +92,50 @@ def load_rules(blobs, base):
         extra = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
         return rules, [f".jverify/config.toml on the base is not TOML ({e}); built-in rules only"]
+
+    def ignored(name):
+        notes.append(f".jverify/config.toml: {name} ignored (wrong type or value)")
+
     grading = extra.get("grading", {})
-    if grading.get("default_grade") in GRADES:
-        rules["grading"]["default_grade"] = grading["default_grade"]
+    if not isinstance(grading, dict):
+        ignored("grading")
+        grading = {}
+    if "default_grade" in grading:
+        if grading["default_grade"] in GRADES:
+            rules["grading"]["default_grade"] = grading["default_grade"]
+        else:
+            ignored("grading.default_grade")
     for table in ("green", "wide"):
+        if not isinstance(grading.get(table, {}), dict):
+            ignored(f"grading.{table}")
+            continue
         for key, value in grading.get(table, {}).items():
             known = rules["grading"][table].get(key)
             if isinstance(known, int) and isinstance(value, int) and not isinstance(value, bool) \
                     and value >= 0:
                 rules["grading"][table][key] = value
-            elif isinstance(known, list) and isinstance(value, list) \
-                    and all(isinstance(v, str) for v in value):
+            elif isinstance(known, list) and _strings(value):
                 rules["grading"][table][key] = known + value
             else:
-                notes.append(f".jverify/config.toml: grading.{table}.{key} ignored")
+                ignored(f"grading.{table}.{key}")
     tests = extra.get("tests", {})
     for key in ("patterns", "data"):
-        if all(isinstance(v, str) for v in tests.get(key, [])):
-            rules["kinds"]["test"] += tests.get(key, [])
-    for entry in extra.get("sensitive", []):
-        try:
-            ok = _valid_sensitive(entry)
-        except re.error:
-            ok = False
-        if ok:
+        value = _table(tests).get(key, [])
+        if _strings(value):
+            rules["kinds"]["test"] += value
+        else:
+            ignored(f"tests.{key}")
+    if not isinstance(tests, dict):
+        ignored("tests")
+    sensitive = extra.get("sensitive", [])
+    if not isinstance(sensitive, list):
+        ignored("sensitive")
+        sensitive = []
+    for entry in sensitive:
+        if _valid_sensitive(entry):
             rules["sensitive"].append(entry)
         else:
-            notes.append(f".jverify/config.toml: a [[sensitive]] entry ignored: {entry!r:.80}")
+            ignored(f"a [[sensitive]] entry ({entry!r:.60})")
     return rules, notes
 
 
@@ -119,7 +153,7 @@ def kind(f, rules):
     if matches(f.path, k["test"]):
         return "test"
     first = (f.before or "").split("\n", 1)[0]
-    if matches(f.path, k["generated"]) or (f.status != "added" and re.match(k["generated_marker"], first)):
+    if matches(f.path, k["generated"]) or re.match(k["generated_marker"], first):
         return "generated"
     if matches(f.path, k["docs"]):
         return "docs"
@@ -128,20 +162,79 @@ def kind(f, rules):
     return "config"
 
 
+def comment_only(line, style):
+    """True when the whole line is a comment, so it says nothing about the code."""
+    s = line.strip()
+    if style == "hash":
+        return s.startswith("#")
+    if style == "c":
+        if s.startswith("//"):
+            return True
+        if s.startswith("/*"):
+            end = s.find("*/", 2)
+            return end == -1 or not s[end + 2:].strip()
+    return False
+
+
+def go_imports(text):
+    """[(name used in the code, import path)] of a Go text; the name is '.' or '_' for
+    those imports."""
+    specs = IMPORT_ONE.findall(text)
+    specs += [spec for block in IMPORT_BLOCK.findall(text) for spec in block.splitlines()]
+    out = []
+    for spec in specs:
+        for alias, path in IMPORT_SPEC.findall(spec):
+            out.append((alias or path.rsplit("/", 1)[-1], path))
+    return out
+
+
+def _imports_hit(f, wanted, lines):
+    """True when the change adds an import of a wanted package, or adds a line that uses
+    a name under which the file imports one."""
+    if not wanted:
+        return False
+    for name, path in go_imports(f.after or ""):
+        if path not in wanted:
+            continue
+        if any(f'"{path}"' in line for line in lines) or (name in (".", "_") and lines):
+            return True
+        if any(re.search(rf"(?<![\w.]){re.escape(name)}\.", line) for line in lines):
+            return True
+    return False
+
+
+def _checker_tables_changed(f, rules):
+    """True when a checker's table in pyproject.toml, setup.cfg or tox.ini differs, or when
+    one of those files does not parse."""
+    t, name = rules["checker_tables"], os.path.basename(f.path)
+    try:
+        if name == "pyproject.toml":
+            return toml_tables(f.before, t["pyproject_tools"]) != toml_tables(f.after, t["pyproject_tools"])
+        if name in t["ini_files"]:
+            return ini_sections(f.before, t["ini_sections"]) != ini_sections(f.after, t["ini_sections"])
+    except Unparsable:
+        return True
+    return False
+
+
 def file_facts(f, rules):
     lang = language(f.path, rules)
-    prefixes = tuple(rules["comments"].get(lang or "", []))
-    lines = [t for _n, t in f.added if t.strip() and not t.strip().startswith(prefixes)] \
-        if prefixes else [t for _n, t in f.added if t.strip()]
+    style = rules["comments"].get(lang or "")
+    lines = [re.sub(r"/\*.*?\*/", " ", t) if style == "c" else t
+             for _n, t in f.added if t.strip() and not comment_only(t, style)]
     sensitive, content = [], []
     for entry in rules["sensitive"]:
-        if matches(f.path, entry.get("paths", [])) and entry["class"] not in sensitive:
+        if matches(f.path, entry.get("paths", []), ignore_case=True) and entry["class"] not in sensitive:
             sensitive.append(entry["class"])
         regexes = entry.get("content", {}).get(lang or "", [])
-        if any(re.search(rx, line) for rx in regexes for line in lines) and entry["class"] not in content:
+        hit = any(re.search(rx, line) for rx in regexes for line in lines) or \
+            (lang == "go" and _imports_hit(f, entry.get("imports", {}).get("go", []), lines))
+        if hit and entry["class"] not in content:
             content.append(entry["class"])
+    if f.content_changed and _checker_tables_changed(f, rules) and "verification" not in sensitive:
+        sensitive.append("verification")
     k = kind(f, rules)
-    code_like = k == "code" or (k == "test" and matches(f.path, rules["kinds"]["code"]))
+    code_like = matches(f.path, rules["kinds"]["code"]) and k in ("code", "test", "generated")
     return {"path": ev(f.path), "kind": k, "language": lang, "added": len(f.added),
             "deleted": len(f.deleted), "sensitive": sensitive, "content": content,
             "package": os.path.dirname(f.path) if code_like else None,
@@ -173,9 +266,7 @@ def go_fan_in(repo, head, blobs, packages):
                 matches(path, ["vendor/**", "**/testdata/**"]):
             continue
         text = blobs.text(sha) or ""
-        found = set(IMPORT_ONE.findall(text))
-        for block in IMPORT_BLOCK.findall(text):
-            found.update(QUOTED.findall(block))
+        found = {path for _name, path in go_imports(text)}
         folder = os.path.dirname(path)
         for imp in found & targets.keys():
             if folder != targets[imp]:
@@ -200,7 +291,9 @@ def decide(files, totals, rules):
         ("files", t["files"] > green["max_files"]),
         ("packages", t["packages"] > green["max_packages"]),
         ("config-file", t["config_files"] > 0),
-        ("tests-changed", t["tests_changed"])) if hit), None)
+        ("tests-changed", t["tests_changed"]),
+        ("lock-file", t["lock_files"] > 0),
+        ("generated-file", t["generated_files"] > 0)) if hit), None)
     size = rules["grading"]["default_grade"] if too_big else "green"
     steps.append({"step": "size", "result": size, "rule": too_big, "evidence": None})
     wide = rules["grading"]["wide"]
@@ -232,11 +325,13 @@ def run(repo, base_ref, head_ref, min_grade=None):
     allow = rules["grading"]["green"]["allow_config_paths"]
     totals = {
         "changed_lines": sum(f["added"] + f["deleted"] for f in files if f["kind"] not in NOT_IN_LINES),
-        "files": sum(f["kind"] not in NOT_IN_FILES for f in files),
+        "files": len(files),
         "packages": len(packages),
         "max_fan_in": max(fan_in.values(), default=0),
         "config_files": sum(f["kind"] == "config" and not matches(f["path"], allow) for f in files),
         "tests_changed": any(f["kind"] == "test" for f in files),
+        "lock_files": sum(f["kind"] == "lock" for f in files),
+        "generated_files": sum(f["kind"] == "generated" for f in files),
     }
     status, grade, steps, recommended, person = "pass", None, [], [], []
     if not changes:
@@ -249,7 +344,9 @@ def run(repo, base_ref, head_ref, min_grade=None):
             steps.append({"step": "min-grade", "result": grade, "rule": "--min-grade", "evidence": None})
         recommended = list(rules["recommended"][grade])
         if grade == "red":
-            person.append({"rule": "grade-red", "evidence": steps[0]["evidence"] or "",
+            why_red = next(st for st in steps if st["result"] in ("red", "wide", grade))
+            person.append({"rule": "grade-red",
+                           "evidence": why_red["evidence"] or f"{why_red['step']}: {why_red['rule']}",
                            "why": "a red change needs a person to look at it before it is merged"})
     if head_ref == "HEAD" and git(repo, "status", "--porcelain", "--untracked-files=normal").strip():
         notes.append("uncommitted or untracked files are not graded: commit them and run again")
@@ -308,18 +405,18 @@ def main(argv=None):
     try:
         repo = git(args.repo, "rev-parse", "--show-toplevel").strip()
         result = run(repo, args.base or default_base(repo), args.head, args.min_grade)
+        folder = args.out or out_dir(repo, result["head"])
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, "result.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(result, f, indent=2, ensure_ascii=False)
+            f.write("\n")
     except GitError as e:
         print(f"{SKILL}: {e}", file=sys.stderr)
         return 3
     except Exception as e:                    # never report a grade for a crash
         print(f"{SKILL}: internal error: {type(e).__name__}: {e}", file=sys.stderr)
         return 3
-    folder = args.out or out_dir(repo, result["head"])
-    os.makedirs(folder, exist_ok=True)
-    path = os.path.join(folder, "result.json")
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(result, f, indent=2, ensure_ascii=False)
-        f.write("\n")
     print(summary(result, path))
     return 0 if result["status"] == "pass" else 2
 

@@ -7,7 +7,7 @@ default_grade = "yellow"        # the grade of a change too big for green
 
 [grading.green]                 # green needs every one of these
 max_changed_lines = 10          # added + deleted lines of code and config files
-max_files = 3                   # files, not counting generated and lock files
+max_files = 3                   # files of every kind
 max_packages = 1                # folders with code files
 allow_config_paths = []         # config files that do not block green
 
@@ -24,6 +24,8 @@ red = ["jverify-intake", "jverify-static", "jverify-tests", "jverify-mutation", 
        "jverify-acceptance"]
 
 # File kinds. Every changed file is the first kind that matches; anything else is config.
+# Lines of test, lock, generated and docs files are not counted; lock and generated files
+# still block green.
 [kinds]
 test = ["**/*_test.go", "**/test_*.py", "**/*_test.py", "**/conftest.py", "**/*_test.c*",
         "**/test_*.c*", "**/testdata/**", "**/fixtures/**", "**/__snapshots__/**",
@@ -41,24 +43,26 @@ code = ["**/*.go", "**/*.py", "**/*.pyi", "**/*.c", "**/*.cc", "**/*.cpp", "**/*
 # a change cannot make its own file generated.
 generated_marker = '^// Code generated .* DO NOT EDIT\.$'
 
-# Lines that are only a comment, per language, are left out of the content patterns.
+# Lines that are only a comment are left out of the content patterns: "c" is a line that
+# starts with // or is one closed /* */ comment; "hash" is a line that starts with #.
 [comments]
-go = ["//", "/*", "*"]
-python = ["#"]
-cpp = ["//", "/*", "*"]
+go = "c"
+python = "hash"
+cpp = "c"
 
 [languages]
 go = [".go"]
 python = [".py", ".pyi"]
 cpp = [".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx"]
 
-# A changed file on one of `paths`, or an added line matching `content` for its language,
-# makes the change red.
+# Any of these makes the change red: a changed file on one of `paths` (case ignored); an
+# added line matching `content` for its language; in Go, an added import of a package in
+# `imports`, or an added line that uses a name under which the file imports one.
 [[sensitive]]
 class = "auth"
-paths = ["**/auth/**", "**/auth_*", "**/*_auth.*", "**/authn*", "**/authz*", "**/*oauth*",
-         "**/login*", "**/session*", "**/jwt*", "**/*token*", "**/permission*", "**/rbac*",
-         "**/acl*"]
+paths = ["**/auth*/**", "**/auth*", "**/*_auth*", "**/*oauth*", "**/login*", "**/session*",
+         "**/jwt*", "**/*token*", "**/*password*", "**/*passwd*", "**/*credential*",
+         "**/permission*", "**/rbac*", "**/acl*"]
 
 [[sensitive]]
 class = "crypto"
@@ -69,8 +73,10 @@ paths = ["**/crypto/**", "**/*crypt*", "**/tls*", "**/cert*", "**/*secret*", "**
 class = "concurrency"
 paths = ["**/raft/**", "**/paxos/**", "**/consensus/**", "**/replicat*", "**/lock/**",
          "**/*mutex*", "**/*_lock.*", "**/sched*"]
+imports = { go = ["sync", "sync/atomic"] }
 [sensitive.content]
-go = ['^\s*go\s+\S', '\bgo\s+func\s*\(', '\bsync\.', '\batomic\.', '\bchan\b']
+go = ['(?:^|[;{}]|\belse)\s*go\b(?!\s*[:=])', '\bgo\s+func\b', '\bsync\.', '\batomic\.',
+      '\bchan\b']
 python = ['\bthreading\b', '\basyncio\b', '\bmultiprocessing\b']
 cpp = ['std::thread', 'std::mutex', 'std::atomic', '\bpthread_']
 
@@ -87,6 +93,7 @@ paths = ["Dockerfile*", "**/*.tf", "**/k8s/**", "**/helm/**", "**/deploy/**",
 [[sensitive]]
 class = "memory"
 paths = ["**/alloc*", "**/mem*", "**/buffer*"]
+imports = { go = ["unsafe", "C"] }
 [sensitive.content]
 cpp = ['\bmalloc\b', '\bcalloc\b', '\brealloc\b', '\bfree\(', '\bnew\s+\w', '\bdelete\b',
        '\bmemcpy\b', '\bmemmove\b', '\bstrcpy\b', '\bsprintf\b', '\breinterpret_cast\b']
@@ -100,3 +107,19 @@ paths = [".jverify/**", "staticcheck.conf", ".golangci.*", "ruff.toml", ".ruff.t
          "pytest.toml", ".coveragerc", ".clang-tidy", ".semgrepignore", ".semgrep/**",
          ".gitleaks.toml", ".gitleaksignore", ".gremlins.yaml", "mull.yml", ".flake8",
          ".pylintrc", "pylintrc"]
+
+# The files that steer the coding agents.
+[[sensitive]]
+class = "agent"
+paths = ["AGENTS.md", "CLAUDE.md", "GEMINI.md", "**/.claude/**", "**/.codex/**", "**/.agents/**",
+         "**/.cursor/**", ".cursorrules", ".windsurfrules", ".github/copilot-instructions.md",
+         ".aider*"]
+
+# Checker settings inside shared files make the change red (class verification) when
+# they differ after parsing, or when the file does not parse.
+[checker_tables]
+pyproject_tools = ["ruff", "pyright", "mypy", "pytest", "coverage", "pylint", "flake8", "bandit",
+                   "black", "isort", "pyrefly"]
+ini_files = ["setup.cfg", "tox.ini"]
+ini_sections = ["flake8", "mypy", "mypy-*", "tool:pytest", "pytest", "coverage:*", "pylint*",
+                "testenv*", "isort"]
