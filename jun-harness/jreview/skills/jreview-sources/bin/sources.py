@@ -20,7 +20,8 @@ and HEAD), so it also needs origin/HEAD whose merge base with HEAD is the run's 
 add: turns the reviewer's reply into candidates appended to candidates.json (made as [] when
 missing), ids going on from the highest `C<n>`, each row exactly `candidate`, `source`,
 `path`, `line`, `order_severity`, `claim`, `evidence`, `outcome: null`. code-review lines
-`path:line — severity — text` (or a JSON list of {file, line, summary, severity}):
+`path:line — severity — text` (or a JSON list of {file, line, summary, severity}; a path
+with a leading `/`, as code-review writes it, or inside the repository is made relative):
 important -> medium, nit -> low, pre_existing -> not added (counted), other or none ->
 medium. security-review blocks `# Vuln <n>: <title>: \\`path:line\\`` with `* Severity:`
 High / Medium / Low -> high / medium / low (other: medium). Refuses (exit 1, the reviewer
@@ -132,8 +133,13 @@ def one_line(text):
     return re.sub(r"\s+", " ", text).strip()
 
 
-def clean_path(path):
+def clean_path(path, root=None):
+    """A path relative to the repository: code-review writes repo-rooted paths such as
+    `/mathlib/x.py`; an absolute path inside the repository is made relative."""
     path = path.strip().strip("`").strip()
+    if root and path.startswith(root.rstrip("/") + "/"):
+        path = path[len(root.rstrip("/")) + 1:]
+    path = path.lstrip("/")
     while path.startswith("./"):
         path = path[2:]
     return path
@@ -146,7 +152,7 @@ def split_fix(text):
     return claim or text, text
 
 
-def parse_code_review(reply):
+def parse_code_review(reply, root=None):
     """Return (items, pre-existing count); each item (path, line, order severity, claim, evidence)."""
     items, pre = [], 0
     rows = None
@@ -171,7 +177,7 @@ def parse_code_review(reply):
             if not isinstance(r, dict):
                 continue
             sev = str(r.get("severity") or "").strip().lower()
-            path = clean_path(str(r.get("file") or r.get("path") or ""))
+            path = clean_path(str(r.get("file") or r.get("path") or ""), root)
             line = r.get("line")
             text = str(r.get("summary") or r.get("short_summary") or "")
             if sev == "pre_existing":
@@ -188,7 +194,8 @@ def parse_code_review(reply):
         m = CODE_LINE.match(raw)
         if not m:
             continue
-        path, line, sev, text = clean_path(m.group(1)), int(m.group(2)), m.group(3).lower(), m.group(4)
+        path, line, sev, text = (clean_path(m.group(1), root), int(m.group(2)),
+                                 m.group(3).lower(), m.group(4))
         if sev == "pre_existing":
             pre += 1
             continue
@@ -199,14 +206,14 @@ def parse_code_review(reply):
     return items, pre
 
 
-def parse_security_review(reply):
+def parse_security_review(reply, root=None):
     items = []
     cur = None
     blocks = []
     for raw in reply.splitlines():
         m = VULN.match(raw.strip())
         if m:
-            cur = {"title": one_line(m.group(1)), "path": clean_path(m.group(2)),
+            cur = {"title": one_line(m.group(1)), "path": clean_path(m.group(2), root),
                    "line": int(m.group(3)), "fields": {}, "last": None}
             blocks.append(cur)
             continue
@@ -262,7 +269,8 @@ def add(run, name, reply_path):
     if any(isinstance(r, dict) and r.get("source") == name for r in rows):
         raise Refused("candidates.json already has %s rows; start a new run" % name)
     parse = parse_code_review if name == "code-review" else parse_security_review
-    items, pre = parse(reply)
+    rc, root = git("rev-parse", "--show-toplevel")
+    items, pre = parse(reply, os.path.realpath(root) if rc == 0 and root else None)
     n = max([int(r["candidate"][1:]) for r in rows if isinstance(r, dict)
              and re.fullmatch(r"C[0-9]+", str(r.get("candidate")))] + [0])
     new = []

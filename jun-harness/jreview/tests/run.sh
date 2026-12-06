@@ -1476,7 +1476,8 @@ for name in names:
                                          r.get("order_severity"), r.get("outcome")))
         if set(r) != keys:
             fails.append("%s keys %s" % (r.get("candidate"), sorted(r)))
-        if type(r.get("line")) is not int or r["line"] < 1 or not r.get("path") or not r.get("claim"):
+        if (type(r.get("line")) is not int or r["line"] < 1 or not r.get("path")
+                or str(r["path"]).startswith("/") or not r.get("claim")):
             fails.append("%s: bad path, line or claim" % r.get("candidate"))
         if r.get("order_severity") not in ("high", "medium", "low"):
             fails.append("%s: order_severity %r" % (r.get("candidate"), r.get("order_severity")))
