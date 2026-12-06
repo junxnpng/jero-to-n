@@ -121,3 +121,11 @@ Total of both rounds about $1.05. No worktree was left after any call.
 
 - `jreview-intent`, called by `jreview` between find and verify when intent or criteria are
   given; the "not checked yet" sentence in `jreview` step 1 is then replaced by the call.
+
+## Review fixes
+
+The review (verdict pass, 0 High, 2 Medium, 5 Low) is fixed for M1 and M2 in step 5 of
+`skills/jreview/SKILL.md`: the last message replaces verify's own, starts with find's notes
+(uncommitted changes) and the intent sentence, and copies the report's header lines word for
+word. Left for later: a test assertion on the final message (rest of M1) and L1 to L5. The fix
+was not run through a behaviour run.

@@ -22,6 +22,9 @@ yourself, never review code, write no file of your own. Needs the skills `jrevie
    Zero candidates is no reason to stop: verify then writes a report that says `none`.
 4. Call the Skill tool with skill `jreview-verify` and args `--run <run>`. Follow its steps to
    the end, then come back here. No such skill: the message of step 2, and stop.
-5. End with: the lines of `<run>/report.md` before its `## Dropped` line (or "no report.md":
+5. Your last message replaces the messages of find and verify; write it even if they already
+   printed theirs. Start it with every note find printed (such as uncommitted changes not
+   reviewed) and the intent sentence of step 1 if any. Then copy word for word
+   the lines of `<run>/report.md` before its `## Dropped` line (or "no report.md":
    verify stopped; give its reason), then the paths of `<run>/findings.json` and
    `<run>/report.md`, writing "(not written)" after each that does not exist.
