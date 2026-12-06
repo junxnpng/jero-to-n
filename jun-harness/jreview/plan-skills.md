@@ -158,12 +158,26 @@ Split (decided after PR 4) into three pull requests, in this order: **5b** tiers
   turns the replies into `candidates.json` rows and writes `sources-status.txt` (one `ok` or
   `not run: <reason>` line per reviewer), which verify copies into the `sources:` line of
   `report.md`. Codex is 5a-2.
+- 5a-2 (built, see `impl-notes-skills-5a2.md`): Codex is the third reviewer of
+  `jreview-sources`, after the built-ins, run without a subagent by one Bash call of
+  `bin/sources.py codex <run> [--deadline <d>]`: `codex exec review --base <merge base> -c
+  sandbox_mode="read-only" -c approval_policy="never" --ephemeral --json` from the repository
+  top, at most 300 s; its review text becomes `source: codex` rows (`[P0]`/`[P1]` high, `[P2]`
+  medium, `[P3]` low); missing, not logged in, time limit, non-zero exit, interrupted or
+  unparsable: `codex: not run: <reason>`. Sources can be switched off (user request): a
+  `sources:` section in the settings file (`sources: {code-review: on, security-review: off,
+  codex: on}`, default all on, read by `read_settings.py`) and `--skip <name>[,<name>]` on
+  `jreview` (passed to `jreview-sources`) and `jreview-sources`; an off source is `<name>:
+  skipped (off)`; an unknown name stops the review before anything starts.
 - Tests: the fake `codex` from `tests/fake-codex`; a missing source; the `yellow` and `red`
   scratch branches.
   5b: `tests/run.sh jreview` checks the `grade:` line (green or not graded on `bug` and
   `clean`).
   5a-1: `tests/run.sh unit` runs `tests/test_sources.py`; `tests/run.sh sources` runs `/jreview
   main` once on `red`.
+  5a-2: unit tests for the Codex parser and run (with the fake `codex`), the `sources:`
+  settings and `--skip`; `tests/run.sh sources` runs `/jreview main --skip security-review`
+  once on `red` with the fake `codex`.
 - Usable after merge: risky changes get the extra reviewers.
 
 ### Step 6. Settings and re-review
