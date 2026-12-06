@@ -46,5 +46,5 @@ shellcheck -x -S style jun-harness/jverify/install.sh
 
 스킬마다 자기 테스트가 `skills/<스킬>/tests/`에 있습니다. 실제 저장소가 필요한 테스트는
 `testkit/`의 Go 픽스처(sessiond)와 심은 결함 사례(`testkit/cases/`)를 씁니다. 픽스처 저장소를
-만드는 테스트 도우미는 `testkit/repo.py`입니다. `gitread.py`와 `globs.py`는 스킬마다 같은 사본을 두고,
+만드는 테스트 도우미는 `testkit/repo.py`입니다. `gitread.py`, `globs.py`, `codemap.py`는 스킬마다 같은 사본을 두고,
 사본이 같은지는 `tests/test_skills.py`가 봅니다.
