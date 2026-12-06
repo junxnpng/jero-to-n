@@ -17,11 +17,14 @@ and `<repo>`.
    the folder as an absolute path; `<run name>` = its last part.
 2. Stop with a message naming what is wrong when: the folder does not exist; it has no
    `packet/meta.txt` with the lines `base: `, `merge base: `, `head: ` (take `<base>`, `<head>`
-   from them) or no `packet/rules.md`; it already has `report.md` ("already verified"); it has
+   from them) or no `packet/rules.md`; it has a `report.md` whose first line is not
+   `status: failed (not finished)` ("already verified"); it has
    no `candidates.json` (also print `find-status.txt` if there); `candidates.json` is not a
    JSON list, or a row lacks `candidate`, `path`, `line` or `claim`. Never guess a folder.
-3. Write `<run>/report.md` as the one line `status: failed (not finished)` (step 6 replaces
-   it) and make `<run>/verifiers/`.
+3. An unfinished earlier verify (that first line): remove its worktrees
+   `<repo>/.jreview/worktrees/<run name>-*`, then `verifiers/`, `findings.json`,
+   `findings.invalid.json`, `dropped.json`, and start again. Write `<run>/report.md` as the one
+   line `status: failed (not finished)` (step 6 replaces it) and make `<run>/verifiers/`.
 
 ## 2. Order and limit (every row gets an `outcome` by step 5)
 
@@ -46,9 +49,10 @@ For each candidate to verify, `<id>` its `candidate`:
    `git worktree remove --force <worktree>` and `git worktree prune`.
 4. Outcome. Failed: the subagent or worktree failed, the reply has no JSON object block that
    parses, or its last line is not `role-read: verify` → `dropped:verifier-failed` (status
-   `incomplete`; never ask again). `unconfirmed`, or `confirmed` without a `severity` of
-   `high`/`medium`/`low` or without an `evidence` naming at least one `file:line` →
-   `dropped:unconfirmed`. Else confirmed: kept, with the verifier's severity, its `line` when
+   `incomplete`; never ask again). Kept only when `verdict` is exactly `confirmed`, `severity`
+   is `high`, `medium` or `low`, and `evidence` names at least one `file:line`; any other
+   verdict (`unconfirmed`, partly, missing, anything else) → `dropped:unconfirmed`. A kept
+   candidate takes the verifier's severity, its `line` when
    it is an integer >= 1 (else the row's), the row's `path` and `claim`, and its evidence.
 
 ## 4. Low cap
@@ -57,7 +61,8 @@ Keep at most 3 `low`, lowest ids first; the others get `dropped:over-low-cap`.
 
 ## 5. Write (in this order)
 
-1. `findings.json`: `{"schema": 1, "reviewer": {"label": "jreview"}, "findings": [...]}`, kept
+1. If candidates were sent to verifiers and every one failed, write no `findings.json`;
+   status `failed`; go to 5.3. Else `findings.json`: `{"schema": 1, "reviewer": {"label": "jreview"}, "findings": [...]}`, kept
    findings as `F1`, `F2`, ... (high, then medium, then low, then candidate id), each with
    exactly `id`, `path`, `line`, `severity`, `claim`, `repro: null`.
 2. Run `python3 <skill>/bin/check_findings.py <run>/findings.json`. Non-zero exit: fix the
@@ -74,7 +79,8 @@ Replace `report.md`. First lines, one each: `status: complete | incomplete | fai
 `head: <head>`, `base: <base> @ <merge base>`, `candidates: <N>`, `verified: <N>`,
 `not verified: <N>`, `verifiers failed: <N>`, `checker: <its last line>`. Then
 `## Findings`: per finding by severity: id, severity, `path:line`, claim, the verifier's
-evidence, candidate id and source; or the word `none`. Then `## Dropped`: one line per row,
+evidence, candidate id and source; or `none` (`complete`), or `none confirmed (<N> not
+checked)` otherwise. Then `## Dropped`: one line per row,
 `<id> <reason> <path>:<line> <claim>`, or `none`. `complete` = every candidate verified or
 dropped as duplicate or low cap, no verifier failed, the checker accepted the file.
 

@@ -125,3 +125,17 @@ the same files with the Write tool; the files are as the skill says.
 - Step 3 (`jreview`): one call that runs find, then verify, with one run folder.
 - Intent rows (`source: intent`, `kind` in verify.md, always `high`) come with step 4.
 - Repro and the merge-base check (step 7).
+
+## Review fixes
+
+The review (verdict pass, 0 High, 4 Medium, 10 Low) is fixed for M1 to M3 in `SKILL.md`:
+
+- M1: a candidate is kept only on a `confirmed` verdict with a valid severity and `file:line`
+  evidence; any other verdict is `dropped:unconfirmed`.
+- M2: a run folder whose `report.md` still says `status: failed (not finished)` is cleaned and
+  verified again instead of refused as "already verified".
+- M3: when every verifier failed, no `findings.json` is written and the status is `failed`; an
+  incomplete run reports `none confirmed (<N> not checked)` instead of `none`.
+
+Left for later: M4 (the evidence-leak check in `run.sh verify` compares substrings, not the
+exact prompt template) and L1 to L10. These fixes were not run through a behaviour run.
