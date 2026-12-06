@@ -8,9 +8,43 @@ sources; every candidate is checked by an independent verifier before it is kept
 `findings.json` (the layer-7 format of the verification design, section 7.8) plus `report.md`.
 It reports and never blocks.
 
-Spec: `spec.md`. Plan: `plan.md` (revision 3). Reviews of the plan: `plan-review*.md`.
+Spec: `spec.md`. Plan: `plan.md` (revision 3), delivered as small skills by
+`plan-skills.md`. Reviews of the plan: `plan-review*.md`.
 
-## Files
+## Small skills (current)
+
+The review is being rebuilt as small skills under `skills/`, one stage each, all reading and
+writing one run folder `<repo>/.jreview/<UTC time>-<short sha>/` (see `plan-skills.md`). Built
+so far:
+
+| Skill | What it does |
+|---|---|
+| `skills/jreview-find/` | `/jreview-find [base] [--run <folder>]`: lists suspected defects the branch adds, unverified, in `candidates.json` |
+
+Install one skill at a time (dry run first; nothing is installed unless named):
+
+```
+./install.sh --list                     # skills here and which are installed
+./install.sh jreview-find               # dry run: shows the link it would make
+./install.sh --apply jreview-find       # ~/.claude/skills/jreview-find -> skills/jreview-find
+./install.sh --check jreview-find
+./install.sh --remove jreview-find      # removes only its own link
+```
+
+`--skills-dir DIR` names another skills folder. Tests: `tests/run.sh unit` (install and
+checker tests, no model calls) and `tests/run.sh find` (two `claude -p` runs on the scratch
+repository; logs in `tests/runs/`, ignored by git). `tests/make_scratch.sh` no longer writes
+the v1 settings copies (it looks for `settings.yaml` at the top level, now in `v1/`).
+
+## The first version (`v1/`)
+
+`v1/` holds the first version, one skill of 240 lines with its roles, references, template
+and settings. It is source material for the small skills: nothing reads it, and the install
+script does not install it. `bin/check_findings.py` and its tests stay at the top level until
+`jreview-verify` takes them. The sections below describe v1; its paths are relative to `v1/`
+except `bin/` and `tests/`.
+
+## Files (v1)
 
 | File | What it is |
 |---|---|
@@ -24,23 +58,19 @@ Spec: `spec.md`. Plan: `plan.md` (revision 3). Reviews of the plan: `plan-review
 | `references/parts.md` | installed parts: needed when, check, install, behaviour when missing |
 | `templates/REVIEW.md` | template a repository copies to its root |
 | `bin/check_findings.py` | format checker for `findings.json` (the only code) |
-| `install.sh` | links the skill into a skills folder (dry run by default) |
 | `tests/` | checker and installer tests, fixtures, `make_scratch.sh`, a fake Codex CLI |
 
-## How to call it
+## How to call v1
 
-Install: `./install.sh` (dry run), then `./install.sh --apply` and `./install.sh --check`. It
-makes `~/.claude/skills/jreview/` a real folder of links to `SKILL.md`, `settings.yaml`,
-`roles/`, `references/`, `templates/` and `bin/` here; `--remove` undoes it and `--skills-dir`
-names another skills folder. Calling the skill as `/jreview` after an install has not been
-checked yet. `<jreview folder>` below is the absolute path of this folder.
+The v1 install (a folder of links under `~/.claude/skills/jreview/`) is gone; v1 is
+called by path only.
 
 By path, without an install: start a Claude Code session whose working folder is the repository under review and tell it to
-follow this file. Non-interactive form, as used for every check below:
+follow `v1/SKILL.md`. Non-interactive form, as used for every check below:
 
 ```
 cd <repository> && git checkout <branch to review> && \
-claude -p "Follow <jreview folder>/SKILL.md to review the current branch of this repository.
+claude -p "Follow <jreview folder>/v1/SKILL.md to review the current branch of this repository.
 Base branch: main. --settings <settings file>
 Intent: file <file>. Acceptance criteria: file <file>. Verify record: <record.json>" \
   --add-dir <jreview folder> \
