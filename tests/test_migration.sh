@@ -9,13 +9,16 @@ set -euo pipefail
 cd "$LIB_REPO"
 
 # compare OLD NEW [EXTRA...]: the same source files (git would commit them) with the same
-# content and exec bit; EXTRA names files only the new folder has.
+# content and exec bit; EXTRA names files only the new folder has, or, written ~<path>, a file
+# both have whose content was changed on purpose (it must differ, so the list stays current).
 compare() {
   python3 - "$LIB_REPO" "$@" <<'PYEOF'
 import os, sys
 sys.path.insert(0, os.path.join(sys.argv[1], "tools"))
 import features, srcfiles
-repo, old, new, extra = sys.argv[1], sys.argv[2], sys.argv[3], set(sys.argv[4:])
+repo, old, new = sys.argv[1], sys.argv[2], sys.argv[3]
+extra = {x for x in sys.argv[4:] if not x.startswith("~")}
+changed = {x[1:] for x in sys.argv[4:] if x.startswith("~")}
 def files(d):
     out = {}
     for f in srcfiles.list_files(repo, [d]):
@@ -27,9 +30,14 @@ a, b = files(old), files(new)
 probs = [f"only in {old}: {r}" for r in sorted(set(a) - set(b))]
 probs += [f"only in {new}: {r}" for r in sorted(set(b) - set(a) - extra)]
 probs += [f"listed extra but missing: {new}/{r}" for r in sorted(extra - set(b))]
+probs += [f"listed as changed but missing: {r}" for r in sorted(changed - (set(a) & set(b)))]
 for r in sorted(set(a) & set(b)):
     pa, pb = a[r], b[r]
-    if open(pa, "rb").read() != open(pb, "rb").read():
+    same = open(pa, "rb").read() == open(pb, "rb").read()
+    if r in changed:
+        if same:
+            probs.append(f"listed as changed but equal: {r}")
+    elif not same:
         probs.append(f"content differs: {r}")
     elif (os.stat(pa).st_mode & 0o111 != 0) != (os.stat(pb).st_mode & 0o111 != 0):
         probs.append(f"exec bit differs: {r}")
@@ -74,6 +82,43 @@ if [ "$RC" -eq 0 ]; then ok "$n"; else no "$n"; fi
 n="harness/core holds only the copied files, feature.toml and tests/run.sh"
 got="$(cd harness/core && git ls-files --cached --others --exclude-standard | LC_ALL=C sort | tr '\n' ' ')"
 want="AGENTS.md feature.toml files/ccusage-cache.sh files/statusline-command.sh files/statusline.conf hooks/git_push_guard.py hooks/secret_guard.py rules/scripts.md settings.json tests/run.sh "
+if [ "$got" = "$want" ]; then ok "$n"; else OUT="got: $got"; no "$n"; fi
+
+# --- harness/jflow -----------------------------------------------------------------------
+case_compare "harness/jflow/agents equals jun-harness/claude/agents" \
+  jun-harness/claude/agents harness/jflow/agents
+case_compare "harness/jflow/files/jflow equals jun-harness/claude/jflow" \
+  jun-harness/claude/jflow harness/jflow/files/jflow
+for f in jflow_guard.py jflow_prompt.py jflow_session.py jflow_stop.py jflow_stopfail.py; do
+  same_file "jun-harness/claude/hooks/$f" "harness/jflow/hooks/$f"
+done
+n="harness/jflow/hooks/jflow_hooklib.py differs from its source only in the jflow folder lookup"
+run python3 - <<'PYEOF'
+old = open("jun-harness/claude/hooks/jflow_hooklib.py").read()
+new = open("harness/jflow/hooks/jflow_hooklib.py").read()
+a = old.split('LIB = os.path.normpath(os.path.join(HERE, "..", "jflow", "lib"))\n', 1)
+b = new.split('# The jflow folder beside hooks/', 1)
+assert len(a) == 2 and len(b) == 2, "lookup block not found"
+assert a[0] == b[0], "text before the lookup differs"
+tail_old = a[1].split("\n", 2)[2]  # after the JFLOW_BIN and MD_FORMAT lines
+tail_new = b[1].split('MD_FORMAT = os.path.join(JFLOW_DIR, "docs", "md-format.md")\n', 1)[1]
+assert tail_old == tail_new, "text after the lookup differs"
+PYEOF
+if [ "$RC" -eq 0 ]; then ok "$n"; else no "$n"; fi
+n="harness/core and harness/jflow settings.json merged in list order equal jun-harness/claude/settings.json"
+run python3 - "$LIB_REPO" <<'PYEOF'
+import json, os, sys
+sys.path.insert(0, os.path.join(sys.argv[1], "tools"))
+import settings_merge
+frags = [(f, json.load(open(f + "/settings.json"))) for f in ("harness/core", "harness/jflow")]
+merged = settings_merge.merge_fragments(frags)
+old = json.load(open("jun-harness/claude/settings.json"))
+assert json.dumps(merged) == json.dumps(old), "differs (content or key order)"
+PYEOF
+if [ "$RC" -eq 0 ]; then ok "$n"; else no "$n"; fi
+n="harness/jflow holds only the copied files, settings.json, feature.toml, README.md and tests/run.sh"
+got="$(cd harness/jflow && git ls-files --cached --others --exclude-standard | grep -v '^agents/\|^files/jflow/' | LC_ALL=C sort | tr '\n' ' ')"
+want="README.md feature.toml hooks/jflow_guard.py hooks/jflow_hooklib.py hooks/jflow_prompt.py hooks/jflow_session.py hooks/jflow_stop.py hooks/jflow_stopfail.py settings.json tests/run.sh "
 if [ "$got" = "$want" ]; then ok "$n"; else OUT="got: $got"; no "$n"; fi
 
 # --- skills ------------------------------------------------------------------------------
