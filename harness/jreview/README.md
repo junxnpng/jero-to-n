@@ -8,32 +8,57 @@ sources; every candidate is checked by an independent verifier before it is kept
 `findings.json` (the layer-7 format of the verification design, section 7.8) plus `report.md`.
 It reports and never blocks.
 
-Spec: `spec.md`. Plan: `plan.md` (revision 3), delivered as small skills by
-`plan-skills.md`. Reviews of the plan: `plan-review*.md`.
+Spec: `docs/spec.md`. Plan: `docs/plan.md` (revision 3), delivered as small skills by
+`docs/plan-skills.md`. Reviews of the plan: `docs/plan-review*.md`; implementation notes and
+reviews: `docs/impl-*.md`.
+
+## Where the files are
+
+jreview is five skills and this folder. Each skill is its own feature folder in `skill/` of
+this repository, self-contained with its `bin/` scripts and role files:
+
+| Folder | Holds |
+|---|---|
+| `skill/jreview/` | the one command |
+| `skill/jreview-find/` | find stage, `find.md`, `bin/start_run.py`, `bin/read_settings.py` |
+| `skill/jreview-intent/` | intent stage, `intent.md`, `bin/start_run.py`, `bin/read_settings.py` |
+| `skill/jreview-sources/` | built-in reviewers and Codex, `bin/sources.py`, `bin/read_settings.py` |
+| `skill/jreview-verify/` | verify stage, `verify.md`, `recheck.md`, `bin/check_*.py`, `bin/read_settings.py` |
+| `harness/jreview/` (here) | `README.md`, `docs/` (spec, plans, reviews, implementation notes, `v1/`), `tests/`; installs nothing |
+
+`skill/jreview` requires the four others; each of them requires `skill/jreview` (as the
+`making-slides` sub-skills require `making-slides`). `jreview` also calls jverify's
+`jverify-grade`, which is not in this repository's new layout yet: it is still in
+`jun-harness/jverify/skills/jverify-grade/` and is installed on its own (below). No
+`feature.toml` names it.
+
+Until restructure pull request 2 these files were in `jun-harness/jreview/` (`skills/<name>/`,
+the documents at its top, `tests/`, `v1/`, and an own `install.sh`). The documents in `docs/`
+are kept as written and still name those old paths.
 
 ## Small skills (current)
 
-The review is being rebuilt as small skills under `skills/`, one stage each, all reading and
-writing one run folder `<repo>/.jreview/<UTC time>-<short sha>/` (see `plan-skills.md`). Built
+The review is being rebuilt as small skills in `skill/`, one stage each, all reading and
+writing one run folder `<repo>/.jreview/<UTC time>-<short sha>/` (see `docs/plan-skills.md`). Built
 so far:
 
 | Skill | What it does |
 |---|---|
-| `skills/jreview-find/` | `/jreview-find [base] [--run <folder>] [--settings <file>] [--deadline <unix s>]`: lists suspected defects the branch adds, unverified, in `candidates.json` |
-| `skills/jreview-intent/` | `/jreview-intent [base] [--run <folder>] [--settings <file>] [--deadline <unix s>] intent: <text or file> criteria: <text or file>`: one subagent checks each acceptance criterion against the code at the head; each unmet or unclear criterion becomes one unverified candidate (`source: intent`) in `candidates.json`. Without intent and criteria it says "intent check skipped" and adds nothing |
-| `skills/jreview-sources/` | `/jreview-sources --run <folder> [--settings <file>] [--deadline <unix s>] [--skip <name>[,<name>]]`: runs Claude Code's built-in reviewers `code-review` and `security-review` on the run's change, one relay subagent each, then the Codex CLI review read-only from one Bash call, and adds their findings as unverified candidates (`source: code-review` / `security-review` / `codex`) to `candidates.json`; a reviewer that is switched off is `skipped (off)`, one that is missing or fails `not run: <reason>` in `sources-status.txt` |
-| `skills/jreview-verify/` | `/jreview-verify --run <folder> [--settings <file>] [--deadline <unix s>] [--previous <folder>]`: checks each candidate with an independent verifier (claim, rules and the code only), writes `findings.json` (checked by its `bin/check_findings.py`), `dropped.json` and `report.md`; with `--previous`, also rechecks an earlier run's findings (re-review, below) |
-| `skills/jreview/` | `/jreview [base] [--settings <file>] [--previous <folder>] [--skip <name>[,<name>]] [intent: ... criteria: ...]`: the one command. Runs `jreview-find`, grades the change with jverify's `jverify-grade`, then `jreview-intent` when intent or criteria are given, `jreview-sources` when the grade is yellow or red, then `jreview-verify` on the run folder find made, through the Skill tool in the same session, and prints the report's first lines (with the `grade:` line) and the paths of `findings.json` and `report.md` |
+| `skill/jreview-find/` | `/jreview-find [base] [--run <folder>] [--settings <file>] [--deadline <unix s>]`: lists suspected defects the branch adds, unverified, in `candidates.json` |
+| `skill/jreview-intent/` | `/jreview-intent [base] [--run <folder>] [--settings <file>] [--deadline <unix s>] intent: <text or file> criteria: <text or file>`: one subagent checks each acceptance criterion against the code at the head; each unmet or unclear criterion becomes one unverified candidate (`source: intent`) in `candidates.json`. Without intent and criteria it says "intent check skipped" and adds nothing |
+| `skill/jreview-sources/` | `/jreview-sources --run <folder> [--settings <file>] [--deadline <unix s>] [--skip <name>[,<name>]]`: runs Claude Code's built-in reviewers `code-review` and `security-review` on the run's change, one relay subagent each, then the Codex CLI review read-only from one Bash call, and adds their findings as unverified candidates (`source: code-review` / `security-review` / `codex`) to `candidates.json`; a reviewer that is switched off is `skipped (off)`, one that is missing or fails `not run: <reason>` in `sources-status.txt` |
+| `skill/jreview-verify/` | `/jreview-verify --run <folder> [--settings <file>] [--deadline <unix s>] [--previous <folder>]`: checks each candidate with an independent verifier (claim, rules and the code only), writes `findings.json` (checked by its `bin/check_findings.py`), `dropped.json` and `report.md`; with `--previous`, also rechecks an earlier run's findings (re-review, below) |
+| `skill/jreview/` | `/jreview [base] [--settings <file>] [--previous <folder>] [--skip <name>[,<name>]] [intent: ... criteria: ...]`: the one command. Runs `jreview-find`, grades the change with jverify's `jverify-grade`, then `jreview-intent` when intent or criteria are given, `jreview-sources` when the grade is yellow or red, then `jreview-verify` on the run folder find made, through the Skill tool in the same session, and prints the report's first lines (with the `grade:` line) and the paths of `findings.json` and `report.md` |
 
 A complete review is one call, `/jreview main`, or the same in two calls: `/jreview-find
 main`, then `/jreview-verify --run <the run folder it printed>`. `jreview` holds no review
 logic of its own: it calls the other two by name, so **`jreview` needs `jreview-find` and
-`jreview-verify` installed too** (without them it stops with the install line). When find
+`jreview-verify` installed too** (without them it stops and names the features.list lines). When find
 fails, verify is not run; when find finds nothing, verify still runs and its report says
 `none`. With `intent: ... criteria: ...` (text, or paths of files), `jreview` also calls
 `jreview-intent` between find and verify, so **`jreview-intent` must be installed too when
 intent or criteria are given** (without it the review goes on, says "intent not checked" and
-gives the install line). An unmet criterion is verified like any other candidate. The intent
+names the features.list line). An unmet criterion is verified like any other candidate. The intent
 check alone: `/jreview-intent main intent: <...> criteria: <...>`, then `/jreview-verify --run
 <the run folder it printed>`; either `jreview-find` or `jreview-intent` can start a run folder
 and the other add to it with `--run`. Both fix the change and write the run folder's packet
@@ -44,7 +69,7 @@ the run folder with `bin/check_run.py` before it writes anything.
 ### Grade (risk tier)
 
 After find, `jreview` grades the change green, yellow or red with jverify's own skill
-`jverify-grade` (`../jverify/skills/jverify-grade/`); jreview has no tier rule of its own. It
+`jverify-grade` (`jun-harness/jverify/skills/jverify-grade/` of this repository); jreview has no tier rule of its own. It
 calls that skill by name through the Skill tool, as it calls `jreview-find`, with `--base <merge
 base> --head <head>` from the run's `packet/meta.txt` (fixed SHAs), and runs only its
 `scripts/grade.py` (from the folder the Skill tool gives for it), none of the jverify skills it
@@ -56,15 +81,15 @@ not-wide`. When `jverify-grade` is not installed, the change is empty (exit 2) o
 `grade.py` fails (exit 3; it needs Python 3.11 or newer as `python3`), the line is `grade: not
 graded (<reason>)` and the review goes on: the grade never stops a review. `jreview-verify`
 called by hand without `--grade` writes no grade line. The grade decides whether the built-in
-reviewers run (below). Install `jverify-grade` from
-`../jverify` (`../jverify/install.sh --apply --only jverify-grade`), not with this folder's
-`install.sh`.
+reviewers run (below). Install `jverify-grade` from `jun-harness/jverify`
+(`jun-harness/jverify/install.sh --apply --only jverify-grade`), not with
+`scripts/install.sh`: jverify is not in the feature-folder layout yet.
 
 ### Extra reviewers: `jreview-sources`
 
 On a `yellow` or `red` grade, `jreview` calls `jreview-sources --run <run> <opts>` after
 intent and before verify (green or not graded: "sources: skipped (grade <g>)"; not installed:
-"sources: not run: install.sh --apply jreview-sources"; the review goes on in every case).
+"sources: not run: add skill/jreview-sources to features.list"; the review goes on in every case).
 `jreview-sources` runs, in this order, Claude Code's built-in `code-review` and
 `security-review` skills, then Codex. How the built-ins are called (seen in the 5a-1 probe,
 Claude Code 2.1.337):
@@ -234,21 +259,49 @@ A round-1 folder can be the `--previous` of more than one run, so a failed round
 redone. Reusing it after a finished round 2 makes a new round 2 against round 1 only: the new
 findings of the first round 2 are not in round 1's `findings.json`, so nobody rechecks them.
 
-Install one skill at a time (dry run first; nothing is installed unless named):
+## Install
 
-```
-./install.sh --list                     # skills here and which are installed
-./install.sh jreview jreview-find jreview-intent jreview-sources jreview-verify          # dry run: shows the links it would make
-./install.sh --apply jreview jreview-find jreview-intent jreview-sources jreview-verify  # ~/.claude/skills/<name> -> skills/<name>
-./install.sh --check jreview jreview-find jreview-intent jreview-sources jreview-verify
-./install.sh --remove jreview-verify              # removes only its own link
-```
+jreview is installed with the repository's `scripts/install.sh` from a feature list, like
+every other feature (the old `install.sh` of this folder is gone). On any machine, from a
+clone of this repository:
 
-`--skills-dir DIR` names another skills folder. Tests: `tests/run.sh unit` (install and
-checker tests, no model calls), `tests/run.sh find` (two `claude -p` runs on the scratch
+1. Copy the example list once, if the machine has none:
+   `mkdir -p ~/.config/jero-to-n && cp scripts/features.list.example ~/.config/jero-to-n/features.list`.
+2. Make sure the list names the five skills (the example list does), and `harness/jreview`
+   if you want its tests run by `scripts/test.sh` on this machine (it installs nothing):
+
+   ```
+   harness/jreview
+   skill/jreview
+   skill/jreview-find
+   skill/jreview-intent
+   skill/jreview-sources
+   skill/jreview-verify
+   ```
+
+   `requires` makes a list that names `skill/jreview` without the other four stop, and the
+   other way round.
+3. `scripts/install.sh --apply --link` (without `--apply --link` it is a dry run), then
+   `scripts/install.sh --check`. Each skill is then `~/.claude/skills/<name>`, a link into
+   `dist/.claude/skills/<name>`, which links to `skill/<name>` of the clone; an edit there is
+   live at once.
+4. For the grade, `jverify-grade` separately (above). Without it `/jreview` says
+   `grade: not graded (jverify-grade not installed)` and goes on.
+
+`--list FILE`, `--dist DIR` and `--link DIR` point the install elsewhere (for example a
+scratch home); see `scripts/install.sh --help`. A skill removed from the list loses its link
+with `scripts/install.sh --apply --link --prune`.
+
+## Tests
+
+`scripts/test.sh` runs `tests/run.sh unit` as this feature's test (no model calls); it never
+runs the behaviour runs, which call `claude -p` and cost money. Run those by hand from the
+repository: `bash harness/jreview/tests/run.sh <kind>`.
+
+Tests: `tests/run.sh unit` (shellcheck and the checker and script tests, no model calls), `tests/run.sh find` (two `claude -p` runs on the scratch
 repository), `tests/run.sh verify` (find then verify on `bug` and `clean`, four `claude -p`
 runs), `tests/run.sh jreview` (`/jreview main` on `bug` and `clean`, two runs, with
-`../jverify/skills/jverify-grade` linked too; checks the `grade:` line) and
+`jun-harness/jverify/skills/jverify-grade` linked too; checks the `grade:` line) and
 `tests/run.sh intent` (intent then verify on `intent-gap`, `/jreview` with criteria on
 `bug-fixed`, three runs) and `tests/run.sh settings` (`/jreview` with a haiku settings file,
 with a bad settings file, and verify with a past deadline, three runs) and `tests/run.sh
@@ -264,16 +317,18 @@ copy would be tested instead; `JREVIEW_PROJECT_ONLY=1 tests/run.sh <kind>` runs 
 with `--setting-sources project,local`, which does not load `~/.claude/skills` (nor the other
 user settings), so the scratch links are tested. Every behaviour call runs in auto permission
 mode with the listed tools pre-approved and `rm -rf`, `rm -r` and `sudo` refused. `unit` says "skipped" when shellcheck or
-pytest is missing: check that both ran.
+pytest is missing: check that both ran (without pytest it exits 77, which `scripts/test.sh`
+counts as skipped).
 
-## The first version (`v1/`)
+## The first version (`docs/v1/`)
 
-`v1/` holds the first version, one skill of 240 lines with its roles, references, template
-and settings. It is source material for the small skills: nothing reads it, and the install
-script does not install it. The format checker moved to
-`skills/jreview-verify/bin/check_findings.py` (unchanged); its tests stay in `tests/`. The
-sections below describe v1; its paths are relative to `v1/` except `bin/` (now
-`skills/jreview-verify/bin/`) and `tests/`.
+`docs/v1/` holds the first version, one skill of 240 lines with its roles, references,
+template and settings. It is source material for the small skills: nothing installs it, and
+only `tests/make_scratch.sh` reads it (its `settings.yaml`, for the settings copies). The
+format checker moved to `skill/jreview-verify/bin/check_findings.py` (unchanged); its tests
+stay in `tests/`. The sections below describe v1; its paths are relative to `docs/v1/`
+except `bin/` (now `skill/jreview-verify/bin/`) and `tests/` (`harness/jreview/tests/`). The
+documents they name (`spec.md`, `plan.md`, `impl-review*.md`) are in `docs/`.
 
 ## Files (v1)
 
@@ -297,11 +352,11 @@ The v1 install (a folder of links under `~/.claude/skills/jreview/`) is gone; v1
 called by path only.
 
 By path, without an install: start a Claude Code session whose working folder is the repository under review and tell it to
-follow `v1/SKILL.md`. Non-interactive form, as used for every check below:
+follow `docs/v1/SKILL.md`. Non-interactive form, as used for every check below:
 
 ```
 cd <repository> && git checkout <branch to review> && \
-claude -p "Follow <jreview folder>/v1/SKILL.md to review the current branch of this repository.
+claude -p "Follow <jreview folder>/docs/v1/SKILL.md to review the current branch of this repository.
 Base branch: main. --settings <settings file>
 Intent: file <file>. Acceptance criteria: file <file>. Verify record: <record.json>" \
   --add-dir <jreview folder> \

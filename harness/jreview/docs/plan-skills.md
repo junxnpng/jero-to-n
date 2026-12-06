@@ -1,5 +1,12 @@
 # jreview split into small skills: implementation plan
 
+> **Paths moved** (restructure pull request 2, after this plan was carried out): the skills
+> `jun-harness/jreview/skills/<name>/` are now `skill/<name>/` of the repository; this file,
+> the other documents and `v1/` are in `harness/jreview/docs/`; `tests/` is
+> `harness/jreview/tests/`; `install.sh` and `tests/test_install.sh` are gone (installation is
+> `scripts/install.sh` with a features list, see `harness/jreview/README.md`). The text below
+> is kept as written and still names the old paths.
+
 Date: 2026-12-06 · Replaces the delivery order of `plan.md` (revision 3), not its content.
 
 ## Why

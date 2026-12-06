@@ -8,7 +8,8 @@ import sys
 import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SKILLS = os.path.join(os.path.dirname(HERE), "skills")
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))  # the repository
+SKILLS = os.path.join(ROOT, "skill")
 COPIES = [os.path.join(SKILLS, name, "bin", "read_settings.py")
           for name in ("jreview-find", "jreview-intent", "jreview-sources", "jreview-verify")]
 READER = COPIES[0]
