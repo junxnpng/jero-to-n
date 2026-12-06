@@ -21,9 +21,9 @@ so far:
 |---|---|
 | `skills/jreview-find/` | `/jreview-find [base] [--run <folder>] [--settings <file>] [--deadline <unix s>]`: lists suspected defects the branch adds, unverified, in `candidates.json` |
 | `skills/jreview-intent/` | `/jreview-intent [base] [--run <folder>] [--settings <file>] [--deadline <unix s>] intent: <text or file> criteria: <text or file>`: one subagent checks each acceptance criterion against the code at the head; each unmet or unclear criterion becomes one unverified candidate (`source: intent`) in `candidates.json`. Without intent and criteria it says "intent check skipped" and adds nothing |
-| `skills/jreview-sources/` | `/jreview-sources --run <folder> [--settings <file>] [--deadline <unix s>]`: runs Claude Code's built-in reviewers `code-review` and `security-review` on the run's change, one relay subagent each, and adds their findings as unverified candidates (`source: code-review` / `security-review`) to `candidates.json`; a reviewer that is missing or fails is recorded as `not run: <reason>` in `sources-status.txt` |
+| `skills/jreview-sources/` | `/jreview-sources --run <folder> [--settings <file>] [--deadline <unix s>] [--skip <name>[,<name>]]`: runs Claude Code's built-in reviewers `code-review` and `security-review` on the run's change, one relay subagent each, then the Codex CLI review read-only from one Bash call, and adds their findings as unverified candidates (`source: code-review` / `security-review` / `codex`) to `candidates.json`; a reviewer that is switched off is `skipped (off)`, one that is missing or fails `not run: <reason>` in `sources-status.txt` |
 | `skills/jreview-verify/` | `/jreview-verify --run <folder> [--settings <file>] [--deadline <unix s>] [--previous <folder>]`: checks each candidate with an independent verifier (claim, rules and the code only), writes `findings.json` (checked by its `bin/check_findings.py`), `dropped.json` and `report.md`; with `--previous`, also rechecks an earlier run's findings (re-review, below) |
-| `skills/jreview/` | `/jreview [base] [--settings <file>] [--previous <folder>] [intent: ... criteria: ...]`: the one command. Runs `jreview-find`, grades the change with jverify's `jverify-grade`, then `jreview-intent` when intent or criteria are given, `jreview-sources` when the grade is yellow or red, then `jreview-verify` on the run folder find made, through the Skill tool in the same session, and prints the report's first lines (with the `grade:` line) and the paths of `findings.json` and `report.md` |
+| `skills/jreview/` | `/jreview [base] [--settings <file>] [--previous <folder>] [--skip <name>[,<name>]] [intent: ... criteria: ...]`: the one command. Runs `jreview-find`, grades the change with jverify's `jverify-grade`, then `jreview-intent` when intent or criteria are given, `jreview-sources` when the grade is yellow or red, then `jreview-verify` on the run folder find made, through the Skill tool in the same session, and prints the report's first lines (with the `grade:` line) and the paths of `findings.json` and `report.md` |
 
 A complete review is one call, `/jreview main`, or the same in two calls: `/jreview-find
 main`, then `/jreview-verify --run <the run folder it printed>`. `jreview` holds no review
@@ -60,13 +60,14 @@ reviewers run (below). Install `jverify-grade` from
 `../jverify` (`../jverify/install.sh --apply --only jverify-grade`), not with this folder's
 `install.sh`.
 
-### Built-in reviewers: `jreview-sources`
+### Extra reviewers: `jreview-sources`
 
 On a `yellow` or `red` grade, `jreview` calls `jreview-sources --run <run> <opts>` after
 intent and before verify (green or not graded: "sources: skipped (grade <g>)"; not installed:
 "sources: not run: install.sh --apply jreview-sources"; the review goes on in every case).
 `jreview-sources` runs, in this order, Claude Code's built-in `code-review` and
-`security-review` skills. How they are called (seen in the 5a-1 probe, Claude Code 2.1.337):
+`security-review` skills, then Codex. How the built-ins are called (seen in the 5a-1 probe,
+Claude Code 2.1.337):
 
 - Each through one general-purpose relay subagent whose whole prompt is "Call the Skill tool
   with skill <name> ... Reply with its full result text, unchanged". The subagent's reply goes
@@ -97,6 +98,51 @@ relay subagents get the `sources` stage's model and effort (`roles.sources`, els
 `roles.review`; recorded in `packet/settings.txt`); `--deadline` is checked before each
 reviewer.
 
+Codex (step 5a-2, seen with `codex-cli 0.164.0`) needs no subagent: the main session makes
+one Bash call, `python3 bin/sources.py codex <run> [--deadline <d>]`, which runs
+
+```
+codex exec review --base <merge base sha> -c sandbox_mode="read-only" -c approval_policy="never" --ephemeral --json
+```
+
+from the repository top, with no prompt and nothing else passed (Codex's own review prompt;
+no secret, no packet, no candidates), stdin closed, for at most 300 s and never past
+`--deadline` (less than 60 s left: `not run: time limit`). The read-only sandbox lets Codex
+run commands such as `git diff` but not write to the repository. The `--json` events go to
+`candidates/codex-events.jsonl`, the review text (its last agent message) to
+`candidates/codex.txt`, which `add` parses: items `- [P<n>] <title> — <path>:<start>-<end>`
+under `Review comment:` / `Full review comments:` with the body indented below (or a JSON
+object with a `findings` list); `[P0]`/`[P1]` → high, `[P2]` → medium, `[P3]` → low, none →
+medium; claim = `<title>: <first sentence of the body>`, evidence = the body (never shown to a
+verifier). Codex marks nothing pre-existing. Status `codex: ok, <N> candidates`, or `codex: not
+run: <reason>` for: not installed, not logged in (`codex login status` fails), time limit,
+timed out, `codex exited <n>: <its error>`, no review text, `review interrupted`, unparsable
+output (a findings heading without a readable item). Codex reviews `git diff <merge base>`,
+so, like the built-ins, it runs only when `HEAD` is the run's head, and it may also see
+uncommitted edits. It uses the model in `~/.codex/config.toml` (or its `review_model`); on
+this machine the configured model is refused for the ChatGPT account, so the real Codex gives
+`not run: codex exited 1: The '<model>' model is not supported when using Codex with a ChatGPT
+account.` until that is changed there (a probe with `-m` and an allowed model reviewed `red`
+in 26 s and found the planted defect). `JREVIEW_CODEX=<path>` names another codex command (the
+tests use `tests/fake-codex/codex`).
+
+### Switching sources off
+
+Each extra reviewer can be switched off, in the settings file (same file as below; missing
+names are on):
+
+```yaml
+sources: {code-review: on, security-review: off, codex: on}   # or a block of indented lines
+```
+
+or for one run with `--skip <name>[,<name>]` on `jreview` (passed to `jreview-sources` only)
+or on `jreview-sources`, e.g. `/jreview main --skip security-review`. Names: `code-review`,
+`security-review`, `codex`; values `on`, `off`. A source that is off, by either, is
+`<name>: skipped (off)` in `sources-status.txt` and in the `sources:` line of `report.md`.
+An unknown name is an error before anything starts: in the settings file, every stage's
+`read_settings.py` refuses the file (so `jreview-find` stops first); in `--skip`, `jreview`
+stops before find, and `sources.py check` refuses it before writing anything.
+
 ### Settings: model and effort of the subagents
 
 Without `--settings`, every subagent runs on the session's model and effort (unchanged). With
@@ -121,7 +167,7 @@ engines file (`format: 1`, `roles.review: {engine, model, effort}`) can be given
 file that is missing, not in this shape, or names another model or effort stops the skill
 before it writes anything or starts a subagent, with one line saying what is wrong (the spec's
 "missing settings: ask"; a `claude -p` run has no one to ask). Each skill reads the file with
-its own `bin/read_settings.py` (three identical copies, since a skill reads nothing outside its
+its own `bin/read_settings.py` (four identical copies, since a skill reads nothing outside its
 folder; a unit test keeps them the same).
 
 What was used is recorded in the run folder: `packet/settings.txt` has one line per stage
@@ -208,8 +254,10 @@ runs), `tests/run.sh jreview` (`/jreview main` on `bug` and `clean`, two runs, w
 with a bad settings file, and verify with a past deadline, three runs) and `tests/run.sh
 rereview` (`/jreview` on `bug`, verify `--previous` on the same head with the planted defect
 again and a false claim, then `/jreview --previous` on `bug-fixed`, then a refused third round,
-four runs) and `tests/run.sh sources` (`/jreview main` on `red`, one run; checks
-`sources-status.txt`, the rows of the built-in reviewers and the `sources:` line); logs in `tests/runs/`, ignored by git. `unit` also runs the settings
+four runs) and `tests/run.sh sources` (`/jreview main --skip security-review` on `red` with
+`tests/fake-codex/codex` as Codex, or the real one with `JREVIEW_REAL_CODEX=1`, one run; checks
+`sources-status.txt` (`security-review: skipped (off)`, a codex line), the rows of the
+reviewers, the read-only Codex call and the `sources:` line); logs in `tests/runs/`, ignored by git. `unit` also runs the settings
 reader, `check_previous.py` and `sources.py` tests. A behaviour run
 stops when a skill it tests is installed in `~/.claude/skills` and points elsewhere, since that
 copy would be tested instead; `JREVIEW_PROJECT_ONLY=1 tests/run.sh <kind>` runs `claude -p`
