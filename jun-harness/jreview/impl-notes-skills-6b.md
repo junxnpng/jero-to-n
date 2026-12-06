@@ -158,3 +158,83 @@ verifier, F1 `resolved`, `status: complete`, `round: 2`, both session lines in `
 
 Open items above, now settled by 6a: the missing `verify:` line without `--settings`
 (`--record`), the one-command sentence, and `check_run` reading Agent tool_results.
+
+## Review fixes
+
+Review: `review-skills-6b/review.md` (verdict pass, 4 Medium, 14 Low). All four Medium and
+four one-line Lows fixed; the other Lows stay open (below).
+
+- **M2** (resolved, then found again). 3b: a candidate kept in 3.4 that names the same defect
+  at the same `path` as any previous finding is `dropped:duplicate-of:<fid>` at any severity;
+  a `resolved` `<fid>` becomes `still-present` again with its id and severity and this
+  verifier's line and evidence. `rechecked.json` is written last, after this rule. README says so.
+- **M3** (wrong folder). `check_previous.py` refuses a previous head that is not a commit of
+  this repository (`git -C <run> cat-file -e <sha>^{commit}`) and a `base:` other than this
+  run's; it prints `previous head: <sha> (ancestor | not an ancestor)` (`git merge-base
+  --is-ancestor`), not refusing a non-ancestor (rebase). The report copies that line whole.
+  `recheck.md`: when `git show <previous head>:<path>` fails, the answer is `not-rechecked`.
+- **M4** (round limit). A previous folder with `rechecked.json`, or with a round line other
+  than 1 or a `previous:`/`previous head:` line before the first `## ` of its report, is round
+  2; the lines are matched loosely (`^\W*round\W*:`, case ignored), and lines after the first
+  `## ` are not read. README: a round-1 folder can be reused (to redo a failed round 2), but
+  after a finished round 2 that forgets the first round 2's new findings.
+- **M1** (behaviour coverage). `run.sh rereview` has a fourth call, between round 1 and round
+  2: a hand-made run folder on the unchanged `bug` head (from round 1's packet) with C1, the
+  planted defect in other words, and C2, a false claim (one-element `IndexError`), verified
+  with `/jreview-verify --run <folder> --previous <round 1>` (no find stage, so deterministic).
+  Asserted: one recheck verifier per earlier finding; F1 `still-present`; `findings.json` holds
+  F1 with its id, path, severity and claim and no new finding; C1 `dropped:duplicate-of:F1`;
+  C2 `dropped:unconfirmed`; `rechecked.json` rows with exactly the 3b keys and the earlier
+  line; report `round: 2`, `previous head: <sha> (ancestor)`, `F1 still-present` row.
+- **L1** `rechecked.json` rows: exactly `id`, `path`, `line`, `severity`, `claim` (as they
+  were), `outcome`, `evidence`, `new_line`; `findings.json` uses `new_line` when set; the
+  `## Previous findings` row prints the earlier line.
+- **L3** the recheck outcome is the `verdict` only when exactly `still-present` or `resolved`.
+- **L8** of the previous folder the session reads only `findings.json`, `packet/meta.txt` and
+  the first lines of `report.md`.
+- **L14** 1.2: print the script's line and stop; never suggest running without `--previous`.
+  `check_refused` now fails on such a suggestion.
+- **L11** unit tests: `test_check_previous.py` 21 -> 40 tests (git fixture with an ancestor and
+  a side commit; relative paths, a file, a symlink to the run folder, a symlinked previous,
+  two head lines, CRLF, round-line variants, `rechecked.json`, `previous:` lines, a body
+  `round: 2` after `## ` accepted, missing commit, other base, not an ancestor).
+- `SKILL.md`: 136 -> 139 lines; reflowed ragged paragraphs and shortened 3b and the final
+  message to absorb most of the additions. The exception is recorded in `plan-skills.md`
+  Done-when 3 (L13).
+
+### Commands and results
+
+`tests/run.sh unit` exit 0: shellcheck 0 findings; install 84 passed; python 208 passed.
+
+`JREVIEW_PROJECT_ONLY=1 tests/run.sh rereview`, twice (the first exposed a skill bug):
+
+| Run | Call | Result | Cost | Denials |
+|---|---|---|---|---|
+| 1 `20261206T120347Z` | round 1 on `bug` | F1 high kept, PASS | $0.35 | 0 |
+| 1 | same-head round 2 | F1 still-present, C1 duplicate-of:F1, C2 unconfirmed, rows exact; **FAIL**: report wrote `previous head: <sha>` without `(ancestor)` (the script printed it; the skill pointed the report at `<prev head>`, the bare sha) | $0.33 | 0 |
+| 1 | round 2 on `bug-fixed` | F1 resolved, PASS (same missing ancestry, not yet asserted) | $0.33 | 0 |
+| 1 | refused round 3 | refused by the script ("it has a rechecked.json"), PASS; but the result still suggested running without `--previous` | $0.08 | 0 |
+| 2 `20261206T120817Z` | round 1 on `bug` | PASS | $0.34 | 0 |
+| 2 | same-head round 2 | PASS, report `previous head: <sha> (ancestor)` | $0.30 | 0 |
+| 2 | round 2 on `bug-fixed` | PASS, with the ancestry line | $0.28 | 0 |
+| 2 | refused round 3 | refused correctly, no suggestion; **FAIL** of the new check, a false positive on "I didn't run without `--previous`" | $0.09 | 0 |
+
+Total $2.11 (run 1 $1.09, run 2 $1.02). Fixes between and after: the report copies the
+script's whole `previous head:` line (`<prev line>`) and 1.2 forbids suggesting a run without
+`--previous` (after run 1); the refusal check matches a suggestion ("could/can/try/instead ...
+without", or "run ... without" not after a negation), checked offline against the three kept
+refusal results (the two earlier suggestions caught, run 2's refusal passes). Not rerun a
+third time.
+
+Seen in run 1, round 2: the `jreview` session passed `--deadline 0` to find (it started the
+find Skill call in parallel with the `date` call that computes the deadline); find ran anyway
+and verify got the real deadline. Not seen in run 2. This is `jreview/SKILL.md` (6a); not
+changed here, worth one sentence there ("compute the deadline first, then call find").
+
+### Left open
+
+L2 (antecedent of "their", now partly reworded in 5.1), L4 (order of 3b against step 3 in one
+sentence), L5 (report details with `--previous`), L6 (slow round 2 ending `failed`; README
+note), L7 (renamed file keeps the old path), L9 (`check_refused` does not assert
+`packet/settings.txt`/`rechecked.json` absent or that the script ran), L10 (exact recheck
+prompt check), L12 (`incomplete` round 1 loses unverified candidates; README note).
