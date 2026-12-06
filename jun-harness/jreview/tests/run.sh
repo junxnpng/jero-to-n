@@ -4,7 +4,7 @@
 # usage: run.sh [unit | find | verify | jreview | intent]
 #
 #   unit   (default) fast tests, no model calls: shellcheck (when installed), the install
-#          tests, the checker tests (python3 -m pytest, when installed)
+#          tests, the checker and settings reader tests (python3 -m pytest, when installed)
 #   find   behaviour runs of the jreview-find skill: builds the scratch repository in a new
 #          temporary folder, links the skill into the scratch repository's own .claude/skills/
 #          (the real ~/.claude/skills is not changed), runs `claude -p "/jreview-find main"`
@@ -55,11 +55,12 @@ run_unit() {
   fi
   echo "== install tests"
   bash "$HERE/test_install.sh" || rc=1
-  echo "== checker tests"
+  echo "== checker and settings reader tests"
   if python3 -m pytest --version > /dev/null 2>&1; then
-    (cd "$HERE" && python3 -m pytest -q -p no:cacheprovider test_check_findings.py) || rc=1
+    (cd "$HERE" && python3 -m pytest -q -p no:cacheprovider test_check_findings.py \
+      test_read_settings.py) || rc=1
   else
-    echo "checker tests: skipped (pytest is not installed for python3)"
+    echo "checker and settings reader tests: skipped (pytest is not installed for python3)"
   fi
   return "$rc"
 }
