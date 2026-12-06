@@ -50,14 +50,18 @@
 #          --previous <round 2 folder>: stops (at most 2 rounds), no subagent, no report.md.
 #          Logs under tests/runs/rereview/<UTC time>/. Calls the model (costs money).
 #   sources behaviour run of jreview-sources (jreview, jreview-find, jreview-sources,
-#          jreview-verify, jverify-grade linked): `claude -p "/jreview main"` once on red. With
-#          a yellow or red grade: the session calls find, sources, then verify with --run <the
-#          run folder>; sources-status.txt has one ok or not-run line per built-in reviewer;
-#          the relay prompts carry only the call; the code-review and security-review rows have
-#          the row shape verify requires; verify accepted the folder, the checker is ok, and
-#          report.md has the sources: line. Green or not graded: the stages by hand on a new run
-#          folder (/jreview-find, /jreview-sources --run, /jreview-verify --run), same checks
-#          but the report line. Logs under tests/runs/sources/<UTC time>/. Calls the model.
+#          jreview-verify, jverify-grade linked): `claude -p "/jreview main --skip
+#          security-review"` once on red, with JREVIEW_CODEX set to tests/fake-codex/codex
+#          (JREVIEW_REAL_CODEX=1: the codex on PATH, which costs Codex usage). With a yellow
+#          or red grade: the session calls find, sources, then verify with --run <the run
+#          folder>; sources-status.txt has one line per reviewer, security-review: skipped
+#          (off), codex ok or not run; the relay prompts carry only the call and none is for
+#          codex; the code-review and codex rows have the row shape verify requires (the fake
+#          codex: it was called read-only and gave one row); verify accepted the folder, the
+#          checker is ok, and report.md has the sources: line. Green or not graded: the stages
+#          by hand on a new run folder (/jreview-find, /jreview-sources --run, /jreview-verify
+#          --run), same checks but the report line. Logs under tests/runs/sources/<UTC
+#          time>/. Calls the model.
 #
 # find, verify, jreview and intent also check that, without --settings, no Agent call carries
 # model or effort and packet/settings.txt records `<stage>: model session, effort session`.
@@ -69,7 +73,7 @@
 # Exit 0 when everything run passed, 1 when something failed, 2 for a usage error.
 set -euo pipefail
 
-usage() { sed -n '2,69p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,73p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 HERE="$(cd "$(dirname "$0")" && pwd -P)"
 SRC="$(dirname "$HERE")"
@@ -1413,11 +1417,13 @@ run_rereview() {
 # (not checked when $3 is hand: verify was called without --grade).
 check_sources() {
   local label="$1" run="$2" hand="${3:-}"
-  python3 - "$OUT/$label.jsonl" "$run" "$hand" <<'PYEOF'
+  python3 - "$OUT/$label.jsonl" "$run" "$hand" "${SKIPPED:-}" "${FAKE_CODEX_ARGS:-}" <<'PYEOF'
 import json, os, re, sys
-log, run, hand = sys.argv[1:4]
+log, run, hand, skipped, fake_args = sys.argv[1:6]
 fails = []
-names = ("code-review", "security-review")
+names = ("code-review", "security-review", "codex")
+relayed = ("code-review", "security-review")
+skipped = [n for n in skipped.split(",") if n]
 try:
     status = [l.rstrip("\n") for l in open(os.path.join(run, "sources-status.txt"))]
 except OSError:
@@ -1426,16 +1432,20 @@ for l in status:
     print("    " + l)
 got = {}
 for l in status:
-    mo = re.fullmatch(r"(code-review|security-review): (?:ok, (\d+) candidates?"
-                      r"(?: \(\d+ pre-existing dropped\))?|not run: .+)", l)
+    mo = re.fullmatch(r"(code-review|security-review|codex): (?:ok, (\d+) candidates?"
+                      r"(?: \(\d+ pre-existing dropped\))?|not run: .+|(skipped \(off\)))", l)
     if not mo:
         fails.append("sources-status.txt line not in the format: %r" % l)
     elif mo.group(1) in got:
         fails.append("two lines for %s" % mo.group(1))
     else:
-        got[mo.group(1)] = int(mo.group(2)) if mo.group(2) is not None else None
+        got[mo.group(1)] = (int(mo.group(2)) if mo.group(2) is not None else
+                            "off" if mo.group(3) else None)
 if sorted(got) != sorted(names):
-    fails.append("sources-status.txt names %s, not both reviewers" % sorted(got))
+    fails.append("sources-status.txt names %s, not every reviewer" % sorted(got))
+for n in names:
+    if (got.get(n) == "off") != (n in skipped):
+        fails.append("%s: %s, but --skip was %r" % (n, got.get(n), ",".join(skipped)))
 
 prompts = []
 for raw in open(log):
@@ -1455,14 +1465,29 @@ ids = [r.get("candidate") for r in rows]
 if len(set(ids)) != len(ids) or not all(re.fullmatch(r"C[0-9]+", str(i)) for i in ids):
     fails.append("candidate ids not unique C<n>: %s" % ids)
 keys = {"candidate", "source", "path", "line", "order_severity", "claim", "evidence", "outcome"}
+if any(re.search(r"\bcodex\b", p) for p in prompts):
+    fails.append("a relay subagent was started for codex (it runs from Bash)")
+if fake_args:
+    calls = open(fake_args).read().splitlines() if os.path.exists(fake_args) else []
+    print("    fake codex calls: %r" % calls)
+    if got.get("codex") is not None and got.get("codex") != "off" and len(calls) != 1:
+        fails.append("codex ok but the fake codex was called %d times" % len(calls))
+    for c in calls:
+        if ('sandbox_mode="read-only"' not in c or "danger" in c
+                or not c.startswith("exec review --base ")):
+            fails.append("codex not called read-only: %r" % c)
+    if got.get("codex") is not None and got.get("codex") != 1:
+        fails.append("the fake codex gives one finding, status says %r" % got.get("codex"))
 for name in names:
     mine = [r for r in rows if r.get("source") == name]
     relays = [p for p in prompts if p.startswith("Call the Skill tool with skill %s " % name)]
-    if got.get(name) is None:
+    if got.get(name) in (None, "off"):
         if mine:
             fails.append("%s not run but has %d rows" % (name, len(mine)))
+        if relays and got.get(name) == "off":
+            fails.append("%s is off but a relay subagent was started" % name)
         continue
-    if len(relays) != 1:
+    if name in relayed and len(relays) != 1:
         fails.append("expected one relay subagent for %s, saw %d" % (name, len(relays)))
     for p in relays:
         if re.search(r"candidate|packet|evidence|rules", p, re.I) or len(p) > 400:
@@ -1495,7 +1520,8 @@ for f in fails:
 if fails:
     sys.exit(1)
 print("PASS: sources: %s; rows well formed; report.md sources line" % ", ".join(
-    "%s %s" % (n, "not run" if got[n] is None else "%d candidates" % got[n]) for n in names))
+    "%s %s" % (n, "not run" if got[n] is None else "off" if got[n] == "off" else
+               "%d candidates" % got[n]) for n in names))
 PYEOF
 }
 
@@ -1509,9 +1535,16 @@ grade_of() {
 run_sources() {
   setup_scratch sources jreview jreview-find jreview-sources jreview-verify jverify-grade || return 1
   local rc=0 grade
+  SKIPPED=security-review
+  if [ "${JREVIEW_REAL_CODEX:-}" = 1 ]; then
+    echo "codex: $(command -v codex || echo 'not on PATH') (real)"
+  else
+    export JREVIEW_CODEX="$HERE/fake-codex/codex" FAKE_CODEX_ARGS="$OUT/fake-codex-args.txt"
+    echo "codex: $JREVIEW_CODEX (fake)"
+  fi
   git -C "$REPO" checkout -q red || return 1
   echo "== jreview on red ($(git -C "$REPO" rev-parse HEAD))"
-  claude_run red "/jreview main" || return 1
+  claude_run red "/jreview main --skip $SKIPPED" || return 1
   find_folder || return 1
   cp -R "$FOLDER" "$OUT/red-run"
   echo "run folder: $FOLDER (copied to $OUT/red-run)"
@@ -1526,7 +1559,7 @@ run_sources() {
   echo "NOTE: ${grade:-no grade: line}: sources skipped; running the stages by hand"
   check_verify red "$OUT/red-run" red "" jreview "$FOLDER" || rc=1
   find_run red red-find || return 1
-  claude_run red-sources "/jreview-sources --run $FOLDER" || return 1
+  claude_run red-sources "/jreview-sources --run $FOLDER --skip $SKIPPED" || return 1
   claude_run red-verify "/jreview-verify --run $FOLDER" || return 1
   cp -R "$FOLDER" "$OUT/red-hand-run"
   check_verify red-verify "$OUT/red-hand-run" red || rc=1

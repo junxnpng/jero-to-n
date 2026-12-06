@@ -504,3 +504,12 @@ def test_three_sources_keep_order(repo, tmp_path):
     run(repo, "add", rd, "code-review", reply(tmp_path, CODE_REVIEW, "c.txt"))
     assert status(rd) == ["code-review: ok, 3 candidates (1 pre-existing dropped)",
                            "security-review: not run: time limit", "codex: ok, 1 candidate"]
+
+
+def test_codex_from_environment(repo, tmp_path):
+    rd = make_run(repo, [])
+    env = fake_env(tmp_path, path=str(tmp_path / "empty"))
+    env["JREVIEW_CODEX"] = os.path.join(FAKE_CODEX, "codex")
+    rc, out = run(repo, "codex", rd, env=env)
+    assert rc == 0, out
+    assert status(rd) == ["codex: ok, 1 candidate"]
