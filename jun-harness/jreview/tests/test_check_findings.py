@@ -1,4 +1,5 @@
-"""Unit tests of bin/check_findings.py, run as a program the way the skill runs it."""
+"""Unit tests of skills/jreview-verify/bin/check_findings.py, run as a program the way the
+skill runs it."""
 import copy
 import json
 import os
@@ -8,7 +9,9 @@ import sys
 import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CHECKER = os.path.join(os.path.dirname(HERE), "bin", "check_findings.py")
+CHECKER = os.path.join(
+    os.path.dirname(HERE), "skills", "jreview-verify", "bin", "check_findings.py"
+)
 FIXTURE = os.path.join(HERE, "fixtures", "findings-7.8.json")
 
 
