@@ -248,14 +248,150 @@ class Rules(unittest.TestCase):
             self.assertEqual(intake.main(["--bogus"]), 3)
 
 
+class Bypasses(unittest.TestCase):
+    """Findings of the first review: each passed before the fix."""
+
+    def setUp(self):
+        self.repo = Repo(self)
+
+    def on_base(self, files):
+        parent = self.repo.change(files)
+        self.repo.git("push", "-q", "-f", "origin", "HEAD:main")
+        self.repo.git("fetch", "-q", "origin")
+        return parent
+
+    def test_repository_git_settings_cannot_hide_a_deleted_test(self):
+        self.repo.git("config", "diff.noprefix", "true")
+        self.repo.git("config", "diff.mnemonicPrefix", "true")
+        self.repo.change({TOKEN_TEST: None})
+        self.assertEqual(status(self.repo.intake()[1], "I-1"), "fail")
+
+    def test_attributes_cannot_turn_an_edited_test_into_a_binary_file(self):
+        Path(self.repo.path, ".git", "info", "attributes").write_text("*_test.go -diff\n", encoding="utf-8")
+        self.repo.change({".gitattributes": "*_test.go -diff\n",
+                          TOKEN_TEST: self.repo.read(TOKEN_TEST).replace("!errors.Is(err, ErrExpired)", "err == nil")})
+        self.assertEqual(status(self.repo.intake()[1], "I-1"), "fail")
+
+    def test_textconv_of_the_repository_is_not_run(self):
+        mark = Path(self.repo.path).parent / "textconv-ran"
+        self.repo.git("config", "diff.tc.textconv", f"touch {mark}; cat")
+        Path(self.repo.path, ".git", "info", "attributes").write_text("*.go diff=tc\n", encoding="utf-8")
+        self.repo.change({TOKEN_TEST: self.repo.read(TOKEN_TEST) + "\nfunc TestMore(t *testing.T) {}\n"})
+        self.repo.intake()
+        self.assertFalse(mark.exists())
+
+    def test_a_quoted_path_is_still_seen(self):
+        odd = 'internal/auth/q"x_test.go'
+        parent = self.on_base({odd: "package auth\n"})
+        self.repo.change({odd: None}, parent=parent)
+        self.assertEqual(status(self.repo.intake()[1], "I-1"), "fail")
+
+    def test_a_narrow_suppression_swapped_for_a_broad_one_is_new(self):
+        token = "internal/auth/token.go"
+        narrow = self.repo.read(token).replace("func Validate(", NOLINT + ":gocyclo // reason: table\nfunc Validate(")
+        parent = self.on_base({token: narrow})
+        self.repo.change({token: narrow.replace(NOLINT + ":gocyclo // reason: table", NOLINT)}, parent=parent)
+        self.assertEqual(status(self.repo.intake()[1], "I-2"), "fail")
+
+    def test_removing_one_suppression_does_not_hide_a_new_one(self):
+        token = "internal/auth/token.go"
+        one = self.repo.read(token).replace("func Validate(", NOLINT + ":gocyclo // reason: table\nfunc Validate(")
+        parent = self.on_base({token: one})
+        other = one.replace(NOLINT + ":gocyclo // reason: table\n", "").replace(
+            "func NewToken(", NOLINT + "\nfunc NewToken(")
+        self.repo.change({token: other}, parent=parent)
+        self.assertEqual(status(self.repo.intake()[1], "I-2"), "fail")
+
+    def test_upper_case_noqa_is_a_suppression(self):
+        self.repo.change({"tools/gen.py": "import os  # NO" + "QA\n"})
+        self.assertEqual(status(self.repo.intake()[1], "I-2"), "fail")
+
+    def test_python_skips_without_a_decorator(self):
+        skip = "sk" + "ip"
+        for line in (f"pytestmark = pytest.mark.{skip}", f"        self.{skip}Test('later')",
+                     f"        raise unittest.{skip.title()}Test('x')"):
+            with self.subTest(line=line):
+                self.repo.change({"tests/test_new.py": f"import pytest, unittest\n{line}\n"})
+                self.assertEqual(status(self.repo.intake()[1], "I-1"), "fail")
+
+    def test_a_return_added_inside_an_existing_test_fails(self):
+        text = self.repo.read(TOKEN_TEST).replace(
+            "func TestValidate_Expired(t *testing.T) {\n", "func TestValidate_Expired(t *testing.T) {\n\treturn\n")
+        self.repo.change({TOKEN_TEST: text})
+        _code, result, _ = self.repo.intake()
+        self.assertEqual(status(result, "I-1"), "fail")
+        self.assertIn("TestValidate_Expired", result["checks"][0]["why"])
+
+    def test_checker_tables_in_shared_files(self):
+        for name, text in (("pyproject.toml", '[project]\nname = "x"\n\n[tool.ruff.lint]\nignore = ["ALL"]\n'),
+                           ("setup.cfg", "[metadata]\nname = x\n\n[flake8]\nmax-line-length = 999\n"),
+                           (".flake8", "[flake8]\nignore = E\n")):
+            with self.subTest(file=name):
+                self.repo.change({name: text})
+                self.assertEqual(status(self.repo.intake()[1], "I-3"), "fail")
+
+    def test_a_new_python_test_after_an_old_one_passes(self):
+        old = "class T:\n    def test_a(self):\n        assert f()\n"
+        parent = self.on_base({"tests/test_t.py": old})
+        self.repo.change({"tests/test_t.py": old + "\n    def test_b(self):\n        assert g()\n"}, parent=parent)
+        self.assertEqual(status(self.repo.intake()[1], "I-1"), "pass")
+
+    def test_project_metadata_in_pyproject_is_not_a_setting(self):
+        self.repo.change({"pyproject.toml": '[project]\nname = "x"\nversion = "1"\n'})
+        self.assertEqual(status(self.repo.intake()[1], "I-3"), "pass")
+
+    def test_a_bad_repository_config_is_noted_not_a_crash(self):
+        parent = self.on_base({".jverify/config.toml": 'tests = "x"\n[protected]\nnames = 3\n'})
+        self.repo.change({"README.md": "x\n"}, parent=parent)
+        code, result, _ = self.repo.intake()
+        self.assertEqual(code, 0)
+        self.assertEqual(len([n for n in result["notes"] if "ignored" in n]), 2)
+
+    def test_a_crash_exits_3_not_1(self):
+        self.repo.change({"README.md": "x\n"})
+        old = intake.rule_i5
+        intake.rule_i5 = lambda *a: 1 / 0
+        try:
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                code = intake.main(["--repo", self.repo.path, "--base", "origin/main", "--out", str(self.repo.out)])
+        finally:
+            intake.rule_i5 = old
+        self.assertEqual(code, 3)
+        self.assertIn("internal error", err.getvalue())
+
+    def test_a_mode_only_change_to_test_data_is_not_an_edit(self):
+        data = "internal/auth/testdata/a.golden"
+        parent = self.on_base({data: "x\n"})
+        self.repo.git("checkout", "-q", "-B", "mode", parent)
+        os.chmod(Path(self.repo.path, data), 0o755)
+        self.repo.git("add", "-A")
+        self.repo.git("commit", "-q", "-m", "mode")
+        _code, result, _ = self.repo.intake()
+        self.assertEqual(status(result, "I-1"), "pass")
+
+    def test_a_moved_bare_suppression_with_a_new_one_counts_one(self):
+        token = "internal/auth/token.go"
+        base = self.repo.read(token).replace("func Validate(", NOLINT + "\nfunc Validate(")
+        parent = self.on_base({token: base})
+        moved = base.replace(NOLINT + "\nfunc Validate(", "func Validate(").replace(
+            "func NewToken(", NOLINT + "\nfunc NewToken(") + "\n" + NOLINT + ":errcheck // reason: x\nvar _ = 1\n"
+        self.repo.change({token: moved}, parent=parent)
+        _code, result, _ = self.repo.intake()
+        self.assertEqual(status(result, "I-2"), "pass")
+        self.assertEqual(person(result), ["I-2"])
+
+
 class DiffParse(unittest.TestCase):
-    def test_line_numbers_and_status(self):
-        text = ("diff --git a/x_test.go b/x_test.go\nnew file mode 100644\n--- /dev/null\n+++ b/x_test.go\n"
-                "@@ -0,0 +1,2 @@\n+a\n+b\n"
-                "diff --git a/y.go b/y.go\n--- a/y.go\n+++ b/y.go\n@@ -3 +3 @@\n-old\n+new\n")
-        x, y = intake.parse_diff(text)
-        self.assertEqual((x.path, x.status, x.added), ("x_test.go", "added", [(1, "a"), (2, "b")]))
-        self.assertEqual((y.status, y.deleted, y.added), ("modified", [(3, "old")], [(3, "new")]))
+    def test_hunks_only_and_line_numbers(self):
+        text = ("diff --git a/y.go b/y.go\n--- a/y.go\n+++ b/y.go\n@@ -3 +3,2 @@\n-old\n+new\n+more\n")
+        f = intake.parse_hunks(text, intake.FileChange("y.go"))
+        self.assertEqual((f.deleted, f.added), ([(3, "old")], [(3, "new"), (4, "more")]))
+
+    def test_functions(self):
+        go = "package x\n\nfunc TestA(t *testing.T) {\n\tx()\n}\n\nfunc (s *S) Help() int { return 1 }\n"
+        self.assertEqual(intake.functions(go, "go"), [("TestA", 3, 5), ("Help", 7, 7)])
+        py = "class T:\n    def test_a(self):\n        x()\n\n    def test_b(self):\n        y()\n"
+        self.assertEqual(intake.functions(py, "python"), [("test_a", 2, 3), ("test_b", 5, 6)])
 
     def test_glob(self):
         self.assertTrue(intake.matches("a/b/c_test.go", ["**/*_test.go"]))

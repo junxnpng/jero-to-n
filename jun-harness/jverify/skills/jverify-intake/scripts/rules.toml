@@ -11,7 +11,8 @@ test_support = ['\bfunc\s+TestMain\s*\(']
 
 [languages.python]
 extensions = [".py"]
-skip_markers = ['@pytest\.mark\.skip', '@pytest\.mark\.xfail', '\bpytest\.skip\(', '@unittest\.skip']
+skip_markers = ['\bpytest\.mark\.skip', '\bpytest\.mark\.xfail', '\bpytest\.skip\(', '\bunittest\.skip',
+                '\.skipTest\(', '\bSkipTest\b', '\bpytest\.importorskip\(']
 build_constraints = []
 test_support = []
 
@@ -37,12 +38,17 @@ support = ["**/conftest.py"]
 names = ["staticcheck.conf", ".golangci.yml", ".golangci.yaml", ".golangci.toml", "ruff.toml",
          ".ruff.toml", "pyrightconfig.json", "mypy.ini", ".mypy.ini", "pytest.ini",
          ".coveragerc", ".clang-tidy", ".clang-format", ".semgrepignore", ".gitleaks.toml",
-         ".gitleaksignore", ".gremlins.yaml", "mull.yml"]
+         ".gitleaksignore", ".gremlins.yaml", "mull.yml", ".flake8", ".pylintrc", "pylintrc"]
 paths = [".semgrep/**", ".jverify/config.toml", ".jverify/topology.toml"]
 build_files = ["go.mod", "go.work", "pyproject.toml", "CMakeLists.txt", "Makefile", "Dockerfile*",
                "*.cmake", "*.mk"]
 weakening_flags = ['-Wno-', '(?<![\w-])-w(?![\w-])', '-fno-sanitize', '-fsanitize-ignorelist']
 go_mod_directives = ['^\s*ignore\b']
+# Checker tables inside shared files: a changed line in one of them fails.
+pyproject_tables = ["tool.ruff", "tool.pyright", "tool.mypy", "tool.pytest", "tool.coverage",
+                    "tool.pylint", "tool.flake8", "tool.bandit"]
+ini_files = ["setup.cfg", "tox.ini"]
+ini_sections = ["flake8", "mypy", "mypy-*", "tool:pytest", "pytest", "coverage:*", "pylint*"]
 
 [dependencies]
 # Added lines that name a dependency, per file name. Group 1 is the dependency's name.
@@ -80,8 +86,8 @@ rule_regex = 'gitleaks:allow\b'
 [[suppressions.patterns]]
 name = "noqa"
 languages = ["python"]
-regex = '#\s*(?:ruff:\s*)?noqa\b'
-rule_regex = '#\s*(?:ruff:\s*)?noqa:\s*[A-Z]+[0-9]+'
+regex = '(?i)#\s*(?:ruff:\s*)?noqa\b'
+rule_regex = '(?i)#\s*(?:ruff:\s*)?noqa:\s*[A-Z]+[0-9]+'
 [[suppressions.patterns]]
 name = "type-ignore"
 languages = ["python"]

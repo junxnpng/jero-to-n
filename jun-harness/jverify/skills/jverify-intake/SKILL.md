@@ -32,19 +32,20 @@ python3 <this skill's folder>/scripts/intake.py [--base origin/main] [--head <re
 
 | rule | catches | result |
 |---|---|---|
-| I-1 | an existing test or test data file deleted, renamed or edited; a skip marker (`t.Skip`, `pytest.mark.skip`, ...) or a build constraint added to a test file | fail |
+| I-1 | an existing test or test data file deleted, renamed or edited; lines added inside an existing function of a test file (Go, Python); a skip marker (`t.Skip`, `pytest.mark.skip`, `skipTest`, ...) or a build constraint added to a test file | fail |
 | I-1b | a test support file touched (`TestMain`, `conftest.py`) | person |
 | I-2 | a new suppression comment (`//nolint`, `# noqa`, `//lint:ignore`, ...) without a rule name and `reason:` | fail |
 | I-2 | the same with a rule name and `reason:` | person |
-| I-3 | a protected checker setting changed (`staticcheck.conf`, `.golangci.yml`, `.jverify/config.toml`, ...), a `go.mod` `ignore` directive, a flag that turns off warnings or sanitizers | fail |
+| I-3 | a protected checker setting changed (`staticcheck.conf`, `.golangci.yml`, `.flake8`, `.jverify/config.toml`, ...), a checker table in `pyproject.toml` (`[tool.ruff]`, ...), `setup.cfg` or `tox.ini`, a `go.mod` `ignore` directive, a flag that turns off warnings or sanitizers | fail |
 | I-5 | a new dependency (`go.mod`, `requirements.txt`) | person |
 
-Adding new test files and new tests to an existing test file is fine. A suppression that
-only moved is not new.
+Adding new test files and new test functions is fine. A suppression that only moved is
+not new; one swapped for a broader one is. The repository's git settings and attributes
+do not change what the script reads.
 
 ## When it fails
 
-- **I-1:** put the existing test back as it was and add a new test instead. If the old
+- **I-1:** put the existing test back as it was and add a new test function instead. If the old
   test is really wrong (the task changes the behaviour it pins down), stop and say so.
   Replacing a test is a person's decision.
 - **I-2:** remove the suppression and fix the finding. If it is truly needed, write
