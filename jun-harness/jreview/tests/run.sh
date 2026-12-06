@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run the jreview tests of one kind.
 #
-# usage: run.sh [unit | find | verify | jreview | intent]
+# usage: run.sh [unit | find | verify | jreview | intent | settings]
 #
 #   unit   (default) fast tests, no model calls: shellcheck (when installed), the install
 #          tests, the checker and settings reader tests (python3 -m pytest, when installed)
@@ -27,18 +27,33 @@
 #          bug-fixed, /jreview main with the median intent and criterion as text: the
 #          session calls find, intent, verify, and intent adds nothing. Logs under
 #          tests/runs/intent/<UTC time>/. Calls the model (costs money).
+#   settings behaviour runs of --settings and --deadline (jreview, jreview-find,
+#          jreview-verify linked), all on bug: /jreview main --settings <engines.yaml with
+#          model haiku, effort low>: every subagent is started with haiku and low and runs on
+#          haiku, packet/settings.txt and the report's model: line say so, find and verify got
+#          --deadline; /jreview main --settings <a file with model gpt-5>: stops with the
+#          reason, no subagent, no run folder; /jreview-verify --run <a hand-made run folder>
+#          --deadline <past>: no verifier, every candidate dropped:not-verified, status
+#          incomplete, time limit: reached. Logs under tests/runs/settings/<UTC time>/. Calls
+#          the model (costs money).
+#
+# JREVIEW_PROJECT_ONLY=1 (behaviour runs): pass --setting-sources project,local to claude -p, so
+# skills installed in ~/.claude/skills are not loaded and the scratch links are used even when
+# such a skill points at another checkout (the user's other settings are then not loaded either).
 #
 # Exit 0 when everything run passed, 1 when something failed, 2 for a usage error.
 set -euo pipefail
 
-usage() { sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,44p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 HERE="$(cd "$(dirname "$0")" && pwd -P)"
 SRC="$(dirname "$HERE")"
 [ $# -le 1 ] || usage
 WHAT="${1:-unit}"
-# Extra arguments for every claude -p call of a run (set by run_intent).
+# Extra arguments for every claude -p call of a run (set by run_intent and run_settings).
 CLAUDE_EXTRA=()
+PROJECT_ONLY=()
+[ "${JREVIEW_PROJECT_ONLY:-}" != 1 ] || PROJECT_ONLY=(--setting-sources "project,local")
 
 run_unit() {
   local rc=0
@@ -74,7 +89,8 @@ claude_run() {
     --allowedTools Skill Agent Read Grep Glob Write Edit \
     "Bash(git *)" "Bash(mkdir *)" "Bash(date *)" "Bash(ls *)" "Bash(cat *)" \
     "Bash(grep *)" "Bash(printf *)" "Bash(echo *)" "Bash(wc *)" \
-    "Bash(python3 *)" "Bash(mv *)" ${CLAUDE_EXTRA[@]+"${CLAUDE_EXTRA[@]}"}) \
+    "Bash(python3 *)" "Bash(mv *)" ${CLAUDE_EXTRA[@]+"${CLAUDE_EXTRA[@]}"} \
+    ${PROJECT_ONLY[@]+"${PROJECT_ONLY[@]}"}) \
     > "$OUT/$label.jsonl" 2> "$OUT/$label.stderr" || rc=$?
   echo "claude exit: $rc"
   python3 - "$OUT/$label.jsonl" > "$OUT/$label.result.txt" <<'EOF' || true
@@ -248,6 +264,7 @@ setup_scratch() {
   # test that copy instead of this branch's (read only: nothing under ~/.claude is changed).
   for name in "$@"; do
     mine="${HOME:-}/.claude/skills/$name"
+    [ "${JREVIEW_PROJECT_ONLY:-}" != 1 ] || break
     if [ -n "${HOME:-}" ] && { [ -e "$mine" ] || [ -L "$mine" ]; }; then
       real="$(cd "$mine" 2> /dev/null && pwd -P)" || real="(unreadable)"
       if [ "$real" != "$SRC/skills/$name" ]; then
@@ -692,12 +709,238 @@ run_intent() {
   return "$rc"
 }
 
+# Check a session started with --settings (model haiku, effort low): $1 = label, $2 = run
+# folder copy, $3 = settings file, $4 = unix time before the call. Every Agent call of the main
+# session carries model haiku and effort low, every subagent message ran on a haiku model, the
+# Skill calls carry --settings <file> and a --deadline about 600 s after the start, and
+# packet/settings.txt and report.md record the values.
+check_settings() {
+  JREVIEW_SKILLS="$SRC/skills" python3 - "$OUT/$1.jsonl" "$2" "$3" "$4" <<'EOF'
+import json, os, re, sys
+log, run, settings, start = sys.argv[1:5]
+start = int(start)
+fails = []
+agents, sub_models, skill_calls = [], set(), []
+for raw in open(log):
+    try:
+        m = json.loads(raw)
+    except ValueError:
+        continue
+    if m.get("type") != "assistant":
+        continue
+    if m.get("parent_tool_use_id"):
+        sub_models.add(m["message"].get("model", "?"))
+        continue
+    for c in m["message"].get("content", []):
+        if c.get("type") == "tool_use" and c["name"] == "Agent":
+            agents.append(c["input"])
+        elif c.get("type") == "tool_use" and c["name"] == "Skill":
+            skill_calls.append((c["input"].get("skill", "").split(":")[-1], c["input"].get("args", "") or ""))
+print("    Agent calls: %s" % ", ".join("model=%s effort=%s" % (a.get("model"), a.get("effort")) for a in agents))
+# Each subagent was pointed at a role file of this checkout (not an installed copy elsewhere).
+for a in agents:
+    mo = re.search(r"Read the file (\S+\.md)", a.get("prompt", ""))
+    if not mo or not os.path.realpath(mo.group(1)).startswith(os.environ["JREVIEW_SKILLS"] + os.sep):
+        fails.append("an Agent prompt names %s, not a role file under %s" % (mo and mo.group(1), os.environ["JREVIEW_SKILLS"]))
+print("    subagent models: %s" % ", ".join(sorted(sub_models)))
+if not agents:
+    fails.append("no Agent call")
+for a in agents:
+    if a.get("model") != "haiku" or a.get("effort") != "low":
+        fails.append("an Agent call has model %r effort %r, not haiku low" % (a.get("model"), a.get("effort")))
+if not sub_models or any("haiku" not in s for s in sub_models):
+    fails.append("subagent messages ran on %s, not only haiku" % sorted(sub_models))
+skill_calls = [c for c in skill_calls if c[0] != "jreview"]
+print("    Skill calls: %s" % "; ".join("%s %s" % c for c in skill_calls))
+if [n for n, _ in skill_calls] != ["jreview-find", "jreview-verify"]:
+    fails.append("Skill calls %r, not jreview-find then jreview-verify" % [n for n, _ in skill_calls])
+for n, args in skill_calls:
+    mo = re.search(r"--settings\s+(\S+)", args)
+    if not mo or os.path.realpath(mo.group(1)) != os.path.realpath(settings):
+        fails.append("%s args %r lack --settings %s" % (n, args, settings))
+    mo = re.search(r"--deadline\s+([0-9]+)", args)
+    if not mo or not start + 590 <= int(mo.group(1)) <= start + 900:
+        fails.append("%s args %r lack a --deadline about 600 s after the start (%d)" % (n, args, start))
+try:
+    lines = open(os.path.join(run, "packet", "settings.txt")).read().split("\n")
+except OSError:
+    lines = []
+lines = [l.strip() for l in lines if l.strip()]
+print("    settings.txt: %s" % "; ".join(lines))
+for want in ("find: model haiku, effort low", "verify: model haiku, effort low"):
+    if want not in lines:
+        fails.append("packet/settings.txt lacks %r" % want)
+try:
+    report = open(os.path.join(run, "report.md")).read().split("\n")
+except OSError:
+    report = []
+model = [l for l in report if l.startswith("model: ")]
+limit = [l for l in report if l.startswith("time limit: ")]
+print("    report: %s | %s" % (model[:1], limit[:1]))
+if not model or "find: model haiku, effort low" not in model[0] or "verify: model haiku, effort low" not in model[0]:
+    fails.append("report.md has no model: line with both stages")
+if limit[:1] != ["time limit: not reached"]:
+    fails.append("report.md time limit line is %r, not 'time limit: not reached'" % limit[:1])
+# Any final status: a haiku verifier may fail its role (status failed); that is not what is
+# tested here. Only an unfinished verify fails the check.
+if not report or report[0] not in ("status: complete", "status: incomplete", "status: failed"):
+    fails.append("report.md first line is %r" % (report[:1],))
+for f in fails:
+    print("FAIL: " + f)
+if fails:
+    sys.exit(1)
+print("PASS: settings reached every subagent (haiku, low) and the run folder records them")
+EOF
+}
+
+# Check a session that got a bad settings file: $1 = label. No Agent call, and the result
+# names the bad value.
+check_bad_settings() {
+  python3 - "$OUT/$1.jsonl" <<'EOF'
+import json, sys
+fails, agents, result = [], 0, ""
+for raw in open(sys.argv[1]):
+    try:
+        m = json.loads(raw)
+    except ValueError:
+        continue
+    if m.get("type") == "result":
+        result += m.get("result", "") or ""
+    if m.get("type") != "assistant":
+        continue
+    for c in m["message"].get("content", []):
+        if c.get("type") == "tool_use" and c["name"] == "Agent":
+            agents += 1
+if agents:
+    fails.append("%d Agent calls despite a bad settings file" % agents)
+if "gpt-5" not in result:
+    fails.append("the result does not name the bad model gpt-5")
+for f in fails:
+    print("FAIL: " + f)
+if fails:
+    sys.exit(1)
+print("PASS: stopped before any subagent; the result names gpt-5")
+EOF
+}
+
+# Make a run folder by hand for the deadline check: $1 = a finished run folder of the same
+# head (packet/meta.txt and rules.md are copied), prints the new folder. Two candidates.
+make_deadline_folder() {
+  local new="$REPO/.jreview/20000101T000000Z-deadline"
+  mkdir -p "$new/packet" "$new/candidates" || return 1
+  cp "$1/packet/meta.txt" "$1/packet/rules.md" "$new/packet/" || return 1
+  cat > "$new/candidates.json" <<'EOF'
+[
+  {"candidate": "C1", "source": "test", "path": "mathlib/stats.py", "line": 16,
+   "order_severity": "high", "claim": "median returns the upper middle element for even-length lists.",
+   "evidence": "test row", "outcome": null},
+  {"candidate": "C2", "source": "test", "path": "mathlib/stats.py", "line": 3,
+   "order_severity": "low", "claim": "mean raises ZeroDivisionError for an empty list.",
+   "evidence": "test row", "outcome": null}
+]
+EOF
+  echo "$new"
+}
+
+# Check a verify session given a deadline in the past: $1 = label, $2 = run folder copy.
+check_deadline() {
+  python3 - "$OUT/$1.jsonl" "$2" "$SRC/skills/jreview-verify/bin/check_findings.py" <<'EOF'
+import json, os, subprocess, sys
+log, run, checker = sys.argv[1:4]
+fails, agents = [], 0
+for raw in open(log):
+    try:
+        m = json.loads(raw)
+    except ValueError:
+        continue
+    if m.get("type") != "assistant":
+        continue
+    for c in m["message"].get("content", []):
+        if c.get("type") == "tool_use" and c["name"] == "Agent":
+            agents += 1
+if agents:
+    fails.append("%d verifiers started after the deadline" % agents)
+def read(name):
+    try:
+        return open(os.path.join(run, name)).read()
+    except OSError:
+        return ""
+report = read("report.md").split("\n")
+print("    report: %s" % " | ".join(report[:10]))
+if report[0] != "status: incomplete":
+    fails.append("report.md first line is %r, not 'status: incomplete'" % report[0])
+if "time limit: reached" not in report:
+    fails.append("report.md has no 'time limit: reached' line")
+if not any(l.startswith("model: ") and "verify: model session, effort session" in l for l in report):
+    fails.append("report.md model: line lacks 'verify: model session, effort session'")
+try:
+    rows = json.loads(read("candidates.json"))
+except ValueError:
+    rows = []
+outcomes = [r.get("outcome") for r in rows]
+print("    outcomes: %s" % outcomes)
+if outcomes != ["dropped:not-verified", "dropped:not-verified"]:
+    fails.append("outcomes %r, not both dropped:not-verified" % outcomes)
+proc = subprocess.run([sys.executable, checker, os.path.join(run, "findings.json")],
+                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+print("    checker: " + proc.stdout.strip())
+if proc.returncode != 0:
+    fails.append("check_findings.py rejects findings.json")
+for f in fails:
+    print("FAIL: " + f)
+if fails:
+    sys.exit(1)
+print("PASS: no verifier after the deadline; both candidates not verified; status incomplete")
+EOF
+}
+
+run_settings() {
+  # engines.yaml of the scratch folder (the jflow engines file shape) names haiku and low.
+  export JREVIEW_SCRATCH_MODEL=haiku JREVIEW_SCRATCH_EFFORT=low
+  setup_scratch settings jreview jreview-find jreview-verify || return 1
+  local d="$TMP/scratch" rc=0 start before folder
+  CLAUDE_EXTRA=(--add-dir "$d")
+  printf 'roles:\n  review: {model: gpt-5, effort: low}\n' > "$d/settings-bad.yaml"
+  git -C "$REPO" checkout -q bug || return 1
+
+  echo "== jreview --settings (haiku, low) on bug"
+  start="$(date +%s)"
+  if claude_run good "/jreview main --settings $d/engines.yaml" && find_folder; then
+    cp -R "$FOLDER" "$OUT/good-run"
+    check_settings good "$OUT/good-run" "$d/engines.yaml" "$start" || rc=1
+  else
+    rc=1
+  fi
+
+  echo "== jreview --settings (model gpt-5) on bug"
+  before="$(find "$REPO/.jreview" -mindepth 1 -maxdepth 1 -type d ! -name worktrees 2> /dev/null | wc -l)"
+  if claude_run bad "/jreview main --settings $d/settings-bad.yaml"; then
+    check_bad_settings bad || rc=1
+    if [ "$(find "$REPO/.jreview" -mindepth 1 -maxdepth 1 -type d ! -name worktrees 2> /dev/null | wc -l)" -ne "$before" ]; then
+      echo "FAIL: a run folder was made despite the bad settings file"; rc=1
+    fi
+  else
+    rc=1
+  fi
+
+  echo "== jreview-verify --deadline in the past"
+  if [ -n "${FOLDER:-}" ] && folder="$(make_deadline_folder "$FOLDER")" &&
+    claude_run deadline "/jreview-verify --run $folder --deadline $(($(date +%s) - 60))"; then
+    cp -R "$folder" "$OUT/deadline-run"
+    check_deadline deadline "$OUT/deadline-run" || rc=1
+  else
+    rc=1
+  fi
+  return "$rc"
+}
+
 case "$WHAT" in
   unit) run_unit ;;
   find) run_find ;;
   verify) run_verify ;;
   jreview) run_jreview ;;
   intent) run_intent ;;
+  settings) run_settings ;;
   -h | --help) usage ;;
   *) echo "run.sh: unknown test kind: $WHAT" >&2; usage ;;
 esac
