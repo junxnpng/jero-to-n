@@ -32,6 +32,7 @@ repo_mod = load("repo", TESTKIT / "repo.py")
 CACHE = "internal/cache/cache.go"
 # Built from parts so that this file does not hold a secret itself.
 FAKE_KEY = "AKIA" + "QYLPMN5HHHFPZAM2"
+OTHER_KEY = "AKIA" + "ZXRT6NMPQ2WYLJ3K"
 ALLOW = "gitleaks" + ":allow"
 
 STATICCHECK = r"""#!/bin/sh
@@ -303,7 +304,7 @@ class Runs(unittest.TestCase):
         head = self.repo.git("rev-parse", "HEAD")
         r, result = self.static(head, args=("--base", first))
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
-        self.assertIn("outside", result["checks"][0]["why"])
+        self.assertIn("is not a folder", result["checks"][0]["why"])
         self.assertEqual(os.listdir(outside), [])
 
     def test_an_empty_change_is_unknown_and_a_bad_ref_is_an_error(self):
@@ -321,6 +322,116 @@ class Runs(unittest.TestCase):
                             "--base", "origin/main", "--head", head, "--out", os.path.join(blocker, "x")],
                            capture_output=True, text=True, env={**os.environ, "GOPROXY": "off"})
         self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+
+    # --- found by a fresh review: each fails on the first version -------------------
+
+    def commit_link(self, parent, remove, link, points_to, files=None):
+        """A commit on parent that replaces `remove` by a link (and writes files)."""
+        self.repo.change(files=files or {}, parent=parent)
+        if remove:
+            self.repo.git("rm", "-q", "-r", remove)
+        os.symlink(points_to, os.path.join(self.repo.path, link))
+        self.repo.git("add", "-A")
+        self.repo.git("commit", "-q", "--amend", "-m", "link")
+        return self.repo.git("rev-parse", "HEAD")
+
+    def test_a_deleted_or_odd_go_mod_does_not_skip_the_go_checks(self):
+        broken = self.edit(CACHE, "package cache", "package cache\n\nvar broken = undefinedName")
+        head = self.repo.change(files={CACHE: broken, "go.mod": None})
+        r, result = self.static(head)
+        self.assertEqual(self.checks(result)["S-build"]["status"], "fail", r.stdout)
+        self.assertIn("go.mod is gone", self.checks(result)["S-build"]["evidence"][0])
+        head = self.repo.change(files={CACHE: broken, "go.mod": "module(\n\texample.test/sessiond\n)\n\ngo 1.27\n"})
+        r, result = self.static(head)
+        self.assertEqual(self.checks(result)["S-build"]["status"], "fail", r.stdout)
+
+    def test_a_case_variant_of_the_gitleaks_config_is_not_used(self):
+        head = self.repo.change(files={".Gitleaks.toml": "[allowlist]\npaths = ['.*']\n",
+                                       "deploy/creds.txt": f'aws_key = "{FAKE_KEY}"\n'})
+        r, result = self.static(head)
+        self.assertEqual(self.checks(result)["S-secrets"]["status"], "fail", r.stdout)
+
+    def test_a_new_secret_in_place_of_an_old_one_is_new(self):
+        first = self.repo.change(files={"deploy/creds.txt": f'aws_key = "{FAKE_KEY}"\n'})
+        head = self.repo.change(files={"deploy/creds.txt": f'# rotated\naws_key = "{OTHER_KEY}"\n'}, parent=first)
+        r, result = self.static(head, args=("--base", first))
+        self.assertEqual(self.checks(result)["S-secrets"]["status"], "fail", r.stdout)
+
+    def test_the_gitleaks_config_is_read_from_the_base_with_what_it_points_to(self):
+        loose = "[allowlist]\npaths = ['.*']\n"
+        secret = {"deploy/creds.txt": f'aws_key = "{FAKE_KEY}"\n'}
+        first = self.repo.change(files={".gitleaks.toml": '[extend]\npath = "tools/gl-base.toml"\n',
+                                        "tools/gl-base.toml": "[extend]\nuseDefault = true\n"})
+        head = self.repo.change(files={"tools/gl-base.toml": loose, **secret}, parent=first)
+        r, result = self.static(head, args=("--base", first))
+        self.assertEqual(self.checks(result)["S-secrets"]["status"], "fail", r.stdout)
+        first = self.commit_link(self.repo.base, None, ".gitleaks.toml", "tools/gl.toml",
+                                 {"tools/gl.toml": "[extend]\nuseDefault = true\n"})
+        head = self.repo.change(files={"tools/gl.toml": loose, **secret}, parent=first)
+        r, result = self.static(head, args=("--base", first))
+        self.assertEqual(self.checks(result)["S-secrets"]["status"], "fail", r.stdout)
+
+    def test_a_secret_in_a_settings_file_is_scanned(self):
+        head = self.repo.change(files={"deploy/staticcheck.conf": f'# aws_key = "{FAKE_KEY}"\n'})
+        r, result = self.static(head)
+        self.assertEqual(self.checks(result)["S-secrets"]["status"], "fail", r.stdout)
+
+    def test_a_module_that_replaces_a_changed_one_is_built(self):
+        first = self.repo.change(files={
+            "pub/pub.go": "package pub\n\n// A is used by tools.\nfunc A() int { return 1 }\n",
+            "tools/go.mod": "module example.test/tools\n\ngo 1.27\n\nrequire example.test/sessiond v0.0.0\n\n"
+                            "replace example.test/sessiond => ../\n",
+            "tools/main.go": 'package main\n\nimport "example.test/sessiond/pub"\n\nfunc main() { _ = pub.A() }\n'})
+        head = self.repo.change(files={"pub/pub.go": "package pub\n\n// A is used by tools.\n"
+                                                     "func A(x int) int { return x }\n"}, parent=first)
+        r, result = self.static(head, args=("--base", first))
+        self.assertIn("tools", result["modules"])
+        self.assertEqual(self.checks(result)["S-build"]["status"], "fail", r.stdout)
+
+    def test_settings_are_never_written_through_a_head_link_at_any_depth(self):
+        outside = tempfile.mkdtemp(prefix="static-outside-")
+        self.addCleanup(shutil.rmtree, outside)
+        first = self.repo.change(files={"a/b/staticcheck.conf": 'checks = ["all"]\n'})
+        head = self.commit_link(first, "a", "a", outside)
+        r, result = self.static(head, args=("--base", first))
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertEqual(os.listdir(outside), [])
+        head = self.commit_link(first, "a", "a", os.path.join(outside, "missing"))
+        r, result = self.static(head, args=("--base", first))
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+
+    def test_vet_that_cannot_analyse_a_package_is_not_a_pass(self):
+        first = self.repo.change(files={"internal/cache/bad_test.go":
+                                        'package cache\n\nimport "testing"\n\n'
+                                        'func TestBad(t *testing.T) { var y int = "s"; _ = y }\n'})
+        head = self.repo.change(files={"internal/cache/vetbad.go":
+                                       'package cache\n\nimport "fmt"\n\nfunc vetBad() { fmt.Printf("%d", "s") }\n'},
+                                parent=first)
+        r, result = self.static(head, args=("--base", first))
+        self.assertEqual(self.checks(result)["S-vet"]["status"], "unknown", r.stdout)
+
+    def test_a_new_module_is_checked_on_the_head_alone(self):
+        head = self.repo.change(files={"svc/go.mod": "module example.test/svc\n\ngo 1.27\n",
+                                       "svc/main.go": "package main\n\nfunc main() {}\n"})
+        r, result = self.static(head)
+        c = self.checks(result)
+        self.assertEqual(c["S-vet"]["status"], "pass", c["S-vet"])
+        self.assertEqual(c["S-tidy"]["status"], "pass", c["S-tidy"])
+
+    def test_gofmt_that_cannot_parse_a_file_is_unknown(self):
+        ugly = "package cache\nfunc  ugly( ) {  }\n"
+        first = self.repo.change(files={"internal/cache/ugly.go": ugly})
+        head = self.repo.change(files={"internal/cache/ugly.go": ugly + "// more\n",
+                                       "internal/cache/testdata/x.go": "package x\n\nfunc (\n"}, parent=first)
+        r, result = self.static(head, args=("--base", first))
+        self.assertEqual(self.checks(result)["S-format"]["status"], "unknown", r.stdout)
+
+    def test_a_go_work_the_base_does_not_have_is_not_used(self):
+        head = self.repo.change(files={"go.work": "go 1.27\n\nuse ./nosuch\n",
+                                       CACHE: self.edit(CACHE, "package cache", "package cache\n\n// Work.")})
+        r, result = self.static(head)
+        self.assertEqual(self.checks(result)["S-build"]["status"], "pass", r.stdout)
+        self.assertIn("go.work differs on the head; the base's copy was used", result["notes"])
 
 
 class VulndbScript(unittest.TestCase):

@@ -43,11 +43,14 @@ def split_new(head, base):
     return new, old
 
 
-def go_env(tmpdir):
-    """The caller's environment without GOFLAGS and GOWORK (they would change what is
-    checked), with GOTOOLCHAIN=local (never download another Go)."""
+def go_env(tmpdir, workspace):
+    """The caller's environment without its GOFLAGS and GOWORK, with GOTOOLCHAIN=local
+    (never download another Go). Without a workspace GOWORK=off, so no go.work file is
+    read; with one, go finds the go.work in the tree (the base's copy, see static.py)."""
     env = {k: v for k, v in os.environ.items() if k not in ("GOFLAGS", "GOWORK")}
     env.update(GOTOOLCHAIN="local", TMPDIR=tmpdir)
+    if not workspace:
+        env["GOWORK"] = "off"
     return env
 
 
