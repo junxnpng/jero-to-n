@@ -5,11 +5,13 @@ description: Runs the Go tests of the packages a committed change touches, on th
 
 # jverify-tests
 
-Layer 3 of jverify. It writes the head and the merge-base out of git into temporary
+Layer 3 of jverify. It writes the merge-base and the head out of git into temporary
 folders and runs `go test -json` in both. A failure that the base has too is not blamed
-on the change; it goes to a person instead. Needs Go on `PATH`.
+on the change; it goes to a person instead. Needs Go on `PATH` and Python 3.9 or newer.
 
-This runs the repository's own test code. Run it only on code you would run anyway.
+**Order:** the base runs first, and its folder is deleted before the head's code runs, so
+the head's tests cannot change the base's results. **Safety:** this runs the repository's
+own test code as you; run it only on code you would run anyway.
 
 ## Run
 
@@ -40,19 +42,23 @@ and its output is in `test.log` next to it.
 
 - the folder of each changed `.go` file;
 - for any other changed file (test data, embedded files), the nearest folder above it
-  that holds Go files;
-- the whole module when its `go.mod` or `go.sum` changed.
+  that holds Go files, looked up on the base and on the head (so a moved or deleted
+  package still runs where it was);
+- the whole module when its `go.mod`, `go.sum` or `vendor/` changed; every module when
+  `go.work` changed.
 
-The same packages run on the base, when they exist there.
+The same package folders run on both sides, where they exist. Test ids are
+`<folder>:<Test>`, so a package that moves to another module is still compared. The
+caller's `GOFLAGS` and `GOWORK` are not passed on.
 
 ## Checks
 
 | id | fails when |
 |---|---|
-| `T-build` | a package's tests build on the base and not on the head (both broken: unknown) |
-| `T-fail` | a test fails on every run on the head and did not fail the same way on the base; or a package fails with no failing test (a `TestMain`, an `init`, a panic) |
-| `T-set` | a test that passed on the base is missing or skipped on the head |
-| `T-flaky` | unknown: a failing test passes on a rerun, or a new test fails on one of its runs |
+| `T-build` | a package's tests build on the base and not on the head, or `go test` cannot run on the head at all (both broken: unknown) |
+| `T-fail` | a test fails on every run on the head and not on the base, or a subtest fails that did not on the base; a package fails with no failing test (a `TestMain`, an `init`, a panic), also when its reruns pass |
+| `T-set` | a test or subtest that passed on the base is skipped on the head, or runs under that name nowhere on the head |
+| `T-flaky` | unknown: a failing test passes on a rerun, or a new test fails on one of its runs or cannot be run again |
 
 - **Reruns:** a failing test is rerun `--reruns` times, on the head and on the base.
 - **Already broken or unstable:** a test that fails on every base run, or is unstable on
@@ -73,8 +79,13 @@ Do not call a change tested when this skill did not pass.
   use `--all` for those.
 - **Order and parallel runs:** a test that fails only with other tests running, or in a
   certain order, may be seen as stable.
+- **A package the base already fails:** a new package-level failure (for example in a
+  `TestMain` after `m.Run()`) is not told apart from the old one.
+- **Moved tests:** a test counts as still running when a test of that name runs in any
+  package of the head.
 - **Coverage:** not measured. A changed line no test reaches is not reported.
-- **What is written out:** submodules are not written out. `GOTOOLCHAIN=local` is set, so
-  a repository that needs a newer Go is unknown. Go is never downloaded.
+- **What is written out:** submodules are not written out. On macOS, two names that differ
+  only in case cannot both be written, and the result is unknown. `GOTOOLCHAIN=local` is
+  set, so a repository that needs a newer Go is unknown. Go is never downloaded.
 - **Many failures:** at most 20 failing tests are rerun per side. The rest count as
   failing every run.

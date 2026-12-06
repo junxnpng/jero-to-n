@@ -10,7 +10,7 @@ no code of the repository and needs no tools but `git` and Python 3.11+.
 
 ## Run
 
-From the repository's work folder, after committing:
+From the repository's work folder, after committing (Python 3.11 or newer; older exits 3):
 
 ```bash
 python3 <this skill's folder>/scripts/intake.py [--base origin/main] [--head <ref>]

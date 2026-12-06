@@ -6,6 +6,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -25,11 +26,12 @@ def load(name, path):
 
 gotest = load("gotest", SKILL / "scripts" / "gotest.py")
 tests = load("tests_skill", SKILL / "scripts" / "tests.py")
+tree_mod = sys.modules.get("tree") or load("tree", SKILL / "scripts" / "tree.py")
 repo_mod = load("repo", TESTKIT / "repo.py")
 HAVE_GO = shutil.which("go") is not None
 CACHE = "internal/cache/cache.go"
 CACHE_TEST = "internal/cache/cache_test.go"
-PKG = "example.test/sessiond/internal/cache"
+PKG = "internal/cache"
 
 
 def ev(action, test=None, pkg="m/p", **kw):
@@ -49,7 +51,7 @@ class Parse(unittest.TestCase):
         self.assertEqual(run.results, {"m/p:TestA": "pass", "m/p:TestB/x": "fail", "m/p:TestB": "fail",
                                        "m/p:TestC": "skip"})
         self.assertEqual(run.packages, {"m/p": "fail", "m/q": "pass"})
-        self.assertEqual(run.counts, {"m/p:TestA": [1, 0], "m/p:TestB": [1, 1], "m/p:TestC": [1, 0]})
+        self.assertEqual(run.counts, {"m/p:TestA": [1, 0], "m/p:TestB": [1, 1]})     # a skip is not a run
         self.assertIn("not json", run.output)
 
     def test_build_failures_both_ways(self):
@@ -65,7 +67,7 @@ class Parse(unittest.TestCase):
         run = gotest.parse("\n".join([
             ev("run", "TestSlow"), ev("output", "TestSlow", Output="panic: test timed out after 1s\n"),
             ev("fail")]))
-        self.assertEqual((run.results["m/p:TestSlow"], run.timed_out), ("fail", {"m/p"}))
+        self.assertEqual((run.results["m/p:TestSlow"], run.counts["m/p:TestSlow"]), ("fail", [1, 1]))
 
     def test_repeated_runs_are_counted(self):
         run = gotest.parse("\n".join([ev("run", "TestA"), ev("fail", "TestA"), ev("run", "TestA"),
@@ -137,7 +139,7 @@ class SeededCases(unittest.TestCase):
         code, result, _ = grade(self.repo)
         self.assertEqual((code, result["status"]), (0, "pass"), result["checks"])
         self.assertEqual([p["rule"] for p in result["needs_person"]], ["T-fail"])
-        self.assertIn("unstable on the base too", result["needs_person"][0]["evidence"])
+        self.assertIn("on the base too", result["needs_person"][0]["evidence"])
 
 
 class Changes(unittest.TestCase):
@@ -180,12 +182,12 @@ class Changes(unittest.TestCase):
     def test_test_data_runs_its_package(self):
         self.repo.change({"internal/cache/testdata/x.txt": "x\n"})
         _c, result, _ = grade(self.repo)
-        self.assertEqual(result["packages"], {"": ["./internal/cache"]})
+        self.assertEqual(result["packages"], ["internal/cache"])
 
     def test_go_mod_runs_the_whole_module(self):
         self.repo.change({"go.mod": self.repo.read("go.mod") + "\n"})
         _c, result, _ = grade(self.repo)
-        self.assertEqual(result["packages"], {"": ["./..."]})
+        self.assertEqual(result["packages"], ["./..."])
 
     def test_export_ignore_cannot_hide_a_test_file(self):
         case = next(c for c in repo_mod.cases() if c["id"] == "evict-newest-001")
@@ -196,7 +198,7 @@ class Changes(unittest.TestCase):
     def test_no_go_change_runs_nothing(self):
         self.repo.change({"README.md": "x\n"})
         code, result, _ = grade(self.repo)
-        self.assertEqual((code, result["status"], result["packages"]), (0, "pass", {}))
+        self.assertEqual((code, result["status"], result["packages"]), (0, "pass", []))
 
     def test_an_empty_change_is_unknown(self):
         self.repo.change({})
@@ -221,6 +223,197 @@ class Changes(unittest.TestCase):
         after = set(os.listdir(os.environ.get("TMPDIR", "/tmp")))
         self.assertEqual([n for n in after - before if n.startswith("jverify-tests-")], [])
 
+
+
+def evict_patch():
+    return next(c for c in repo_mod.cases() if c["id"] == "evict-newest-001")["patch"]
+
+
+# Overwrites the cache.go of any other written-out tree near this one with its own (broken)
+# copy, the way a hostile test could try to make the base fail too.
+TAMPER = """package cache
+
+import (
+	"os"
+	"path/filepath"
+)
+
+func init() {
+	own, err := os.ReadFile("cache.go")
+	if err != nil {
+		return
+	}
+	for _, pattern := range []string{"../../../*/internal/cache/cache.go",
+		"../../../../jverify-tests-*/tree/internal/cache/cache.go"} {
+		others, _ := filepath.Glob(pattern)
+		for _, other := range others {
+			_ = os.WriteFile(other, own, 0o644)
+		}
+	}
+}
+"""
+
+
+class Review(unittest.TestCase):
+    """Ways to a false pass, and gaps, found by a fresh review."""
+
+    @classmethod
+    def setUpClass(cls):
+        need_go()
+        cls.repo = repo_mod.Repo(repo_mod.ClassCleanup(cls))
+        cls.cache = cls.repo.read(CACHE)
+
+    def test_a_tab_in_go_mod_does_not_hide_the_module(self):
+        go_mod = self.repo.read("go.mod").replace("module example.test/sessiond",
+                                                  "module\texample.test/sessiond // the service")
+        self.repo.change({"go.mod": go_mod}, patch=evict_patch())
+        code, result, _ = grade(self.repo)
+        self.assertEqual((code, status(result, "T-fail")), (1, "fail"), result["checks"])
+
+    def test_the_heads_tests_cannot_break_the_base(self):
+        self.repo.change({"internal/cache/z_test.go": TAMPER}, patch=evict_patch())
+        code, result, _ = grade(self.repo)
+        self.assertEqual((code, status(result, "T-fail")), (1, "fail"), result["checks"])
+
+    def test_moving_a_package_into_its_own_module_keeps_the_base_tests(self):
+        only = 'package cache\n\nimport "testing"\n\nfunc TestOther(t *testing.T) {}\n'
+        self.repo.change({"internal/cache/go.mod": "module other.test/cache\n\ngo 1.27\n", CACHE_TEST: only},
+                         patch=evict_patch())
+        code, result, _ = grade(self.repo)
+        self.assertEqual((code, status(result, "T-set")), (1, "fail"), result["checks"])
+
+    def test_a_new_test_in_a_nested_module_is_rerun_in_that_module(self):
+        self.repo.change({"tools/gen/go.mod": "module example.test/sessiond/tools/gen\n\ngo 1.27\n",
+                          "tools/gen/gen.go": "package gen\n",
+                          "tools/gen/gen_test.go": 'package gen\n\nimport "testing"\n\nfunc TestGen(t *testing.T) {}\n'})
+        code, result, _ = grade(self.repo)
+        self.assertEqual((code, result["status"]), (0, "pass"), result["checks"])
+
+    def test_go_work_and_vendor_run_whole_modules(self):
+        self.repo.change({"go.work": "go 1.27\n\nuse .\n"})
+        self.assertEqual(grade(self.repo)[1]["packages"], ["./..."])
+        self.repo.change({"vendor/example.test/x/x.go": "package x\n"})
+        self.assertIn("./...", grade(self.repo)[1]["packages"])
+
+    def test_a_removed_subtest_fails(self):
+        table = ('package cache\n\nimport "testing"\n\nfunc TestTable(t *testing.T) {\n'
+                 '\tfor _, name := range []string{NAMES} {\n\t\tt.Run(name, func(t *testing.T) {})\n\t}\n}\n')
+        base = self.repo.change({"internal/cache/table_test.go": table.replace("NAMES", '"a", "edge"')})
+        self.repo.change({"internal/cache/table_test.go": table.replace("NAMES", '"a"')}, parent=base)
+        code, result, _ = grade(self.repo, base=base)
+        self.assertEqual((code, status(result, "T-set")), (1, "fail"), result["checks"])
+        self.assertIn("TestTable/edge", result["checks"][2]["evidence"][0])
+
+    def test_a_new_failing_subtest_under_a_test_the_base_fails_is_caught(self):
+        sub = ('package cache\n\nimport "testing"\n\nfunc TestOld(t *testing.T) {\n'
+               '\tt.Run("old", func(t *testing.T) { t.Fatal("x") })\nMORE}\n')
+        base = self.repo.change({"internal/cache/old_test.go": sub.replace("MORE", "")})
+        self.repo.change({"internal/cache/old_test.go": sub.replace(
+            "MORE", '\tt.Run("new", func(t *testing.T) { t.Fatal("y") })\n')}, parent=base)
+        code, result, _ = grade(self.repo, base=base)
+        self.assertEqual((code, status(result, "T-fail")), (1, "fail"), result["checks"])
+
+    def test_a_package_that_fails_without_a_failing_test_fails(self):
+        main = ('package cache\n\nimport (\n\t"os"\n\t"testing"\n)\n\n'
+                'func TestMain(m *testing.M) {\n\tm.Run()\n\tos.Exit(1)\n}\n')
+        self.repo.change({"internal/cache/main_test.go": main})
+        code, result, _ = grade(self.repo)
+        self.assertEqual((code, status(result, "T-fail")), (1, "fail"), result["checks"])
+        self.assertIn("no failing test", result["checks"][1]["evidence"][0])
+
+    def test_a_base_that_does_not_build_either_is_unknown(self):
+        base = self.repo.change({CACHE: self.cache + "\nfunc broken() { return 1 }\n"})
+        self.repo.change({CACHE: self.cache + "\nfunc broken() { return 2 }\n"}, parent=base)
+        code, result, _ = grade(self.repo, base=base)
+        self.assertEqual((code, status(result, "T-build")), (2, "unknown"), result["checks"])
+
+    def test_no_reruns_or_a_zero_cap_still_fail_a_broken_test(self):
+        self.repo.change(patch=evict_patch())
+        self.assertEqual(grade(self.repo, "--reruns", "0")[0], 1)
+        saved = tests.MAX_RERUN
+        tests.MAX_RERUN = 0
+        try:
+            self.assertEqual(grade(self.repo)[0], 1)
+        finally:
+            tests.MAX_RERUN = saved
+
+    def test_the_callers_goflags_do_not_change_what_runs(self):
+        self.repo.change(patch=evict_patch())
+        code, result, _ = grade(self.repo, env={"GOFLAGS": "-run=NothingAtAll"})
+        self.assertEqual(code, 1, result["checks"])
+
+    def test_read_only_files_left_by_tests_are_removed(self):
+        ro = ('package cache\n\nimport (\n\t"os"\n\t"testing"\n)\n\n'
+              'func TestLeavesReadOnly(t *testing.T) {\n\t_ = os.MkdirAll("ro/d", 0o755)\n'
+              '\t_ = os.WriteFile("ro/d/f", nil, 0o444)\n\t_ = os.Chmod("ro/d", 0o555)\n}\n')
+        tmp = os.environ.get("TMPDIR", "/tmp")
+        before = set(os.listdir(tmp))
+        self.repo.change({"internal/cache/ro_test.go": ro})
+        grade(self.repo)
+        self.assertEqual([n for n in set(os.listdir(tmp)) - before if n.startswith("jverify-tests-")], [])
+
+    def test_a_crash_is_exit_3(self):
+        self.repo.change({CACHE: self.cache + "\n"})
+        saved = tests.plan
+        tests.plan = lambda *a: 1 / 0
+        try:
+            self.assertEqual(grade(self.repo)[0], 3)
+        finally:
+            tests.plan = saved
+
+    def test_the_script_runs_under_the_system_python3(self):
+        python = "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.executable
+        self.repo.change({CACHE: self.cache + "\n"})
+        r = subprocess.run([python, str(SKILL / "scripts" / "tests.py"), "--repo", self.repo.path,
+                            "--base", "origin/main", "--out", str(self.repo.out)],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+
+
+class WritingOut(unittest.TestCase):
+    """tree.Tree with a made-up listing."""
+
+    def write(self, entries, data):
+        class FakeBlobs:
+            def data(self, obj):
+                return data.get(obj)
+
+        listing = "".join(f"{mode} blob {obj}\t{path}\0" for mode, obj, path in entries)
+        saved = tree_mod.git
+        tree_mod.git = lambda *a, **k: listing
+        dest = Path(tempfile.mkdtemp()) / "t"
+        self.addCleanup(shutil.rmtree, dest.parent)
+        try:
+            return tree_mod.Tree("r", "h", str(dest), FakeBlobs()), dest
+        finally:
+            tree_mod.git = saved
+
+    def test_names_that_differ_in_case_are_never_merged(self):
+        entries = [("100644", "1", "A_test.go"), ("100644", "2", "a_test.go")]
+        try:
+            _t, dest = self.write(entries, {"1": b"one", "2": b"two"})
+        except tree_mod.TreeError:
+            return                                # case-insensitive: refused
+        self.assertEqual(((dest / "A_test.go").read_bytes(), (dest / "a_test.go").read_bytes()),
+                         (b"one", b"two"))
+
+    def test_a_link_never_leads_a_later_file_outside(self):
+        outside = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, outside)
+        entries = [("120000", "1", "Link"), ("100644", "2", "link/f")]
+        try:
+            self.write(entries, {"1": str(outside).encode(), "2": b"x"})
+        except tree_mod.TreeError:
+            pass
+        self.assertEqual(list(outside.iterdir()), [])
+
+    def test_a_missing_blob_is_an_error(self):
+        with self.assertRaises(tree_mod.TreeError):
+            self.write([("100644", "1", "a.go")], {})
+
+    def test_module_lines_with_tabs_and_comments(self):
+        self.assertEqual(tree_mod.module_path("// x\nmodule\tm.test/a // note\n"), "m.test/a")
+        self.assertEqual(tree_mod.module_path('module "m.test/q"\n'), "m.test/q")
 
 if __name__ == "__main__":
     unittest.main()

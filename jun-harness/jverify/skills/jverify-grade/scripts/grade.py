@@ -22,7 +22,12 @@ import json
 import os
 import re
 import sys
-import tomllib
+
+try:
+    import tomllib
+except ModuleNotFoundError:           # Python older than 3.11: an error, never "fail"
+    print("jverify-grade: needs Python 3.11 or newer", file=sys.stderr)
+    sys.exit(3)
 from pathlib import Path
 
 from codemap import Unparsable, ini_sections, toml_tables
