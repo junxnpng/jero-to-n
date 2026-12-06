@@ -26,7 +26,8 @@ codex: runs `codex exec review --base <merge base>` from the repository top with
 sandbox, approval `never`, `--ephemeral` and `--json` (no prompt, nothing else passed), for at
 most --timeout seconds (default 300) and never past --deadline. Writes the JSONL events to
 `candidates/codex-events.jsonl`, the review text (the last agent message) to
-`candidates/codex.txt`, then adds it as `add` does. Not installed, not logged in (`codex login
+`candidates/codex.txt`, then adds it as `add` does. The command is `codex` on PATH, or
+$JREVIEW_CODEX when set (the tests point it at tests/fake-codex/codex). Not installed, not logged in (`codex login
 status` fails), the time limit, a non-zero exit, no review text, an interrupted review or
 output it cannot parse: `codex: not run: <reason>`, exit 1.
 
@@ -481,7 +482,7 @@ def codex(run, deadline=None, limit=CODEX_TIMEOUT):
     if rc != 0 or now != head:
         not_run("HEAD is %s, not the run's head %s (the reviewer reads the checked-out files)"
                 % (now[:12] or "unknown", head[:12]))
-    exe = shutil.which("codex")
+    exe = shutil.which(os.environ.get("JREVIEW_CODEX") or "codex")
     if not exe:
         not_run("codex not installed (npm install -g @openai/codex, then codex login)")
     if deadline is not None:
