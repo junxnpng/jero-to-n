@@ -11,6 +11,10 @@
 # Mirrored:     jun-harness/, jun-skills/ (deletions included) and skills.list (jun-scripts/).
 # Not mirrored: link.sh and tools/. This repo keeps its own versions (they also run on macOS).
 #               When the relay's versions change, every run says so until --scripts-seen.
+# Local folders: a folder under jun-harness/ named in harness-local.list is this repo's own
+#               (a spec or plan of a tool not built yet). A sync never writes or deletes
+#               it, also when the relay holds a folder of that name (the run says so), and
+#               its uncommitted files do not stop --apply.
 # Files that git ignores in the mirrored folders (a .venv, caches) are left alone: they are
 # not sources, and git could not bring them back.
 # Checked before anything is written:
@@ -20,6 +24,8 @@
 #     jun-harness/claude/hooks/secret_guard.py); this repo is public;
 #   - with --apply: the mirrored paths have no uncommitted change, so one command undoes a
 #     sync:  git restore --staged --worktree jun-harness jun-skills skills.list && git clean -fd jun-harness jun-skills
+#     With local folders that are not committed, add  -e /jun-harness/NAME/  to git clean
+#     for each name in harness-local.list: git clean would delete them otherwise.
 # After --apply, files that start with #! are made executable (the relay drops that bit).
 # Next: ./setup.sh (dry run), review `git diff`, commit, ./setup.sh --apply.
 # Needs bash 3.2 or later, python3, rsync and git. Works on Linux and macOS.
@@ -49,6 +55,16 @@ RELAY="$(cd "$RELAY" && pwd -P)"
 PY="${PYTHON:-python3}"
 DIRS=(jun-harness jun-skills)
 SEEN_FILE="$REPO/.relay-scripts.sha256"
+# Folders under jun-harness/ that are this repo's own: never mirrored (harness-local.list).
+if ! LOCAL_OUT="$("$PY" "$REPO/tools/localdirs.py" --repo "$REPO")"; then
+  echo "sync: refused: cannot read harness-local.list; nothing changed" >&2; exit 1
+fi
+LOCAL_DIRS=()
+while IFS= read -r name; do
+  if [ -n "$name" ]; then LOCAL_DIRS+=("$name"); fi
+done <<EOF
+$LOCAL_OUT
+EOF
 
 # --- the relay must be whole ---------------------------------------------------------------
 for d in "${DIRS[@]}" jun-scripts; do
@@ -166,6 +182,9 @@ changes=0
 : > "$TMP/plan"
 for d in "${DIRS[@]}"; do
   excludes_for "$d"
+  if [ "$d" = jun-harness ]; then
+    for name in ${LOCAL_DIRS[@]+"${LOCAL_DIRS[@]}"}; do printf '/%s/\n' "$name" >> "$TMP/excl.$d"; done
+  fi
   if ! "${RSYNC[@]}" --exclude-from "$TMP/excl.$d" -n -i "$RELAY/$d/" "$REPO/$d/" \
     > "$TMP/items" 2> "$TMP/rsync.err"; then
     echo "sync: rsync failed for $d; nothing changed" >&2
@@ -180,6 +199,12 @@ list_change=0
 if ! cmp -s "$RELAY/jun-scripts/skills.list" "$REPO/skills.list"; then list_change=1; fi
 if [ -s "$TMP/plan" ]; then changes=1; cat "$TMP/plan"; fi
 if [ "$list_change" -eq 1 ]; then changes=1; echo ">f skills.list"; fi
+for name in ${LOCAL_DIRS[@]+"${LOCAL_DIRS[@]}"}; do
+  if [ -e "$RELAY/jun-harness/$name" ]; then
+    echo "sync: note: the relay holds jun-harness/$name, which is this repo's own folder"
+    echo "  (harness-local.list): it is not mirrored."
+  fi
+done
 
 seen=""
 if [ -f "$SEEN_FILE" ]; then seen="$(cat "$SEEN_FILE")"; fi
@@ -198,7 +223,9 @@ fi
 if [ "$IN_GIT" -eq 0 ]; then
   echo "sync: refused: $REPO is not a git work tree (a sync is undone with git)" >&2; exit 1
 fi
-dirty="$(git -C "$REPO" status --porcelain -- "${DIRS[@]}" skills.list)"
+NOT_LOCAL=()  # pathspecs that leave this repo's own folders out of the checks below
+for name in ${LOCAL_DIRS[@]+"${LOCAL_DIRS[@]}"}; do NOT_LOCAL+=(":(exclude)jun-harness/$name"); done
+dirty="$(git -C "$REPO" status --porcelain -- "${DIRS[@]}" skills.list ${NOT_LOCAL[@]+"${NOT_LOCAL[@]}"})"
 if [ -n "$dirty" ]; then
   echo "sync: refused, nothing changed: uncommitted changes in the mirrored paths:" >&2
   printf '%s\n' "$dirty" | sed 's/^/  /' >&2
@@ -209,10 +236,14 @@ for d in "${DIRS[@]}"; do
 done
 if [ "$list_change" -eq 1 ]; then cp "$RELAY/jun-scripts/skills.list" "$REPO/skills.list"; fi
 for d in "${DIRS[@]}"; do
+  PRUNE=()  # this repo's own folders are not the sync's to change
+  if [ "$d" = jun-harness ]; then
+    for name in ${LOCAL_DIRS[@]+"${LOCAL_DIRS[@]}"}; do PRUNE+=(-path "$REPO/$d/$name" -prune -o); done
+  fi
   while IFS= read -r -d '' f; do
     if [ "$(head -c 2 "$f")" = '#!' ]; then chmod +x "$f"; fi
-  done < <(find "$REPO/$d" -type f -print0)
+  done < <(find "$REPO/$d" ${PRUNE[@]+"${PRUNE[@]}"} -type f -print0)
 done
 echo "sync: mirrored. Changes in the work tree:"
-git -C "$REPO" status --short -- "${DIRS[@]}" skills.list | sed 's/^/  /'
+git -C "$REPO" status --short -- "${DIRS[@]}" skills.list ${NOT_LOCAL[@]+"${NOT_LOCAL[@]}"} | sed 's/^/  /'
 echo "sync: next: ./setup.sh (dry run), review git diff, commit, ./setup.sh --apply"
