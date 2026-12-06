@@ -103,7 +103,8 @@ usual on the new head. Verify then:
   verify stage, after find has run; the run folder can then be verified again with a correct
   `--previous`.
 - rechecks each earlier finding with its own verifier subagent (`recheck.md`, in the same
-  batches of up to 5 and under the same deadline), which answers `still-present`, `resolved` or
+  batches of up to 5, under the same deadline and with the same model and effort as the
+  verifiers), which answers `still-present`, `resolved` or
   `not-rechecked`. The recheck verifier gets the finding's path, line and claim, the earlier
   head (so it can read the file as the finding saw it with `git show`), a worktree of the new
   head and the rules; never the earlier severity, evidence, report, verifier replies or the
