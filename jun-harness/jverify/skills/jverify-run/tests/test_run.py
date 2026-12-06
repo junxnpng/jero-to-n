@@ -40,17 +40,25 @@ FAKE = textwrap.dedent('''\
     args = dict(zip(sys.argv[1::2], sys.argv[2::2]))
     with open(os.path.join(here, "argv.json"), "w") as f:
         json.dump(sys.argv[1:], f)
+    with open(os.path.join(here, "pid"), "w") as f:
+        f.write(str(os.getpid()))
     if spec.get("write", True):
         status = spec.get("status", "pass")
         result = {"schema": 1, "skill": spec.get("skill", skill), "head": spec.get("head", args["--head"]),
                   "base": spec.get("base", "b" * 40), "status": status,
                   "checks": [{"id": "X-1", "status": status, "why": "fake", "evidence": []}],
                   "needs_person": spec.get("needs_person", []), "notes": []}
+        for k in ("checks", "needs_person"):
+            if k + "_raw" in spec:
+                result[k] = spec[k + "_raw"]
         if "recommended" in spec:
             result["recommended"] = spec["recommended"]
         os.makedirs(args["--out"], exist_ok=True)
         with open(os.path.join(args["--out"], "result.json"), "w") as f:
             json.dump(result, f)
+    if spec.get("sleep"):
+        import time
+        time.sleep(spec["sleep"])
     sys.exit(spec.get("exit", {"pass": 0, "fail": 1, "unknown": 2}[spec.get("status", "pass")]))
 ''')
 GREEN = ["jverify-intake", "jverify-static", "jverify-tests"]
@@ -139,7 +147,7 @@ class Fake(unittest.TestCase):
     def test_a_pass_with_needs_person_is_a_person_verdict(self):
         self.skill("jverify-static", needs_person=[{"rule": "S-x", "evidence": "a.go:1", "why": "look"}])
         code, result, _ = self.run_it()
-        self.assertEqual((code, result["verdict"], result["status"]), (2, "person", "pass"))
+        self.assertEqual((code, result["verdict"], result["status"]), (2, "person", "unknown"))
         self.assertEqual(result["needs_person"], [{"rule": "jverify-static S-x", "evidence": "a.go:1", "why": "look"}])
 
     def test_an_old_result_is_never_read_as_this_run_s(self):
@@ -205,9 +213,69 @@ class Fake(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIsNotNone(self.argv("jverify-tests"))
 
+    def test_a_run_that_ends_with_an_error_leaves_no_earlier_verdict(self):
+        self.assertEqual(self.run_it()[0], 0)
+        own = self.out / "jverify-run" / "result.json"
+        self.assertTrue(own.exists())
+        shutil.rmtree(self.out / "jverify-intake")
+        (self.out / "jverify-intake").write_text("not a folder")
+        code, result, _ = self.run_it()
+        self.assertEqual((code, result), (3, None))
+        self.assertFalse(own.exists())
+        (self.out / "jverify-intake").unlink()
+        self.run_it()
+        code, result, _ = self.run_it("--base", "no-such-ref")
+        self.assertEqual((code, result), (3, None))
+
+    def test_entries_that_do_not_fit_the_contract_are_an_error_not_a_crash(self):
+        for spec in ({"checks_raw": [{"status": "pass"}]}, {"checks_raw": ["X-1 pass"]},
+                     {"checks_raw": [{"id": "X-1"}]}, {"needs_person_raw": ["look at x"]}):
+            with self.subTest(spec=spec):
+                self.skill("jverify-intake", **spec)
+                code, result, _ = self.run_it()
+                self.assertEqual((code, self.statuses(result)[1]), (2, ("jverify-intake", "error")))
+                self.assertEqual(self.statuses(result)[-1], ("jverify-tests", "pass"))
+
+    def test_a_skill_that_runs_too_long_is_stopped_and_is_an_error(self):
+        self.skill("jverify-static", sleep=30)
+        code, result, _ = self.run_it("--skill-timeout", "2")
+        self.assertEqual((code, self.statuses(result)[2]), (2, ("jverify-static", "error")))
+        self.assertIn("time limit", result["checks"][2]["why"])
+        self.assertEqual(self.statuses(result)[-1], ("jverify-tests", "pass"))
+
+    def test_an_interrupted_run_stops_the_skill_it_started(self):
+        import signal
+        import time
+        self.skill("jverify-intake", sleep=60)
+        proc = subprocess.Popen([sys.executable, str(SCRIPT), "--repo", str(self.repo), "--base", "main",
+                                 "--skills-dir", str(self.skills), "--out", str(self.out)],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        pid_file = self.skills / "jverify-intake" / "pid"
+        for _ in range(100):
+            if pid_file.exists() and pid_file.read_text():
+                break
+            time.sleep(0.1)
+        pid = int(pid_file.read_text())
+        proc.send_signal(signal.SIGINT)
+        self.assertNotEqual(proc.wait(timeout=20), 0)
+        time.sleep(0.5)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(pid, 0)
+
+    def test_base_is_the_merge_base_even_without_a_grade_result(self):
+        git(self.repo, "checkout", "-q", "main")
+        (self.repo / "b.txt").write_text("b\n")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "main moves on")
+        git(self.repo, "checkout", "-q", "work")
+        shutil.rmtree(self.skills / "jverify-grade")
+        code, result, _ = self.run_it()
+        self.assertEqual(result["base"], self.base)
+
     def test_usage_and_git_errors_exit_3(self):
         with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(run_mod.main(["--nope"]), 3)
+            self.assertEqual(run_mod.main(["--skill-timeout", "0"]), 3)
             self.assertEqual(run_mod.main(["--repo", str(self.root)]), 3)
             self.assertEqual(run_mod.main(["--repo", str(self.repo), "--base", "no-such-ref"]), 3)
 
@@ -243,6 +311,24 @@ class Real(unittest.TestCase):
         grade = json.loads(Path(result["checks"][0]["evidence"][0]).read_text())
         self.assertEqual(list(checks), ["jverify-grade"] + grade["recommended"])
         self.assertNotIn("error", checks.values())
+
+    def test_a_yellow_change_runs_mutation_and_needs_a_person_for_review(self):
+        audit = self.repo.read("internal/audit/audit.go")
+        test = self.repo.read("internal/audit/audit_test.go")
+        weight = "\nfunc Weight(n int) int {\n\tif n > 10 {\n\t\treturn 0\n\t}\n\treturn n\n}\n"
+        label = "\nfunc Label(s string) string {\n\tif s == \"\" {\n\t\treturn \"anonymous\"\n\t}\n\treturn s\n}\n"
+        tests = ("\nfunc TestWeight(t *testing.T) {\n\tif Weight(10) != 10 || Weight(11) != 0 || Weight(3) != 3 {\n"
+                 "\t\tt.Fatal(\"w\")\n\t}\n}\n\nfunc TestLabel(t *testing.T) {\n"
+                 "\tif Label(\"\") != \"anonymous\" || Label(\"a\") != \"a\" {\n\t\tt.Fatal(\"l\")\n\t}\n}\n")
+        self.repo.change({"internal/audit/audit.go": audit + weight + label,
+                          "internal/audit/audit_test.go": test + tests})
+        code, result = self.run_it()
+        checks = {c["id"]: c["status"] for c in result["checks"]}
+        self.assertEqual(list(checks), ["jverify-grade", "jverify-intake", "jverify-static", "jverify-tests",
+                                        "jverify-mutation", "jverify-review"], result["checks"])
+        self.assertEqual(checks["jverify-mutation"], "pass", result["checks"])
+        self.assertEqual((checks["jverify-review"], code, result["verdict"], result["status"]),
+                         ("not-run", 2, "person", "unknown"))
 
     def test_a_harmless_change_passes(self):
         audit = self.repo.read("internal/audit/audit.go")

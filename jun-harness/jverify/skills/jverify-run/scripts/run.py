@@ -3,6 +3,7 @@
 Python 3.9 or newer.
 
 usage: run.py [--repo DIR] [--base REF] [--head REF] [--skills-dir DIR] [--out DIR]
+              [--skill-timeout SECONDS]
 
 jverify-grade runs first; then each skill of its `recommended` list, in that order, on the
 same head and base commits. A skill that fails does not stop the others. Each skill writes
@@ -19,6 +20,7 @@ Exit codes: 0 pass, 1 fail, 2 person, 3 usage or git error.
 import argparse
 import json
 import os
+import signal
 import subprocess
 import sys
 
@@ -55,7 +57,7 @@ def script_of(skills_dir, skill):
 
 # --- one skill ----------------------------------------------------------------------
 
-def run_skill(skills_dir, skill, repo, head, base_tip, out, log):
+def run_skill(skills_dir, skill, repo, head, base_tip, out, log, timeout):
     """{skill, status, exit, why, result, checks, needs_person}. status is pass, fail,
     unknown, error (no valid result) or not-run (not installed)."""
     row = {"skill": skill, "status": "not-run", "exit": None, "why": "", "result": None,
@@ -73,9 +75,23 @@ def run_skill(skills_dir, skill, repo, head, base_tip, out, log):
     with open(log, "a", encoding="utf-8") as f:
         f.write(f"$ {' '.join(argv)}\n")
         f.flush()
-        code = subprocess.run(argv, cwd=repo, stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL).returncode
+        proc = subprocess.Popen(argv, cwd=repo, stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                start_new_session=True)
+        try:
+            code = proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)    # the group this run started, nothing else
+            proc.wait()
+            code = None
+        except BaseException:                      # Ctrl-C: the skill does not run on alone
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.wait()
+            raise
         f.write(f"[exit {code}]\n\n")
     row["exit"] = code
+    if code is None:
+        row.update(status="error", why=f"ran past the time limit of {timeout} s and was stopped")
+        return row
     result, why = read_result(path, skill, head)
     if result is None:
         row.update(status="error", why=why or f"exit {code}")
@@ -108,8 +124,12 @@ def read_result(path, skill, head):
         return None, f"result.json is for head {str(result.get('head'))[:12]}, not {head[:12]}"
     if result.get("status") not in ("pass", "fail", "unknown") or not isinstance(result.get("base"), str):
         return None, "result.json has no valid status or base"
-    if not isinstance(result.get("checks"), list) or not isinstance(result.get("needs_person"), list):
-        return None, "result.json has no checks or needs_person list"
+    checks, people = result.get("checks"), result.get("needs_person")
+    if not isinstance(checks, list) or not all(isinstance(c, dict) and isinstance(c.get("id"), str) and
+                                               isinstance(c.get("status"), str) for c in checks):
+        return None, "result.json has no list of checks with an id and a status"
+    if not isinstance(people, list) or not all(isinstance(p, dict) for p in people):
+        return None, "result.json has no needs_person list of entries"
     return result, None
 
 
@@ -132,43 +152,45 @@ def verdict(rows):
     return "pass", []
 
 
-def run(repo, base_ref, head_ref, skills_dir, out):
+def run(repo, base_ref, head_ref, skills_dir, out, timeout):
     head = git(repo, "rev-parse", "--verify", f"{head_ref}^{{commit}}").strip()
-    base_tip = git(repo, "rev-parse", "--verify", f"{base_ref}^{{commit}}").strip()
     out = out or os.path.join(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir").strip(),
                               "jverify", head)
     own = os.path.join(out, SKILL)
     os.makedirs(own, exist_ok=True)
+    path = os.path.join(own, "result.json")
+    if os.path.lexists(path):       # a run that ends with an error leaves no earlier verdict behind
+        os.unlink(path)
+    base_tip = git(repo, "rev-parse", "--verify", f"{base_ref}^{{commit}}").strip()
+    base = git(repo, "merge-base", base_tip, head).strip()
     log = os.path.join(own, "run.log")
     open(log, "w", encoding="utf-8").close()
     notes = []
     if head_ref == "HEAD" and git(repo, "status", "--porcelain", "--untracked-files=normal").strip():
         notes.append("uncommitted or untracked files are not checked: commit them and run again")
-    rows = [run_skill(skills_dir, FIRST, repo, head, base_tip, out, log)]
+    rows = [run_skill(skills_dir, FIRST, repo, head, base_tip, out, log, timeout)]
     recommended = rows[0]["recommended"]
     if rows[0]["status"] in ("pass", "fail") and isinstance(recommended, list):
         for skill in dict.fromkeys(map(str, recommended)):
             if not skill.startswith("jverify-") or "/" in skill or skill in (FIRST, SKILL, "jverify-"):
                 notes.append(f"grade recommended {skill!r}, which is not a skill to run")
                 continue
-            rows.append(run_skill(skills_dir, skill, repo, head, base_tip, out, log))
+            rows.append(run_skill(skills_dir, skill, repo, head, base_tip, out, log, timeout))
     else:
         notes.append(f"{FIRST} gave no list of skills to run; nothing else ran")
     outcome, reasons = verdict(rows)
-    status = "fail" if outcome == "fail" else "pass" if outcome == "pass" or \
-        all(r["status"] == "pass" for r in rows) else "unknown"
+    status = {"pass": "pass", "fail": "fail"}.get(outcome, "unknown")   # exit 2 is unknown in the contract
     result = {
-        "schema": 1, "skill": SKILL, "head": head, "base": rows[0].get("base") or base_tip,
+        "schema": 1, "skill": SKILL, "head": head, "base": base,
         "base_ref": base_ref, "base_tip": base_tip, "status": status, "verdict": outcome,
         "reasons": reasons,
         "checks": [{"id": r["skill"], "status": r["status"], "why": r["why"],
                     "evidence": [r["result"]] if r["result"] else []} for r in rows],
         "needs_person": [{**p, "rule": f"{r['skill']} {p.get('rule', '')}".strip()}
-                         for r in rows for p in r["needs_person"] if isinstance(p, dict)],
+                         for r in rows for p in r["needs_person"]],
         "skills": [{k: r[k] for k in ("skill", "status", "exit", "result")} for r in rows],
         "notes": notes,
     }
-    path = os.path.join(own, "result.json")
     with open(path, "w", encoding="utf-8") as f:
         json.dump(result, f, indent=2, ensure_ascii=False)
         f.write("\n")
@@ -199,15 +221,20 @@ def main(argv=None):
     ap.add_argument("--skills-dir", default=os.path.dirname(os.path.dirname(here)),
                     help="the folder holding the jverify-* skills (default: the one this skill is in)")
     ap.add_argument("--out", help="folder for every skill's result (default .git/jverify/<head>)")
+    ap.add_argument("--skill-timeout", type=int, default=14400,
+                    help="seconds one skill may run before it is stopped (default 14400)")
     try:
         opts = ap.parse_args(argv)
     except SystemExit as e:
         return 3 if e.code else 0
+    if opts.skill_timeout <= 0:
+        print(f"{SKILL}: --skill-timeout must be more than 0", file=sys.stderr)
+        return 3
     try:
         repo = git(opts.repo, "rev-parse", "--show-toplevel").strip()
         out = os.path.abspath(opts.out) if opts.out else None
         result, path = run(repo, opts.base or default_base(repo), opts.head,
-                           os.path.abspath(opts.skills_dir), out)
+                           os.path.abspath(opts.skills_dir), out, opts.skill_timeout)
     except GitError as e:
         print(f"{SKILL}: {e}", file=sys.stderr)
         return 3

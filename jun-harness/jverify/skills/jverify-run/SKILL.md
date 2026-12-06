@@ -27,6 +27,7 @@ python3 ~/.claude/skills/jverify-run/scripts/run.py [--base origin/main]
 | `--head REF` | the commit to check (default `HEAD`) |
 | `--skills-dir DIR` | where the `jverify-*` skills are (default: the folder this skill is in) |
 | `--out DIR` | where every result goes (default `.git/jverify/<head>/`) |
+| `--skill-timeout S` | a skill that runs longer is stopped and is `error` (14400) |
 
 The head and the base are fixed as commits before the first skill runs, and every skill is
 given the same ones. A skill that fails does not stop the others.
@@ -38,13 +39,15 @@ given the same ones. A skill that fails does not stop the others.
 | 2 | `person` | a skill is unknown, ends with an error, gives no valid result, or is not installed or not written yet; or all passed and some item needs a person |
 | 3 | - | usage or git error, or an internal error |
 
-The result is `.git/jverify/<head>/jverify-run/result.json`: `verdict`, `reasons`, one
+The result is `.git/jverify/<head>/jverify-run/result.json`, removed when a run starts, so
+after exit 3 there is none: `verdict`, `status` (pass, fail, or unknown for `person`), `reasons`, one
 check per skill (its status and the path of its own result), and every `needs_person`
 entry of every skill, its rule prefixed with the skill's name. Each skill's output is in
 `run.log` next to it.
 
 A skill's result counts only when it was written by this run (an old one is removed
-first), names that skill and this head, and its status matches the skill's exit code.
+first), names that skill and this head, has checks with an id and a status, and its status
+matches the skill's exit code.
 Anything else is `error`, never a pass.
 
 ## Report
