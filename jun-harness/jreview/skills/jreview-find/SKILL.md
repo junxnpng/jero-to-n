@@ -43,7 +43,8 @@ the run folder, `<repo>` and the `--settings` file. Run each shell command alone
    `git show <base>:REVIEW.md`, or when that fails the "Default rules" below (never the
    working tree's `REVIEW.md`). No commit messages, `git log` output or agent reports.
 3. Run `python3 <skill>/bin/read_settings.py --record <run> <the --settings file, or -> find`
-   (it writes the `find:` line of `packet/settings.txt`); never edit that file yourself.
+   (it writes the `find:` line of `packet/settings.txt`); never edit that file yourself. Non-zero
+   exit: find failed: its output; go to step 6.
 
 ## 4. Find
 
