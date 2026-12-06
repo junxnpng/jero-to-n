@@ -134,6 +134,7 @@ def _existing_functions(f, lang, fails, person):
     try:
         old = {n for n, _a, _b in functions(f.before, lang)}
         ranges = functions(f.after, lang)
+        old_short = {n.rsplit(".", 1)[-1] for n in old}   # what a bare rebinding line can name
     except Unparsable as e:
         fails.append((ev(f), f"test file does not parse, so its changes cannot be placed: {e}"))
         return
@@ -144,7 +145,7 @@ def _existing_functions(f, lang, fails, person):
         inside = [fn for fn, first, last in ranges if first <= n <= last]
         if any(fn in old for fn in inside) and text.strip():
             fails.append((ev(f, n), f"lines added inside the existing function {inside[-1]}"))
-        elif not inside and REBIND.match(text) and REBIND.match(text).group(1) in old:
+        elif not inside and REBIND.match(text) and REBIND.match(text).group(1) in old_short:
             fails.append((ev(f, n), f"existing test {REBIND.match(text).group(1)} replaced or deleted"))
         elif not inside and not QUIET.match(text):
             loose.append(n)

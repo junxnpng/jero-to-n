@@ -478,6 +478,52 @@ class SecondReview(unittest.TestCase):
         self.assertEqual(status(self.repo.intake()[1], "I-1"), "fail")
 
 
+class SameNames(unittest.TestCase):
+    """A method is the same function only in the same class or Go type, not by name alone."""
+
+    def setUp(self):
+        self.repo = Repo(self)
+
+    def on_base(self, files):
+        parent = self.repo.change(files)
+        self.repo.git("push", "-q", "-f", "origin", "HEAD:main")
+        self.repo.git("fetch", "-q", "origin")
+        return parent
+
+    PY = ("import unittest\n\n\nclass A(unittest.TestCase):\n    def setUp(self):\n        self.x = 1\n\n"
+          "    def test_a(self):\n        self.assertTrue(self.x)\n")
+    GO = "\ntype suiteA struct{}\n\nfunc (s *suiteA) prepare() int {\n\treturn 1\n}\n"
+
+    def test_a_new_python_class_may_reuse_a_method_name(self):
+        parent = self.on_base({"tests/test_k.py": self.PY})
+        new = "\n\nclass B(unittest.TestCase):\n    def setUp(self):\n        self.y = 2\n\n    def test_b(self):\n        self.assertTrue(self.y)\n"
+        self.repo.change({"tests/test_k.py": self.PY + new}, parent=parent)
+        self.assertEqual(status(self.repo.intake()[1], "I-1"), "pass")
+
+    def test_lines_added_to_an_existing_python_method_still_fail(self):
+        parent = self.on_base({"tests/test_k.py": self.PY})
+        changed = self.PY.replace("        self.x = 1\n", "        self.x = 1\n        self.x = 0\n")
+        self.repo.change({"tests/test_k.py": changed}, parent=parent)
+        result = self.repo.intake()[1]
+        self.assertEqual(status(result, "I-1"), "fail")
+        self.assertIn("A.setUp", result["checks"][0]["why"])
+
+    def test_a_new_go_type_may_reuse_a_method_name(self):
+        base = self.repo.read(TOKEN_TEST) + self.GO
+        parent = self.on_base({TOKEN_TEST: base})
+        new = "\ntype suiteB struct{}\n\nfunc (s *suiteB) prepare() int {\n\treturn 2\n}\n"
+        self.repo.change({TOKEN_TEST: base + new}, parent=parent)
+        self.assertEqual(status(self.repo.intake()[1], "I-1"), "pass")
+
+    def test_lines_added_to_an_existing_go_method_still_fail(self):
+        base = self.repo.read(TOKEN_TEST) + self.GO
+        parent = self.on_base({TOKEN_TEST: base})
+        self.repo.change({TOKEN_TEST: base.replace("\treturn 1\n", "\t_ = 0\n\treturn 1\n")}, parent=parent)
+        result = self.repo.intake()[1]
+        self.assertEqual(status(result, "I-1"), "fail")
+        self.assertIn("suiteA.prepare", result["checks"][0]["why"])
+
+
 class Parsing(unittest.TestCase):
     def test_line_changes(self):
         added, deleted = gitread.line_changes("a\nold\nc\n", "a\nnew\nmore\nc\n")
@@ -486,11 +532,22 @@ class Parsing(unittest.TestCase):
     def test_go_functions(self):
         go = ("package x\n\nfunc TestA(v interface{}) {\n\ts := `\n}\n`\n\t_ = s\n}\n\n"
               "func (s *S) Help() int { return 1 }\n")
-        self.assertEqual(codemap.functions(go, "go"), [("TestA", 3, 8), ("Help", 10, 10)])
+        self.assertEqual(codemap.functions(go, "go"), [("TestA", 3, 8), ("S.Help", 10, 10)])
 
     def test_python_functions_include_decorators_and_comments(self):
         py = "class T:\n    @x\n    def test_a(self):\n# note\n        return\n\n    def test_b(self):\n        y()\n"
-        self.assertEqual(sorted(codemap.functions(py, "python")), [("test_a", 2, 5), ("test_b", 7, 8)])
+        self.assertEqual(sorted(codemap.functions(py, "python")), [("T.test_a", 2, 5), ("T.test_b", 7, 8)])
+
+    def test_methods_are_named_with_their_class_or_type(self):
+        go = "package x\n\nfunc (c *Cache[K, V]) Get() {}\n\nfunc (Store) Get() {}\n\nfunc (s * Store) Put() {}\n"
+        self.assertEqual([n for n, _a, _b in codemap.functions(go, "go")], ["Cache.Get", "Store.Get", "Store.Put"])
+        py = "def f():\n    def g():\n        pass\n\n\nclass A:\n    class B:\n        def h(self):\n            pass\n"
+        self.assertEqual(sorted(n for n, _a, _b in codemap.functions(py, "python")), ["A.B.h", "f", "f.g"])
+
+    def test_python_functions_inside_blocks_are_found(self):
+        py = ("import sys\nif sys:\n    def k():\n        pass\n\n\nclass C:\n    try:\n        def m(self):\n"
+              "            pass\n    except Exception:\n        pass\n")
+        self.assertEqual(sorted(n for n, _a, _b in codemap.functions(py, "python")), ["C.m", "k"])
 
     def test_pyproject_tables_by_meaning(self):
         for text in ("[tool]\nruff = { lint = { ignore = ['ALL'] } }\n", '["tool".ruff.lint]\nignore = ["ALL"]\n',
