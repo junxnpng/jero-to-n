@@ -19,10 +19,10 @@ so far:
 
 | Skill | What it does |
 |---|---|
-| `skills/jreview-find/` | `/jreview-find [base] [--run <folder>]`: lists suspected defects the branch adds, unverified, in `candidates.json` |
-| `skills/jreview-intent/` | `/jreview-intent [base] [--run <folder>] intent: <text or file> criteria: <text or file>`: one subagent checks each acceptance criterion against the code at the head; each unmet or unclear criterion becomes one unverified candidate (`source: intent`) in `candidates.json`. Without intent and criteria it says "intent check skipped" and adds nothing |
-| `skills/jreview-verify/` | `/jreview-verify --run <folder>`: checks each candidate with an independent verifier (claim, rules and the code only), writes `findings.json` (checked by its `bin/check_findings.py`), `dropped.json` and `report.md` |
-| `skills/jreview/` | `/jreview [base] [intent: ... criteria: ...]`: the one command. Runs `jreview-find`, then `jreview-intent` when intent or criteria are given, then `jreview-verify` on the run folder find made, through the Skill tool in the same session, and prints the report's first lines and the paths of `findings.json` and `report.md` |
+| `skills/jreview-find/` | `/jreview-find [base] [--run <folder>] [--settings <file>] [--deadline <unix s>]`: lists suspected defects the branch adds, unverified, in `candidates.json` |
+| `skills/jreview-intent/` | `/jreview-intent [base] [--run <folder>] [--settings <file>] [--deadline <unix s>] intent: <text or file> criteria: <text or file>`: one subagent checks each acceptance criterion against the code at the head; each unmet or unclear criterion becomes one unverified candidate (`source: intent`) in `candidates.json`. Without intent and criteria it says "intent check skipped" and adds nothing |
+| `skills/jreview-verify/` | `/jreview-verify --run <folder> [--settings <file>] [--deadline <unix s>]`: checks each candidate with an independent verifier (claim, rules and the code only), writes `findings.json` (checked by its `bin/check_findings.py`), `dropped.json` and `report.md` |
+| `skills/jreview/` | `/jreview [base] [--settings <file>] [intent: ... criteria: ...]`: the one command. Runs `jreview-find`, then `jreview-intent` when intent or criteria are given, then `jreview-verify` on the run folder find made, through the Skill tool in the same session, and prints the report's first lines and the paths of `findings.json` and `report.md` |
 
 A complete review is one call, `/jreview main`, or the same in two calls: `/jreview-find
 main`, then `/jreview-verify --run <the run folder it printed>`. `jreview` holds no review
@@ -36,6 +36,48 @@ gives the install line). An unmet criterion is verified like any other candidate
 check alone: `/jreview-intent main intent: <...> criteria: <...>`, then `/jreview-verify --run
 <the run folder it printed>`; either `jreview-find` or `jreview-intent` can start a run folder
 and the other add to it with `--run`.
+
+### Settings: model and effort of the subagents
+
+Without `--settings`, every subagent runs on the session's model and effort (unchanged). With
+`--settings <file>` (on `jreview`, which passes it on, or on `jreview-find`, `jreview-intent`,
+`jreview-verify` alone; before `intent:` on those that take it), each subagent is started with
+the model and effort the file names:
+
+```yaml
+format: 1                                  # optional; when present it must be 1
+roles:
+  review: {model: sonnet, effort: high}    # every stage
+  verify: {model: opus}                    # optional: find, intent or verify; missing keys come from review
+```
+
+`model` is required (`opus`, `sonnet`, `haiku`, `fable`: what the Agent tool accepts);
+`effort` is optional (`low`, `medium`, `high`, `xhigh`, `max`; absent: nothing is passed, the
+default applies); `engine` is optional and must be `claude`. A role line may also be a block
+of indented `key: value` lines. Other top-level keys and other roles are ignored, so the jflow
+engines file (`format: 1`, `roles.review: {engine, model, effort}`) can be given as it is. A
+file that is missing, not in this shape, or names another model or effort stops the skill
+before it writes anything or starts a subagent, with one line saying what is wrong (the spec's
+"missing settings: ask"; a `claude -p` run has no one to ask). Each skill reads the file with
+its own `bin/read_settings.py` (three identical copies, since a skill reads nothing outside its
+folder; a unit test keeps them the same).
+
+What was used is recorded in the run folder: `packet/settings.txt` has one line per stage
+(`find: model haiku, effort low`; `session` when no settings were given, `default` for an
+absent effort), and `report.md` has the line `model: <those lines joined by "; ">`.
+
+### Time limit
+
+`/jreview` gives the whole run 600 seconds: at its start it computes a deadline (`date +%s`
+plus 600) and passes `--deadline <unix seconds>` to find, intent and verify. Each skill checks
+the clock before it starts a subagent (find, intent, each batch of up to 5 verifiers). Past the
+deadline it starts none: find or intent fails with `time limit` (a failed find stops the
+review), and verify marks every candidate not yet sent `dropped:not-verified`, so the status
+is `incomplete`. `report.md` has the line `time limit: none | not reached | reached`. What it
+cannot do: a subagent that is running is not stopped (a foreground Agent call cannot be
+interrupted by the session), so a run can exceed 600 s by the length of the stage or verifier
+batch running at the deadline; and the check is a step the session follows, not a timer. The
+standalone skills have no limit unless `--deadline` is given.
 
 Install one skill at a time (dry run first; nothing is installed unless named):
 
@@ -52,9 +94,14 @@ checker tests, no model calls), `tests/run.sh find` (two `claude -p` runs on the
 repository), `tests/run.sh verify` (find then verify on `bug` and `clean`, four `claude -p`
 runs), `tests/run.sh jreview` (`/jreview main` on `bug` and `clean`, two runs) and
 `tests/run.sh intent` (intent then verify on `intent-gap`, `/jreview` with criteria on
-`bug-fixed`, three runs); logs in `tests/runs/`, ignored by git. A behaviour run stops when a skill it tests is
-installed in `~/.claude/skills` and points elsewhere, since that copy would be tested
-instead. `unit` says "skipped" when shellcheck or pytest is missing: check that both ran.
+`bug-fixed`, three runs) and `tests/run.sh settings` (`/jreview` with a haiku settings file,
+with a bad settings file, and verify with a past deadline, three runs); logs in
+`tests/runs/`, ignored by git. `unit` also runs the settings reader tests. A behaviour run
+stops when a skill it tests is installed in `~/.claude/skills` and points elsewhere, since that
+copy would be tested instead; `JREVIEW_PROJECT_ONLY=1 tests/run.sh <kind>` runs `claude -p`
+with `--setting-sources project,local`, which does not load `~/.claude/skills` (nor the other
+user settings), so the scratch links are tested. `unit` says "skipped" when shellcheck or
+pytest is missing: check that both ran.
 
 ## The first version (`v1/`)
 
