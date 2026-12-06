@@ -108,9 +108,10 @@ Keep at most 3 `low`, lowest ids first; the others get `dropped:over-low-cap`.
 ## 6. Report and message
 
 Replace `report.md`. First lines, one each: `status: complete | incomplete | failed`,
-`head: <head>`, `base: <base> @ <merge base>`, with `--grade` also `grade: <its text>`,
-`candidates: <N>`, `verified: <N>`, `not verified: <N>`, `verifiers failed: <N>`,
-`checker: <its last line>`, `model: <the lines of packet/settings.txt joined by "; ">`,
+`head: <head>`, `base: <base> @ <merge base>`, with `--grade` also `grade: <its text>` and
+`sources: <the lines of sources-status.txt joined by "; ">` (no such file: `skipped (grade
+green)` or `skipped (grade not graded)` as the grade says, else `not run`), `candidates: <N>`,
+`verified: <N>`, `not verified: <N>`, `verifiers failed: <N>`, `checker: <its last line>`, `model: <the lines of packet/settings.txt joined by "; ">`,
 `time limit: none | not reached | reached` (`none`: no `--deadline`; `reached`: a candidate
 or previous finding was not sent because of it; else `not reached`); with `--previous` also `round: 2`, `previous: <previous>` and `<prev line>`
 whole (its `(ancestor)` or `(not an ancestor)` too). Then `## Findings`: per finding by

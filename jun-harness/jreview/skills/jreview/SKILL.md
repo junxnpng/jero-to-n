@@ -1,6 +1,6 @@
 ---
 name: jreview
-description: Reviews the current branch against a base branch in one call - runs jreview-find, grades the change with jverify-grade, then jreview-verify on the run folder find made - and prints the report. Use when asked to review a branch or diff with jreview.
+description: Reviews the current branch against a base branch in one call - runs jreview-find, grades the change with jverify-grade, adds the built-in reviewers through jreview-sources on a yellow or red grade, then jreview-verify on the run folder find made - and prints the report. Use when asked to review a branch or diff with jreview.
 ---
 
 # jreview
@@ -8,7 +8,7 @@ description: Reviews the current branch against a base branch in one call - runs
 You only order other skills; their own `SKILL.md` says what each does. Never do their steps
 yourself, never review code, write no file of your own. Needs the skills `jreview-find` and
 `jreview-verify` installed beside this one, `jreview-intent` when intent or criteria are given,
-and `jverify-grade` (of jverify) for the grade only. Run each shell command alone, without `;`,
+`jreview-sources` for a yellow or red grade, and `jverify-grade` (of jverify) for the grade. Run each shell command alone, without `;`,
 `&&`, `$(...)` or here-documents. Take the deadline from one call:
 `python3 -c 'import time; print(int(time.time()) + 600)'`, and wait for its output before
 step 2 (never call it in parallel with a skill).
@@ -38,14 +38,20 @@ step 2 (never call it in parallel with a skill).
    and args `--run <run> <opts>`, then the `intent: ...` and `criteria: ...` text as given.
    Follow its steps to the end, then come back here. No such skill: say "intent not checked:
    install.sh --apply jreview-intent" and go on. Its failure does not stop the review.
-5. Call the Skill tool with skill `jreview-verify` and args `--run <run> <opts>`, plus
+5. Sources: only when `<grade>` starts with `yellow` or `red`: call the Skill tool with skill
+   `jreview-sources` and args `--run <run> <opts>`; follow its steps to the end, then come
+   back here. No such skill: say "sources: not run: install.sh --apply jreview-sources" and go
+   on; its failure does not stop the review. Any other grade: say "sources: skipped (grade
+   <the grade word: green or not graded>)".
+6. Call the Skill tool with skill `jreview-verify` and args `--run <run> <opts>`, plus
    `--previous <folder as an absolute path>` when given. Follow its
    steps to the end, then come back here. No such skill: the message of step 2, and stop.
    Last in the args, always: `--grade <grade>`.
-6. Your last message replaces the messages of find, intent and verify; write it even if they
+7. Your last message replaces the messages of find, intent, sources and verify; write it even if they
    already printed theirs. Start it with every note find printed (such as uncommitted changes
    not reviewed) and, when step 4 ran, the line of `<run>/intent-status.txt` (or "intent not
-   checked"), and `grade: <grade>` when `report.md` has no `grade:` line. Then copy word
+   checked"), and `grade: <grade>` and the sources line of step 5 when `report.md` has no
+   `grade:` line. Then copy word
    for word the lines of `<run>/report.md` before its `## Dropped` line (or "no report.md":
    verify stopped; give its reason), then the paths of `<run>/findings.json` and
    `<run>/report.md`, writing "(not written)" after each that does not exist. With `time limit:
