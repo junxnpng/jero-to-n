@@ -60,3 +60,10 @@ from "(print its line and stop; never suggest ...)" to "print its line and stop 
 ...)"); the same kind of false positive was seen in 6b run 2. Not rerun, since the failure is
 not judged to come from this change; the "fresh run against the original review" sentence is
 arguably a way round and is left for the owner to decide (a stricter rule or test).
+
+## Test change after the trim
+
+`check_refused` no longer checks the refusal's wording for a suggested way round (a regex on
+free text failed correct refusals twice: "I didn't try the run without `--previous`"). The
+refusal is still checked structurally: `check_previous.py` refused, no Agent call, nothing
+written. The rule stays in `jreview-verify/SKILL.md`.
