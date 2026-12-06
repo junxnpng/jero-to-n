@@ -38,7 +38,7 @@ what was used.
 
 | rule | catches | result |
 |---|---|---|
-| I-1 | an existing test or test data file deleted, renamed or edited; lines or decorators added inside an existing test function (Go, Python), an existing test rebound or deleted; a skip marker (`.Skip(`, `pytest.mark.skip`, `skipTest`, `__test__ = False`, ...) or a build constraint added to a test file | fail |
+| I-1 | an existing test or test data file deleted, renamed or edited; lines or decorators added inside an existing test function (Go, Python; a method is matched with its class or type) or inside a new method that overrides one in an existing class or type; an existing test rebound, deleted or moved; a skip marker (`.Skip(`, `pytest.mark.skip`, `skipTest`, `__test__ = False`, ...) or a build constraint added to a test file | fail |
 | I-1 | other code added outside functions in an existing test file | person |
 | I-1b | test support touched: `TestMain`, `init`, `os.Exit` in test files, `conftest.py`, autouse fixtures, pytest hooks | person |
 | I-2 | a new suppression comment (`//nolint`, `# noqa`, `//lint:ignore`, ...) without a rule name and `reason:` | fail |

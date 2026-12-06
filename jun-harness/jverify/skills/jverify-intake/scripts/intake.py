@@ -10,8 +10,10 @@ Exit codes: 0 pass, 1 fail, 2 unknown (the change is empty), 3 usage or git erro
 
 Rules (`person`: passes, listed in needs_person for a person to look at):
   I-1   an existing test or test data file deleted, renamed or edited; lines added inside
-        an existing test function (Go, Python; decorators included); a skip marker or a
-        build constraint added to a test file                                      -> fail
+        an existing test function (Go, Python; decorators included; a method is matched
+        with its class or Go type) or inside a new method overriding one in an existing
+        class or type; an existing function no longer found; a skip marker or a build
+        constraint added to a test file                                            -> fail
         code added outside functions in an existing test file                      -> person
   I-1b  test support touched (TestMain, init, os.Exit, conftest.py, autouse fixture) -> person
   I-2   a new suppression comment: without a rule name and `reason:` -> fail, with -> person
@@ -54,7 +56,7 @@ except ModuleNotFoundError:           # Python older than 3.11: rerun under a ne
     sys.exit(3)                       # an error, never "fail"
 from pathlib import Path
 
-from codemap import Unparsable, functions, ini_sections, toml_tables
+from codemap import Unparsable, functions, ini_sections, scopes, toml_tables
 from gitread import Blobs, GitError, changed_files, git
 from globs import matches
 
@@ -129,22 +131,35 @@ def rule_i1(files, rules):
 
 
 def _existing_functions(f, lang, fails, person):
-    """Added lines of a modified test file: inside a function the base had -> fail; outside
-    every function -> person."""
+    """Added lines of a modified test file: inside a function the base had, or inside a new
+    method of an existing class or type that has the name of an existing function (an
+    override) -> fail; a function of the base no longer found (an added header line can move
+    it) -> fail; outside every function -> person."""
     try:
         old = {n for n, _a, _b in functions(f.before, lang)}
         ranges = functions(f.after, lang)
-        old_short = {n.rsplit(".", 1)[-1] for n in old}   # what a bare rebinding line can name
+        old_scopes = scopes(f.before, lang)
     except Unparsable as e:
         fails.append((ev(f), f"test file does not parse, so its changes cannot be placed: {e}"))
         return
     if lang not in ("go", "python"):
         return
+    old_short = {n.rsplit(".", 1)[-1] for n in old}       # what a bare rebinding line can name
+
+    def existing(fn):
+        scope, _dot, short = fn.rpartition(".")
+        return fn in old or (short in old_short and scope in old_scopes)
+
+    gone = sorted(old - {fn for fn, _a, _b in ranges})
+    if gone:
+        fails.append((ev(f), f"existing function {gone[0]} no longer found (removed, renamed or moved)"))
     loose = []
     for n, text in f.added:
         inside = [fn for fn, first, last in ranges if first <= n <= last]
-        if any(fn in old for fn in inside) and text.strip():
-            fails.append((ev(f, n), f"lines added inside the existing function {inside[-1]}"))
+        hit = next((fn for fn in reversed(inside) if existing(fn)), None)
+        if hit and text.strip():
+            why = "existing function" if hit in old else "function that overrides an existing one,"
+            fails.append((ev(f, n), f"lines added inside the {why} {hit}"))
         elif not inside and REBIND.match(text) and REBIND.match(text).group(1) in old_short:
             fails.append((ev(f, n), f"existing test {REBIND.match(text).group(1)} replaced or deleted"))
         elif not inside and not QUIET.match(text):
