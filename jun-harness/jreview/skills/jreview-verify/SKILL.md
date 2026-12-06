@@ -27,9 +27,9 @@ never block. `<skill>` is the folder of this file; read nothing else outside the
 3. Only after an unfinished earlier verify (that first line): remove its worktrees
    `<repo>/.jreview/worktrees/<run name>-*`, then `verifiers/`, `findings.json`,
    `findings.invalid.json`, `dropped.json`.
-4. Always: write `<run>/report.md` as the one line `status: failed (not finished)` (step 6
-   replaces it); make `<run>/verifiers/`; in `packet/settings.txt` replace the line starting
-   `verify:` with `<set>`, or add it.
+4. Always, with or without `--settings`: write `<run>/report.md` as the one line `status:
+   failed (not finished)` (step 6 replaces it); make `<run>/verifiers/`; in
+   `packet/settings.txt` replace the line starting `verify:` with `<set>`, or add it.
 
 ## 2. Order and limit (every row gets an `outcome` by step 5)
 
