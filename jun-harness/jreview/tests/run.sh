@@ -159,12 +159,17 @@ fails = []
 #    find.md (not pasted, not another copy) and the subagent wrote the role-read line.
 role_real = os.path.realpath(role)
 role_text = open(role).read()
-agent_prompts, sub_texts = [], []
+agent_prompts, sub_texts, agent_ids, results = [], [], set(), {}
 for raw in open(log):
     try:
         m = json.loads(raw)
     except ValueError:
         continue
+    # A subagent's final reply may reach the log only as the Agent call's tool_result.
+    if m.get("type") == "user" and not m.get("parent_tool_use_id"):
+        for c in m["message"].get("content") or []:
+            if isinstance(c, dict) and c.get("type") == "tool_result":
+                results.setdefault(c.get("tool_use_id"), []).append(json.dumps(c.get("content")))
     if m.get("type") != "assistant":
         continue
     sub = bool(m.get("parent_tool_use_id"))
@@ -174,11 +179,13 @@ for raw in open(log):
         elif c.get("type") == "tool_use":
             if c["name"] == "Agent" and not sub:
                 agent_prompts.append(c["input"].get("prompt", ""))
+                agent_ids.add(c["id"])
                 if "model" in c["input"] or "effort" in c["input"]:
                     fails.append("without --settings an Agent call carries model or effort: %r" % (
                         {k: c["input"][k] for k in ("model", "effort") if k in c["input"]},))
             elif sub:
                 sub_texts.append(json.dumps(c["input"]))
+sub_texts += [r for aid in agent_ids for r in results.get(aid, [])]
 if len(agent_prompts) != 1:
     fails.append("expected one Agent call by the main session, saw %d" % len(agent_prompts))
 for p in agent_prompts:
@@ -375,6 +382,11 @@ for raw in open(log):
         m = json.loads(raw)
     except ValueError:
         continue
+    # A subagent's final reply may reach the log only as the Agent call's tool_result.
+    if m.get("type") == "user" and not m.get("parent_tool_use_id"):
+        for c in m["message"].get("content") or []:
+            if isinstance(c, dict) and c.get("type") == "tool_result":
+                sub.setdefault(c.get("tool_use_id"), []).append(json.dumps(c.get("content")))
     if m.get("type") != "assistant":
         continue
     parent = m.get("parent_tool_use_id")
@@ -622,6 +634,11 @@ for raw in open(log):
         m = json.loads(raw)
     except ValueError:
         continue
+    # A subagent's final reply may reach the log only as the Agent call's tool_result.
+    if m.get("type") == "user" and not m.get("parent_tool_use_id"):
+        for c in m["message"].get("content") or []:
+            if isinstance(c, dict) and c.get("type") == "tool_result":
+                sub.setdefault(c.get("tool_use_id"), []).append(json.dumps(c.get("content")))
     if m.get("type") != "assistant":
         continue
     parent = m.get("parent_tool_use_id")
