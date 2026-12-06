@@ -1,5 +1,5 @@
-"""jverify-tests: reading `go test -json`, and real runs on the sessiond fixture (these
-need Go and are skipped without it)."""
+"""jverify-tests: reading `go test -json`, and real runs on the sessiond fixture. The real
+runs need Go on PATH; without it they fail with that message instead of passing unseen."""
 import contextlib
 import importlib.util
 import io
@@ -7,6 +7,7 @@ import json
 import os
 import shutil
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -92,14 +93,19 @@ def grade(repo, *extra, base="origin/main", env=None):
     return code, result, out.getvalue()
 
 
+def need_go():
+    if not HAVE_GO:
+        raise RuntimeError("these tests need go on PATH")
+
+
 def status(result, cid):
     return next(c for c in result["checks"] if c["id"] == cid)["status"]
 
 
-@unittest.skipUnless(HAVE_GO, "needs go on PATH")
 class SeededCases(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        need_go()
         cls.repo = repo_mod.Repo(repo_mod.ClassCleanup(cls))
 
     def case(self, cid):
@@ -134,10 +140,10 @@ class SeededCases(unittest.TestCase):
         self.assertIn("unstable on the base too", result["needs_person"][0]["evidence"])
 
 
-@unittest.skipUnless(HAVE_GO, "needs go on PATH")
 class Changes(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        need_go()
         cls.repo = repo_mod.Repo(repo_mod.ClassCleanup(cls))
         cls.cache = cls.repo.read(CACHE)
 
@@ -197,11 +203,11 @@ class Changes(unittest.TestCase):
         self.assertEqual(grade(self.repo)[0], 2)
 
     def test_without_go_it_is_unknown(self):
-        path = "/usr/bin:/bin"
-        if shutil.which("go", path=path):
-            self.skipTest("go is in /usr/bin or /bin")
+        bin_dir = Path(tempfile.mkdtemp())          # PATH with git and nothing else
+        self.addCleanup(shutil.rmtree, bin_dir)
+        os.symlink(shutil.which("git"), bin_dir / "git")
         self.repo.change({CACHE: self.cache + "\n"})
-        code, result, _ = grade(self.repo, env={"PATH": path})
+        code, result, _ = grade(self.repo, env={"PATH": str(bin_dir)})
         self.assertEqual((code, result["checks"][0]["why"]), (2, "go is not on PATH"))
 
     def test_bad_arguments_are_errors(self):

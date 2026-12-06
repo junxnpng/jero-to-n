@@ -41,7 +41,7 @@ jun-harness/jverify/install.sh --remove                       # 설치한 링크
 python3.12 -m unittest discover -s jun-harness/jverify/tests                       # 설치와 스킬 모양
 python3.12 -m unittest discover -s jun-harness/jverify/skills/jverify-intake/tests # 스킬마다
 python3.12 -m unittest discover -s jun-harness/jverify/skills/jverify-grade/tests
-python3.12 -m unittest discover -s jun-harness/jverify/skills/jverify-tests/tests  # Go가 없으면 실제 실행 테스트는 skip
+python3.12 -m unittest discover -s jun-harness/jverify/skills/jverify-tests/tests  # Go가 필요합니다
 shellcheck -x -S style jun-harness/jverify/install.sh
 ```
 
