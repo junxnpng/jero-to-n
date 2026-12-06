@@ -58,12 +58,14 @@ alone; when it fails, it is run on the base the same way.
 | id | status |
 |---|---|
 | `R-0` | unknown: no jreview run for this head and merge base, its `report.md` status is not `complete`, or `findings.json` is missing or not valid |
-| `R-1` | fail: a repro test fails on the head and passes, does not build, or has no package on the base |
+| `R-1` | fail: a repro test fails on the head, and on the base, whose package builds and tests without it, it passes, does not build, or has no package |
 
 To person (`needs_person`), never a pass for the claim: a finding with no repro, a repro
 that passes on the head (not reproduced), does not build or does not run there, fails on
 the base too, is a command, or is not valid. `R-1` is unknown when go test could not run
-a repro (time limit, no Go).
+a repro (it ran past `--timeout`, no Go), or the base cannot be compared (its package does
+not build or test without the repro, or already has the repro's file); those findings are
+listed under `needs_person` too.
 
 ## When it fails
 

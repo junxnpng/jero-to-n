@@ -16,12 +16,12 @@
 | V6a | `jverify-review` | 7층: jreview 실행 폴더의 finding마다 재현 테스트를 head와 base에서 돌려, head에서만 실패하면 fail, 보여 주지 못한 finding은 사람 확인 | 머지 대기 |
 | V6b | jverify-review | 재현 테스트를 쓰는 단계: 구현하지 않은 서브에이전트가 finding마다 재현 테스트를 쓴다 | 예정 |
 | V7 | jverify-acceptance | 수용 기준, 잠금, 항목 상태 | 예정 |
-| V8 | `jverify-run` | grade를 먼저 돌리고 그 추천 목록의 스킬을 같은 커밋에 차례로 돌려 판정 하나(pass, fail, person)를 낸다. 지금은 V0~V5만, 인계 문서와 confirm/waive는 나중에 | 첫 판 머지 대기 |
+| V8 | `jverify-run` | grade를 먼저 돌리고 그 추천 목록의 스킬을 같은 커밋에 차례로 돌려 판정 하나(pass, fail, person)를 낸다. 인계 문서와 confirm/waive는 나중에 | 첫 판 머지됨 |
 
 스크립트가 있는 스킬은 결과를 `.git/jverify/<head-sha>/<스킬>/result.json`에 씁니다. 종료 코드는
 0 pass, 1 fail, 2 unknown, 3 오류입니다. 형식은 `plan.md` 4장에 있습니다.
 
-남은 순서는 V6 → V7입니다. 한 번에 검증하려면 `jverify-run`을 씁니다(종료 코드 0 pass, 1 fail, 2 person, 3 오류). `jverify-intake`와 `jverify-grade`는 Python 3.11 이상이
+남은 순서는 V6a → V6b → V7입니다. 한 번에 검증하려면 `jverify-run`을 씁니다(종료 코드 0 pass, 1 fail, 2 person, 3 오류). `jverify-intake`와 `jverify-grade`는 Python 3.11 이상이
 필요합니다(`jverify-tests`, `jverify-static`은 3.9 이상). `python3`가 그보다 오래됐으면 PATH의
 `python3.13`, `python3.12`, `python3.11` 가운데 실제로 3.11 이상인 첫 것으로 스스로 다시 실행하고,
 없으면 3으로 끝납니다.

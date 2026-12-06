@@ -191,6 +191,74 @@ class Real(unittest.TestCase):
         self.jreview([finding("F1", repro())], status="incomplete")
         self.assertEqual(self.run_it()[0], 1)
 
+    def test_a_repro_that_runs_past_the_timeout_is_unknown_not_reproduced(self):
+        self.change()
+        slow = ('package cache\n\nimport (\n\t"testing"\n\t"time"\n)\n\nfunc TestSlow(t *testing.T) {\n'
+                '\ttime.Sleep(20 * time.Second)\n}\n')
+        self.jreview([finding("F1", repro(slow, "internal/cache/slow_test.go", "internal/cache:TestSlow"))])
+        code, result, _ = self.run_it("--timeout", "2")
+        self.assertEqual((code, self.check(result, "R-1")["status"], self.rows(result)), (2, "unknown", {"F1": "error"}))
+        self.assertEqual([p["evidence"].split()[0] for p in result["needs_person"]], ["F1"])
+
+    def test_a_finding_that_could_not_run_is_named_next_to_a_reproduced_one(self):
+        self.change()
+        slow = ('package cache\n\nimport (\n\t"testing"\n\t"time"\n)\n\nfunc TestSlow(t *testing.T) {\n'
+                '\ttime.Sleep(20 * time.Second)\n}\n')
+        self.jreview([finding("F1", repro()),
+                      finding("F2", repro(slow, "internal/cache/slow_test.go", "internal/cache:TestSlow"))])
+        code, result, _ = self.run_it("--timeout", "2")
+        self.assertEqual((code, self.rows(result)), (1, {"F1": "reproduced", "F2": "error"}))
+        self.assertEqual([p["evidence"].split()[0] for p in result["needs_person"]], ["F2"])
+
+    def test_a_base_that_does_not_build_without_the_repro_is_unknown(self):
+        cache = self.repo.read(CACHE)
+        parent = self.repo.change({CACHE: cache.replace(*NEWEST) + "\nfunc broken() { undefinedName() }\n"})
+        self.repo.git("push", "-q", "-f", "origin", "HEAD:main")
+        self.repo.git("fetch", "-q", "origin")
+        self.addCleanup(self.restore_base)
+        self.head = self.repo.change({CACHE: cache.replace(*NEWEST)}, parent=parent)
+        self.base = parent
+        self.jreview([finding("F1", repro())])
+        code, result, _ = self.run_it()
+        self.assertEqual((code, self.check(result, "R-1")["status"], self.rows(result)),
+                         (2, "unknown", {"F1": "base-error"}), result["checks"])
+        self.assertEqual([p["evidence"].split()[0] for p in result["needs_person"]], ["F1"])
+
+    def test_a_repro_file_the_base_already_has_cannot_be_compared(self):
+        # The change deletes cache_test.go; a repro of that name runs on the head only.
+        self.change({CACHE: self.repo.read(CACHE).replace(*NEWEST), "internal/cache/cache_test.go": None})
+        self.jreview([finding("F1", repro(file="internal/cache/cache_test.go"))])
+        code, result, _ = self.run_it()
+        self.assertEqual((code, self.rows(result)), (2, {"F1": "base-error"}), result["checks"])
+
+    def test_a_repro_folder_that_is_a_link_in_the_head_is_not_used(self):
+        self.change()
+        link = Path(self.repo.path, "internal", "link")
+        link.symlink_to("cache")
+        self.repo.git("add", "-A")
+        self.repo.git("commit", "-q", "-m", "link")
+        self.head = self.repo.git("rev-parse", "HEAD")
+        self.jreview([finding("F1", repro(file="internal/link/repro_test.go", test="internal/link:TestRepro"))])
+        code, result, _ = self.run_it()
+        self.assertEqual((code, self.rows(result)), (0, {"F1": "broken"}))
+
+    def test_text_that_is_not_utf_8_is_not_valid_and_leaves_a_whole_result(self):
+        self.change()
+        run = self.jreview([])
+        (run / "findings.json").write_text('{"schema": 1, "findings": [{"id": "F1", "path": "a.go", "line": 1, '
+                                           '"severity": "high", "claim": "x\\ud800", "repro": null}]}')
+        code, result, _ = self.run_it()
+        self.assertEqual(code, 2)
+        self.assertIn("not valid", result["checks"][0]["why"])
+        (run / "findings.json").write_text(json.dumps({"schema": 1, "findings": [
+            finding("F1", repro(code="package cache\n// \ud800\n"))]}, ensure_ascii=True))
+        code, result, _ = self.run_it()
+        self.assertEqual((code, self.rows(result)), (0, {"F1": "not-run"}))
+
+    def restore_base(self):
+        self.repo.git("push", "-q", "-f", "origin", f"{self.repo.base}:main")
+        self.repo.git("fetch", "-q", "origin")
+
     def test_no_finding_passes(self):
         self.change()
         self.jreview([])
