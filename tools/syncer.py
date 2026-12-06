@@ -14,6 +14,7 @@ Exit codes: 0 done or nothing to do, 1 stop or --check failure, 2 usage.
 """
 import argparse
 import datetime
+import difflib
 import os
 import re
 import shutil
@@ -144,7 +145,7 @@ def c_folder_files(relay, name, stops):
                 return None
         for n in fns:
             rel = Path(os.path.join(dp, n)).relative_to(folder).as_posix()
-            if n != ".DS_Store":
+            if not features.is_junk(rel):
                 out.append(rel)
     return sorted(out)
 
@@ -296,9 +297,8 @@ def receive(a):
                 stops.add(f"uncommitted change in {name}: " + "; ".join(dirty.splitlines()[:5]),
                           f"commit or stash the change in {name} (git status -- {name}), then run again")
         if action == "conflict":
-            d = subprocess.run(["diff", "-ruN", str(repo / name), str(relay / name)],
-                               capture_output=True, text=True)
-            extra = f"--- diff -ruN B/{name} C/{name}\n{d.stdout}"
+            extra = f"--- diff of B/{name} (source files only) and C/{name}\n"
+            extra += source_diff(repo, relay, name, e["files"] if e["kind"] == "feature" else {})
             extra += f"--- CHANGES.md\n{notes.get(name, '(no section for ' + name + ')')}\n"
             why = f" ({reason})" if reason else ""
             stops.add(f"{name} changed on both sides since the recorded base{why}",
@@ -353,10 +353,31 @@ def receive(a):
     return 0
 
 
+def _read_lines(p):
+    try:
+        return p.read_bytes().decode("utf-8", errors="replace").splitlines()
+    except OSError:
+        return []
+
+
+def source_diff(repo, relay, name, c_files):
+    """Unified diff of B's source files against C's listed files; ignored files never appear."""
+    try:
+        b_files = set(features.source_files(repo, name)) if (Path(repo) / name).is_dir() else set()
+    except (features.FeatureError, OSError):
+        b_files = set()
+    out = []
+    for rel in sorted(b_files | set(c_files)):
+        old = _read_lines(Path(repo) / name / rel) if rel in b_files else []
+        new = _read_lines(Path(relay) / name / rel) if rel in c_files else []
+        out.extend(difflib.unified_diff(old, new, f"B/{name}/{rel}", f"C/{name}/{rel}", lineterm=""))
+    return "\n".join(out) + ("\n" if out else "(no difference in source files)\n")
+
+
 def tracked_files(repo, name):
     out = git(repo, "ls-files", "-z", "--", name).stdout.split("\0")
     prefix = name + "/"
-    return [x[len(prefix):] for x in out if x.startswith(prefix)]
+    return [x[len(prefix):] for x in out if x.startswith(prefix) and not features.is_junk(x)]
 
 
 def _prune_empty(folder, stop_at):
@@ -377,9 +398,10 @@ def write_feature(repo, relay, name, files):
         src, p = Path(relay) / name / rel, dst / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         data = src.read_bytes()
+        was_exec = p.is_file() and not p.is_symlink() and os.access(p, os.X_OK)
         tmp = p.with_name(p.name + ".receive-tmp")
         tmp.write_bytes(data)
-        os.chmod(tmp, 0o755 if data.startswith(b"#!") else 0o644)
+        os.chmod(tmp, 0o755 if data.startswith(b"#!") or was_exec else 0o644)
         os.replace(tmp, p)
 
 

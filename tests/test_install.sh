@@ -111,6 +111,13 @@ if [ "$rc1" -eq 0 ] && [ "$RC" -eq 0 ] && has "install: nothing to do" && [[ "$o
 $OUT"; no "$n"; fi
 rm "$TMP/repo-link"
 
+n="--link given through a symlinked parent records the same links: nothing to do"
+ln -s "$H" "$TMP/home-link"
+before="$(state)"
+run "${I[@]}" --apply --link "$TMP/home-link/.claude" --list "$L" --dist "$D"
+if [ "$RC" -eq 0 ] && has "install: nothing to do" && ! has "link adopt" && same_state "$before"; then ok "$n"; else no "$n"; fi
+rm "$TMP/home-link"
+
 # --- remove a feature, --prune -----------------------------------------------------------
 list harness/core harness/fake-flow skill/tdd
 run "${I[@]}" --apply --link "$C" --list "$L" --dist "$D"
@@ -208,10 +215,10 @@ run "${I[@]}" --link "$C" --list "$L" --dist "$D"
 if [ "$RC" -eq 0 ] && has "link adopt: $C/rules" && grep -q "^-	$C/rules	" "$D/LINKS"; then ok "$n"; else no "$n"; fi
 
 n="a settings.json changed through the link: dry run shows the diff; --apply keeps a copy and rewrites it"
-python3 - "$C/settings.json" <<'PYEOF'
+python3 - "$C/settings.json" "xox""b-""1234567890-abcdefghij" <<'PYEOF'
 import json, sys
 p = sys.argv[1]
-s = json.load(open(p)); s["model"] = "changed-by-tool"
+s = json.load(open(p)); s["model"] = "changed-by-tool"; s.setdefault("env", {})["T"] = sys.argv[2]
 open(p, "w").write(json.dumps(s, indent=2) + "\n")
 PYEOF
 run "${I[@]}" --apply --list "$L" --dist "$D" --dry-run
@@ -221,7 +228,8 @@ kept="$(find "$TMP" -path '*/replaced/*/settings.json' | head -1)"
 if [ "$d1" -eq 0 ] && [[ "$o1" == *'-  "model": "changed-by-tool"'* ]] && [ "$RC" -eq 0 ] \
   && has "settings.json was changed by a tool; copy kept at" && [ -n "$kept" ] && grep -q changed-by-tool "$kept" \
   && [ "$(dirname "$(dirname "$kept")")" = "$TMP/replaced" ] \
-  && ! grep -q changed-by-tool "$D/.claude/settings.json"; then ok "$n"; else OUT="$o1
+  && ! grep -q changed-by-tool "$D/.claude/settings.json" && [[ "$o1" != *"1234567890-abcdefghij"* ]] \
+  && [[ "$o1" == *"<line hidden: looks like"* ]] && ! has "1234567890-abcdefghij"; then ok "$n"; else OUT="$o1
 $OUT"; no "$n"; fi
 
 n="--apply carries dist/LINKS into the new build"
