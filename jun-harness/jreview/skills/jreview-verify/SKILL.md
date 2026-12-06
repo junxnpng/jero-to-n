@@ -18,7 +18,8 @@ block. `<skill>` is the folder of this file; read nothing else outside the run f
 1. `--run <folder>` is required (else say "jreview-verify needs --run <run folder>" and stop):
    `<run>` = it as an absolute path, `<run name>` its last part. `--settings <file>`.
    `--deadline <unix seconds>` (set by `jreview`): start no verifier after it. `--previous
-   <folder>`: a re-review (round 2) of that earlier run; see 3b, 5, 6.
+   <folder>`: a re-review (round 2) of that earlier run; see 3b, 5, 6. `--grade <text>` (set
+   by `jreview`, always last): the rest of the arguments, for the report only (step 6).
 2. `python3 <skill>/bin/check_run.py <run>` exits non-zero: print its line and stop; else take
    `<base>`, `<merge base>`, `<head>` from its lines. With `--previous`: `python3
    <skill>/bin/check_previous.py <previous> <run>` exits non-zero: print its line and stop
@@ -107,11 +108,11 @@ Keep at most 3 `low`, lowest ids first; the others get `dropped:over-low-cap`.
 ## 6. Report and message
 
 Replace `report.md`. First lines, one each: `status: complete | incomplete | failed`,
-`head: <head>`, `base: <base> @ <merge base>`, `candidates: <N>`, `verified: <N>`,
-`not verified: <N>`, `verifiers failed: <N>`, `checker: <its last line>`, `model: <the lines
-of packet/settings.txt joined by "; ">`, `time limit: none | not reached | reached` (`none`:
-no `--deadline`; `reached`: a candidate or previous finding was not sent because of it; else
-`not reached`); with `--previous` also `round: 2`, `previous: <previous>` and `<prev line>`
+`head: <head>`, `base: <base> @ <merge base>`, with `--grade` also `grade: <its text>`,
+`candidates: <N>`, `verified: <N>`, `not verified: <N>`, `verifiers failed: <N>`,
+`checker: <its last line>`, `model: <the lines of packet/settings.txt joined by "; ">`,
+`time limit: none | not reached | reached` (`none`: no `--deadline`; `reached`: a candidate
+or previous finding was not sent because of it; else `not reached`); with `--previous` also `round: 2`, `previous: <previous>` and `<prev line>`
 whole (its `(ancestor)` or `(not an ancestor)` too). Then `## Findings`: per finding by
 severity: id, severity, `path:line`, claim, the verifier's evidence, candidate id and source;
 or `none` (`complete`), or `none confirmed (<N> not checked)` otherwise. With `--previous`,
