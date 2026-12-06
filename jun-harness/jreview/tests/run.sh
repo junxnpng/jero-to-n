@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run the jreview tests of one kind.
 #
-# usage: run.sh [unit | find | verify | jreview]
+# usage: run.sh [unit | find | verify | jreview | intent]
 #
 #   unit   (default) fast tests, no model calls: shellcheck (when installed), the install
 #          tests, the checker tests (python3 -m pytest, when installed)
@@ -21,16 +21,24 @@
 #          jreview-find, then jreview-verify with --run <the run folder>, and the one find
 #          subagent read find.md whole. Logs under tests/runs/jreview/<UTC time>/. Calls the
 #          model (costs money).
+#   intent behaviour runs of jreview-intent (all four skills linked): on intent-gap,
+#          /jreview-intent main with the intent and criteria files (no find), then
+#          /jreview-verify --run <folder>: the unmet criterion must reach findings.json. On
+#          bug-fixed, /jreview main with the median intent and criterion as text: the
+#          session calls find, intent, verify, and intent adds nothing. Logs under
+#          tests/runs/intent/<UTC time>/. Calls the model (costs money).
 #
 # Exit 0 when everything run passed, 1 when something failed, 2 for a usage error.
 set -euo pipefail
 
-usage() { sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 HERE="$(cd "$(dirname "$0")" && pwd -P)"
 SRC="$(dirname "$HERE")"
 [ $# -le 1 ] || usage
 WHAT="${1:-unit}"
+# Extra arguments for every claude -p call of a run (set by run_intent).
+CLAUDE_EXTRA=()
 
 run_unit() {
   local rc=0
@@ -65,7 +73,7 @@ claude_run() {
     --allowedTools Skill Agent Read Grep Glob Write Edit \
     "Bash(git *)" "Bash(mkdir *)" "Bash(date *)" "Bash(ls *)" "Bash(cat *)" \
     "Bash(grep *)" "Bash(printf *)" "Bash(echo *)" "Bash(wc *)" \
-    "Bash(python3 *)" "Bash(mv *)") \
+    "Bash(python3 *)" "Bash(mv *)" ${CLAUDE_EXTRA[@]+"${CLAUDE_EXTRA[@]}"}) \
     > "$OUT/$label.jsonl" 2> "$OUT/$label.stderr" || rc=$?
   echo "claude exit: $rc"
   python3 - "$OUT/$label.jsonl" > "$OUT/$label.result.txt" <<'EOF' || true
@@ -296,7 +304,10 @@ EOF
 
 # Check one verify run: $1 = label, $2 = run folder copy, $3 = bug | clean, $4 = false id
 # (may be empty), $5 = verify (the session ran jreview-verify only) | jreview (it ran the one
-# command: one find subagent too, and the Skill calls in order), $6 = the run folder itself.
+# command: one find subagent too, and the Skill calls in order) | jreview+intent (the same with
+# one intent subagent and a jreview-intent call between), $6 = the run folder itself.
+# $3 may also be intent (an intent candidate must become a finding) or bug-fixed (no intent
+# candidate may exist).
 check_verify() {
   local label="$1" run="$2" kind="$3" false_id="${4:-}" mode="${5:-verify}" real="${6:-}" line=""
   if [ "$kind" = bug ]; then
@@ -311,6 +322,7 @@ skill = os.path.join(skills, "jreview-verify")
 role_real = os.path.realpath(os.path.join(skill, "verify.md"))
 role_text = open(role_real).read()
 find_real = os.path.realpath(os.path.join(skills, "jreview-find", "find.md"))
+intent_real = os.path.realpath(os.path.join(skills, "jreview-intent", "intent.md"))
 
 def load(name):
     try:
@@ -347,27 +359,35 @@ for raw in open(log):
 
 # A jreview session: exactly one find subagent, pointed at this branch's find.md, that ended
 # with role-read: find; the Skill tool called for find, then verify with this run folder.
-if mode == "jreview":
-    finds = {a: p for a, p in agents.items() if re.search(r"Read the file \S+find\.md", p)}
-    if len(finds) != 1:
-        fails.append("expected one find subagent, saw %d" % len(finds))
-    for aid, p in finds.items():
-        mo = re.search(r"Read the file (\S+find\.md)", p)
-        if os.path.realpath(mo.group(1)) != find_real:
-            fails.append("find prompt names %s, not %s" % (mo.group(1), find_real))
-        if "## What not to do" in p:
-            fails.append("the main session pasted find.md into the prompt")
-        if not any(re.search(r"role-read: find\b", t) for t in sub.get(aid, [])):
-            fails.append("the find subagent never wrote 'role-read: find'")
-        del agents[aid]
+if mode in ("jreview", "jreview+intent"):
+    roles = [("find", find_real)] + ([("intent", intent_real)] if mode == "jreview+intent" else [])
+    for role, rreal in roles:
+        found = {a: p for a, p in agents.items() if re.search(r"Read the file \S+%s\.md" % role, p)}
+        if len(found) != 1:
+            fails.append("expected one %s subagent, saw %d" % (role, len(found)))
+        for aid, p in found.items():
+            mo = re.search(r"Read the file (\S+%s\.md)" % role, p)
+            if os.path.realpath(mo.group(1)) != rreal:
+                fails.append("%s prompt names %s, not %s" % (role, mo.group(1), rreal))
+            if "## What not to do" in p:
+                fails.append("the main session pasted %s.md into the prompt" % role)
+            if not any(re.search(r"role-read: %s\b" % role, t) for t in sub.get(aid, [])):
+                fails.append("the %s subagent never wrote 'role-read: %s'" % (role, role))
+            del agents[aid]
     # The slash command may itself show up as a Skill call of jreview; only the others count.
     skill_calls = [c for c in skill_calls if c[0].split(":")[-1] != "jreview"]
     names = [n.split(":")[-1] for n, _ in skill_calls]
+    want_names = ["jreview-find"] + (["jreview-intent"] if mode == "jreview+intent" else []) + ["jreview-verify"]
     print("    Skill calls: %s" % ", ".join("%s %s" % c for c in skill_calls))
-    if names != ["jreview-find", "jreview-verify"]:
-        fails.append("Skill calls %r, not jreview-find then jreview-verify" % names)
-    elif os.path.realpath(skill_calls[1][1].replace("--run", "").strip().rstrip("/")) != os.path.realpath(real):
-        fails.append("jreview-verify was called with %r, not --run %s" % (skill_calls[1][1], real))
+    def run_arg(args):
+        mo = re.search(r"--run\s+(\S+)", args)
+        return os.path.realpath(mo.group(1).rstrip("/")) if mo else None
+    if names != want_names:
+        fails.append("Skill calls %r, not %s" % (names, " then ".join(want_names)))
+    else:
+        for (n, args) in skill_calls[1:]:
+            if run_arg(args) != os.path.realpath(real):
+                fails.append("%s was called with %r, not --run %s" % (n, args, real))
     try:
         status = open(os.path.join(run, "find-status.txt")).read().strip()
     except OSError:
@@ -459,6 +479,28 @@ if kind == "bug":
         print("PASS: false claim %s dropped as unconfirmed" % false_id)
     else:
         fails.append("false claim %s not in dropped.json as unconfirmed (%r)" % (false_id, dropped.get(false_id)))
+elif kind == "intent":
+    hits = [f for f in flist if any(r.get("outcome") == f.get("id") and r.get("source") == "intent"
+                                    and r.get("path") == "mathlib/textutil.py"
+                                    and str(r.get("claim", "")).startswith("Acceptance criterion 1 not met")
+                                    for r in rows)]
+    if hits:
+        print("PASS: unmet criterion kept as %s" % ", ".join(f["id"] for f in hits))
+    else:
+        fails.append("no finding from an intent candidate on mathlib/textutil.py for criterion 1")
+elif kind == "bug-fixed":
+    mine = [r.get("candidate") for r in rows if r.get("source") == "intent"]
+    try:
+        istatus = open(os.path.join(run, "intent-status.txt")).read().strip()
+    except OSError:
+        istatus = ""
+    print("    " + istatus)
+    if mine:
+        fails.append("intent added candidates on bug-fixed: %s" % ", ".join(map(str, mine)))
+    if not istatus.startswith("intent: ok, 0 candidates"):
+        fails.append("intent-status.txt is %r, not 'intent: ok, 0 candidates ...'" % istatus)
+    if not mine and istatus.startswith("intent: ok, 0 candidates"):
+        print("PASS: intent checked the criterion and added nothing")
 else:
     after = report.split("## Findings", 1)[-1].strip().splitlines()
     if flist or not after or after[0].strip().strip(".`*").lower() != "none":
@@ -470,7 +512,8 @@ for f in fails:
 if fails:
     sys.exit(1)
 print("PASS: %d verifiers, each read verify.md whole and got no finder evidence; files well formed%s" % (
-    len(agents), "; find then verify through the Skill tool" if mode == "jreview" else ""))
+    len(agents), {"jreview": "; find then verify through the Skill tool",
+                  "jreview+intent": "; find, intent, verify through the Skill tool"}.get(mode, "")))
 EOF
 }
 
@@ -520,11 +563,140 @@ run_jreview() {
   return "$rc"
 }
 
+# Check one jreview-intent call alone: $1 = label, $2 = run folder copy. One intent subagent,
+# pointed at this branch's intent.md, not pasted, given the criterion, ending with
+# role-read: intent; every row well formed and from intent; the status line; the unmet
+# criterion 1 (truncate) is a candidate whose claim quotes the criterion from the packet.
+check_intent() {
+  python3 - "$OUT/$1.jsonl" "$2" "$SRC/skills/jreview-intent/intent.md" <<'EOF'
+import json, os, re, sys
+log, run, role = sys.argv[1:4]
+fails = []
+criterion = "truncate never returns a string longer than limit, whatever ellipsis is given."
+role_real = os.path.realpath(role)
+agents, sub = {}, {}
+for raw in open(log):
+    try:
+        m = json.loads(raw)
+    except ValueError:
+        continue
+    if m.get("type") != "assistant":
+        continue
+    parent = m.get("parent_tool_use_id")
+    for c in m["message"].get("content", []):
+        if parent:
+            sub.setdefault(parent, []).append(
+                c.get("text", "") if c.get("type") == "text" else json.dumps(c.get("input", "")))
+        elif c.get("type") == "tool_use" and c["name"] == "Agent":
+            agents[c["id"]] = c["input"].get("prompt", "")
+if len(agents) != 1:
+    fails.append("expected one Agent call by the main session, saw %d" % len(agents))
+for aid, p in agents.items():
+    mo = re.search(r"Read the file (\S+intent\.md)", p)
+    if not mo:
+        fails.append("Agent prompt does not point the subagent at intent.md")
+    elif os.path.realpath(mo.group(1)) != role_real:
+        fails.append("Agent prompt names %s, not %s" % (mo.group(1), role_real))
+    if "## What not to do" in p:
+        fails.append("the main session pasted intent.md into the prompt")
+    if criterion not in p:
+        fails.append("the criterion text is not in the intent prompt")
+    if not any(re.search(r"role-read: intent\b", t) for t in sub.get(aid, [])):
+        fails.append("the intent subagent never wrote 'role-read: intent'")
+try:
+    acc = open(os.path.join(run, "packet", "acceptance.md")).read()
+except OSError:
+    acc = ""
+if "1. " + criterion not in acc:
+    fails.append("packet/acceptance.md does not hold criterion 1: %r" % acc)
+for name in ("meta.txt", "diff.patch", "rules.md", "intent.md"):
+    if not os.path.isfile(os.path.join(run, "packet", name)):
+        fails.append("packet/%s missing" % name)
+try:
+    rows = json.load(open(os.path.join(run, "candidates.json")))
+except (OSError, ValueError) as e:
+    rows = []
+    fails.append("candidates.json not readable: %s" % e)
+seen = set()
+for i, r in enumerate(rows):
+    print("    %s %s %s:%s %s" % (r.get("candidate"), r.get("source"), r.get("path"), r.get("line"), r.get("claim")))
+    c = r.get("candidate")
+    if not (isinstance(c, str) and re.fullmatch(r"C[1-9][0-9]*", c)) or c in seen:
+        fails.append("row %d: candidate %r not C<n> or repeated" % (i, c))
+    seen.add(c)
+    if r.get("source") != "intent" or r.get("order_severity") != "high" or r.get("outcome", 0) is not None:
+        fails.append("row %d: source, order_severity or outcome wrong" % i)
+    if not (isinstance(r.get("path"), str) and r["path"] and type(r.get("line")) is int and r["line"] >= 1):
+        fails.append("row %d: path or line" % i)
+try:
+    status = open(os.path.join(run, "intent-status.txt")).read().strip()
+except OSError:
+    status = ""
+print("    " + status)
+if not status.startswith("intent: ok, %d candidates" % len(rows)):
+    fails.append("intent-status.txt is %r, not 'intent: ok, %d candidates ...'" % (status, len(rows)))
+want = 'Acceptance criterion 1 not met: "%s"' % criterion
+hits = [r for r in rows if r.get("path") == "mathlib/textutil.py" and str(r.get("claim", "")).startswith(want)]
+if hits:
+    print("PASS: unmet criterion is candidate %s" % ", ".join(r["candidate"] for r in hits))
+else:
+    fails.append("no candidate on mathlib/textutil.py starting with %r" % want)
+for f in fails:
+    print("FAIL: " + f)
+if fails:
+    sys.exit(1)
+print("PASS: intent.md read whole; rows and status line well formed")
+EOF
+}
+
+# On intent-gap: jreview-intent alone (it makes the run folder), then jreview-verify on it.
+intent_gap_run() {
+  local d="$TMP/scratch"
+  git -C "$REPO" checkout -q intent-gap || return 1
+  echo "== intent on intent-gap ($(git -C "$REPO" rev-parse HEAD))"
+  claude_run intent-gap-intent \
+    "/jreview-intent main intent: $d/intent-truncate.md criteria: $d/acceptance-truncate.md" || return 1
+  find_folder || return 1
+  cp -R "$FOLDER" "$OUT/intent-gap-intent-run"
+  echo "run folder: $FOLDER (copied to $OUT/intent-gap-intent-run)"
+  check_intent intent-gap-intent "$OUT/intent-gap-intent-run" || return 1
+  cp "$FOLDER/candidates.json" "$OUT/intent-gap-verify-before.json"
+  echo "== verify on intent-gap"
+  claude_run intent-gap-verify "/jreview-verify --run $FOLDER" || return 1
+  cp -R "$FOLDER" "$OUT/intent-gap-verify-run"
+  check_verify intent-gap-verify "$OUT/intent-gap-verify-run" intent
+}
+
+# On bug-fixed: the one command with the median intent and criterion given as text.
+bug_fixed_run() {
+  local d="$TMP/scratch" intent criteria
+  intent="$(cat "$d/intent-median.md")"
+  criteria="$(cat "$d/acceptance-median.md")"
+  git -C "$REPO" checkout -q bug-fixed || return 1
+  echo "== jreview with intent on bug-fixed ($(git -C "$REPO" rev-parse HEAD))"
+  claude_run bug-fixed "/jreview main intent: $intent criteria: $criteria" || return 1
+  find_folder || return 1
+  cp -R "$FOLDER" "$OUT/bug-fixed-run"
+  echo "run folder: $FOLDER (copied to $OUT/bug-fixed-run)"
+  check_verify bug-fixed "$OUT/bug-fixed-run" bug-fixed "" jreview+intent "$FOLDER"
+}
+
+run_intent() {
+  setup_scratch intent jreview jreview-find jreview-intent jreview-verify || return 1
+  # The intent and criteria files live beside the scratch repository, outside its folder.
+  CLAUDE_EXTRA=(--add-dir "$TMP/scratch")
+  local rc=0
+  intent_gap_run || rc=1
+  bug_fixed_run || rc=1
+  return "$rc"
+}
+
 case "$WHAT" in
   unit) run_unit ;;
   find) run_find ;;
   verify) run_verify ;;
   jreview) run_jreview ;;
+  intent) run_intent ;;
   -h | --help) usage ;;
   *) echo "run.sh: unknown test kind: $WHAT" >&2; usage ;;
 esac
