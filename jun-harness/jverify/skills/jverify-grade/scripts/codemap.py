@@ -5,7 +5,8 @@ import fnmatch
 import re
 import tomllib
 
-GO_FUNC = re.compile(r"^func\s+(?:\([^)]*\)\s*)?(\w+)")
+# A method is named <receiver type>.<name>, so methods of two types never share a name.
+GO_FUNC = re.compile(r"^func\s+(?:\(\s*(?:\w+\s+)?\*?\s*(\w+)[^)]*\)\s*)?(\w+)")
 
 
 class Unparsable(Exception):
@@ -50,8 +51,9 @@ def _go_end(lines, start):
 
 
 def functions(text, lang):
-    """[(name, first line, last line)], lines from 1. Go: the top-level functions. Python:
-    every function and method, from its first decorator to its last line.
+    """[(name, first line, last line)], lines from 1. Go: the top-level functions, a method as
+    Type.name. Python: every function and method, from its first decorator to its last line,
+    named with the classes and functions around it (Class.method, outer.inner).
     Raises Unparsable for Python that does not parse."""
     if text is None:
         return []
@@ -60,15 +62,28 @@ def functions(text, lang):
         for i, line in enumerate(lines):
             m = GO_FUNC.match(line)
             if m:
-                out.append((m.group(1), i + 1, _go_end(lines, i) + 1))
+                name = f"{m.group(1)}.{m.group(2)}" if m.group(1) else m.group(2)
+                out.append((name, i + 1, _go_end(lines, i) + 1))
         return out
     if lang == "python":
         try:
             tree = ast.parse(text)
         except (SyntaxError, ValueError) as e:
             raise Unparsable(str(e)) from e
-        return [(n.name, min([n.lineno] + [d.lineno for d in n.decorator_list]), n.end_lineno)
-                for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+        out = []
+
+        def visit(node, prefix):
+            for n in ast.iter_child_nodes(node):
+                if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    if not isinstance(n, ast.ClassDef):
+                        first = min([n.lineno] + [d.lineno for d in n.decorator_list])
+                        out.append((prefix + n.name, first, n.end_lineno))
+                    visit(n, prefix + n.name + ".")
+                else:
+                    visit(n, prefix)
+
+        visit(tree, "")
+        return out
     return []
 
 
