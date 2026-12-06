@@ -7,52 +7,45 @@ description: Checks every candidate in candidates.json of a jreview run folder w
 
 Run the steps in order; zero candidates still runs steps 1, 5 and 6 (and 3b with
 `--previous`). Verifier subagents read the code; you do not review code yourself. Write only
-in the run folder, `.jreview/worktrees/`; never edit the code under review. Report; never
+in the run folder and `.jreview/worktrees/`; never edit the code under review. Report; never
 block. `<skill>` is the folder of this file; read nothing else outside the run folder,
 `<repo>`, the `--settings` file and, of the `--previous` folder, `findings.json`,
 `packet/meta.txt` and the first lines of `report.md`. Run each shell command alone, without
-`;`, `&&`, `$(...)` or here-documents.
+`;`, `&&`, `$(...)` or here-documents, from `<repo>` (`git rev-parse --show-toplevel`).
 
 ## 1. Run folder (a stop in 1.1 to 1.3 leaves no file)
 
-1. `--run <folder>` is required; without it say "jreview-verify needs --run <run folder>" and
-   stop. `--settings <file>`: the settings file. `--deadline <unix seconds>` (set by
-   `jreview`): start no verifier after it. `<repo>` = `git rev-parse --show-toplevel`; run
-   every command from `<repo>`. `<run>` = the folder as an absolute path; `<run name>` = its
-   last part. `--previous <folder>`: a re-review (round 2) of that earlier run; see 3b, 5, 6.
-2. Stop with a message naming what is wrong when: the folder does not exist; it has no
-   `packet/meta.txt` with the lines `base: `, `merge base: `, `head: ` (take `<base>`, `<head>`
-   from them) or no `packet/rules.md`; it has a `report.md` whose first line is not `status:
-   failed (not finished)` ("already verified"); it has no `candidates.json` (also print
-   `find-status.txt` if there); `candidates.json` is not a JSON list, or a row lacks
-   `candidate`, `path`, `line` or `claim`; with `--previous`, `python3
-   <skill>/bin/check_previous.py <previous> <run>` exits non-zero (print its line and stop;
-   never suggest running without `--previous` or another way round). Else `<previous>` = its
+1. `--run <folder>` is required (else say "jreview-verify needs --run <run folder>" and stop):
+   `<run>` = it as an absolute path, `<run name>` its last part. `--settings <file>`.
+   `--deadline <unix seconds>` (set by `jreview`): start no verifier after it. `--previous
+   <folder>`: a re-review (round 2) of that earlier run; see 3b, 5, 6.
+2. `python3 <skill>/bin/check_run.py <run>` exits non-zero: print its line and stop; else take
+   `<base>`, `<merge base>`, `<head>` from its lines. With `--previous`: `python3
+   <skill>/bin/check_previous.py <previous> <run>` exits non-zero: print its line and stop
+   (never suggest running without `--previous` or another way round); else `<previous>` = its
    `previous: ` value, `<prev line>` = its whole `previous head: ` line, `<prev head>` = the
    sha in it. Never guess a folder.
 3. Always, also with zero candidates: `<set>` = the output of `python3
    <skill>/bin/read_settings.py --record <run> <the --settings file, or - without it> verify`
    (it checks the file and writes the `verify:` line of `packet/settings.txt`); it exits
    non-zero: print its output and stop (it wrote nothing).
-4. Only after an unfinished earlier verify (that first line): remove its worktrees
-   `<repo>/.jreview/worktrees/<run name>-*`, then `verifiers/`, `findings.json`,
-   `findings.invalid.json`, `dropped.json`, `rechecked.json`.
-5. Write `<run>/report.md` as the one line `status: failed (not finished)` (step 6 replaces it).
+4. With `unfinished: yes` only: remove the worktrees `<repo>/.jreview/worktrees/<run name>-*`,
+   then `verifiers/`, `findings.json`, `findings.invalid.json`, `dropped.json`,
+   `rechecked.json`. Then, always, write `<run>/report.md` as the one line `status: failed
+   (not finished)` (step 6 replaces it).
 
 ## 2. Order and limit (every row gets an `outcome` by step 5)
 
-1. Exact duplicates: rows with the same `path`, the same `claim` text and lines within 3. Keep
-   the lowest id; the others get `dropped:duplicate-of:<kept id>`.
-2. Order the rest by `order_severity` (high, medium, low, missing last), then by id. The first
-   20 are verified; the others get `dropped:not-verified` (status `incomplete`).
+Exact duplicates (same `path`, same `claim` text, lines within 3): keep the lowest id; the
+others get `dropped:duplicate-of:<kept id>`. Order the rest by `order_severity` (high, medium,
+low, missing last), then id. The first 20 are verified; the others get `dropped:not-verified`
+(status `incomplete`).
 
 ## 3. Verify (at most 5 at a time; wait for each batch before the next)
 
 Before each batch: `--deadline` given and `date +%s` past it: start no more; every candidate
 not yet sent gets `dropped:not-verified`, every previous finding not yet sent (3b)
-`not-rechecked` (time limit reached; status by 5.1 and step 6).
-
-For each candidate to verify, `<id>` its `candidate`:
+`not-rechecked` (time limit reached). For each candidate, `<id>` its `candidate`:
 
 1. `git worktree add --detach <repo>/.jreview/worktrees/<run name>-<id> <head>` (fails: 3.4).
 2. Start one general-purpose subagent with `model` and `effort` as in `<set>` (leave out a
@@ -63,16 +56,14 @@ For each candidate to verify, `<id>` its `candidate`:
    contents of `packet/rules.md` in a fenced block. Never pass the row's `evidence`, `source`,
    `order_severity` or other candidates: the verifier must judge the claim alone. Do not copy,
    shorten or retell `verify.md`: the subagent reads it.
-3. Write its reply to `<run>/verifiers/<id>.txt` word for word (make `verifiers/` first if
-   missing; no verifier started: no `verifiers/`). Then, in every case,
-   `git worktree remove --force <worktree>` and `git worktree prune`.
-4. Outcome. Failed: the subagent or worktree failed, the reply has no JSON object block that
-   parses, or its last line is not `role-read: verify` → `dropped:verifier-failed` (status
-   `incomplete`; never ask again). Kept only when `verdict` is exactly `confirmed`, `severity`
-   is `high`, `medium` or `low`, and `evidence` names at least one `file:line`; any other
-   verdict (`unconfirmed`, partly, missing, anything else) → `dropped:unconfirmed`. A kept
-   candidate takes the verifier's severity, its `line` when it is an integer >= 1 (else the
-   row's), the row's `path` and `claim`, and its evidence.
+3. Write its reply to `<run>/verifiers/<id>.txt` word for word (make `verifiers/` only then).
+   Then, in every case, `git worktree remove --force <worktree>` and `git worktree prune`.
+4. Failed (the subagent or worktree failed, no JSON object block that parses, or last line not
+   `role-read: verify`): `dropped:verifier-failed` (status `incomplete`; never ask again).
+   Kept only when `verdict` is exactly `confirmed`, `severity` is `high`, `medium` or `low`,
+   and `evidence` names a `file:line`; any other verdict: `dropped:unconfirmed`. Kept takes
+   the verifier's severity and evidence, its `line` if an integer >= 1 (else the row's), and
+   the row's `path` and `claim`.
 
 ## 3b. Recheck (only with `--previous`; in the batches of step 3, before the candidates)
 
@@ -97,17 +88,16 @@ Keep at most 3 `low`, lowest ids first; the others get `dropped:over-low-cap`.
 
 ## 5. Write (in this order)
 
-1. If candidates were left to verify after step 2 but no candidate verifier reply was usable
-   (every one failed, or the time limit came before the first candidate was sent; rechecks do
-   not count), write no `findings.json`; status `failed`; go to 5.3. Else `findings.json`:
-   `{"schema": 1, "reviewer": {"label": "jreview"}, "findings": [...]}`, kept findings as
-   `F1`, `F2`, ... (high, then medium, then low, then candidate id), each with exactly `id`,
-   `path`, `line`, `severity`, `claim`, `repro: null`. With `--previous`: first the
-   still-present and not-rechecked previous findings as they were (`line` = `new_line` when
-   set; report source `previous`), then the new ones numbered after the highest `F<n>` of
-   `<previous>/findings.json`.
-2. Run `python3 <skill>/bin/check_findings.py <run>/findings.json`. Non-zero exit: fix the
-   lines it names once and run it again; a second failure: rename the file to
+1. Candidates were left to verify after step 2 but no candidate verifier reply was usable
+   (all failed, or the time limit came before the first was sent; rechecks do not count): no
+   `findings.json`, status `failed`; go to 5.3. Else `findings.json`: `{"schema": 1,
+   "reviewer": {"label": "jreview"}, "findings": [...]}`, kept findings as `F1`, `F2`, ...
+   (high, medium, low, then candidate id), each with exactly `id`, `path`, `line`, `severity`,
+   `claim`, `repro: null`. With `--previous`: first the still-present and not-rechecked
+   previous findings as they were (`line` = `new_line` when set; report source `previous`),
+   then the new ones numbered after the highest `F<n>` of `<previous>/findings.json`.
+2. `python3 <skill>/bin/check_findings.py <run>/findings.json` exits non-zero: fix the lines
+   it names once and run it again; a second failure: rename the file to
    `findings.invalid.json`, status `failed`. Keep its last output line for the report.
 3. `candidates.json`: the same rows, each `outcome` set to its finding id or `dropped:<reason>`.
 4. `dropped.json`: a JSON list, one row per dropped candidate: `id` (the candidate id), `path`,
