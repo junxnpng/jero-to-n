@@ -204,6 +204,41 @@ Open after the fixes:
   `packet/settings.txt`, `verifiers/` and the placeholder `report.md`). A wording change did
   not help; a structural fix (for example `read_settings.py --record`, L3, so the line is
   written by a command the skill names in step 1.1, or a check before step 6) is left for
-  later. `run.sh jreview` fails on `clean` until then.
+  later. `run.sh jreview` fails on `clean` until then. (Fixed: see "Zero candidates" below.)
 - The permission denials of compound lines change what the sessions do (folder names, a
   stale folder reused); the auto-mode patch above is meant to remove them.
+
+### Zero candidates, and one command at a time
+
+- `read_settings.py` (three copies, still identical) takes `-` for "no settings" (line
+  `<stage>: model session, effort session`) and `--record <run folder>`: after the settings
+  pass, it writes the stage line to `<run>/packet/settings.txt` (replaces the line starting
+  `<stage>:`, drops repeats, adds it at the end when missing, keeps the other lines; written
+  through a temporary file). Nothing is written when the settings are wrong; exit 1 with
+  `run folder <run>: no packet/ folder` when `packet/` is missing. 15 new unit tests.
+- verify, step 1: `--settings` is no longer read in 1.1; the new 1.3 is the one call
+  `read_settings.py --record <run> <file or -> verify`, after the folder checks of 1.2 (so a
+  finished or broken folder is never written to; a stop in 1.1 to 1.3 still leaves no file).
+  Its output is `<set>`. The intro says that zero candidates still runs steps 1, 5 and 6.
+  find (3.3) and intent (2.4) make the same call instead of editing `packet/settings.txt`;
+  they still check `--settings` in their step 1, before anything is written.
+- Rule chosen for zero candidates: the placeholder `report.md` is still written in step 1.5
+  (it is replaced in step 6, so a finished run never shows it); `verifiers/` is made only
+  before the first verifier reply is written, so it exists exactly when a verifier was
+  started. `run.sh` does not check either (no test change); the README says so.
+- Each `SKILL.md` (find, intent, verify, jreview) has one sentence: run each shell command
+  alone, without `;`, `&&`, `$(...)` or here-documents, and (find, intent, jreview) take the
+  time from one plain `date` call. Lengths now: find 99, intent 112, verify 106, jreview 40
+  lines (L3 still open: the sentence and the stop rule added more than `--record` saved).
+
+| Run | Result | Cost | Denials |
+|---|---|---|---|
+| `tests/run.sh unit` | exit 0: shellcheck 0 findings; install tests 84 passed; checker and reader tests 168 passed | - | - |
+| `JREVIEW_PROJECT_ONLY=1 tests/run.sh jreview`, `tests/runs/jreview/20261206T113155Z/` | exit 0, every check PASS. `bug`: F1 kept, `complete`. `clean`: 0 candidates, verify made the `--record` call, `packet/settings.txt` has the find and verify session lines, no `verifiers/`, report `complete` with `none`. Both sessions took the time with a plain `date -u +%Y%m%dT%H%M%SZ` and named the folders right | $0.35 + $0.25 = $0.60 | 2, 3 |
+
+The denials were still compound or redirecting lines: bug `git diff --quiet ...; echo $?`
+and `printf '.jreview/\n' >> .git/info/exclude`; clean `grep -qx ... || echo ... >>
+.git/info/exclude`, `git show ...; cp ...; git show ... > packet/rules.md` and `git show
+main:REVIEW.md > packet/rules.md`. On clean `.jreview/` was not added to `info/exclude`
+(the session said so). The sentence does not name `>`/`>>` redirection; the pending
+permission change (auto mode) is the fix meant for these, so they were left.
