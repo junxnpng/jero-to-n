@@ -28,7 +28,7 @@ def settings(tmp_path, text):
 
 def test_copies_are_the_same_file():
     texts = [open(p, "rb").read() for p in COPIES]
-    assert texts[0] == texts[1] == texts[2]
+    assert texts[0] == texts[1] == texts[2] == texts[3]
     for p in COPIES:
         assert os.access(p, os.X_OK), p
 
@@ -50,6 +50,11 @@ def test_copies_are_the_same_file():
     # other top-level keys and other roles (a jflow engines file) are ignored
     ("format: 1\nother:\n  x: y\nroles:\n  impl: {engine: codex, model: gpt}\n"
      "  review: {model: haiku}\n", "find", "find: model haiku, effort default"),
+    # a sources: section does not change the stage line
+    ("roles:\n  review: {model: haiku}\nsources: {code-review: on, codex: off}\n", "sources",
+     "sources: model haiku, effort default"),
+    ("sources:\n  security-review: off\n  codex: on\nroles:\n  review: {model: haiku}\n", "find",
+     "find: model haiku, effort default"),
 ])
 def test_valid(tmp_path, text, stage, want):
     rc, out, _ = run(settings(tmp_path, text), stage)
@@ -89,6 +94,17 @@ def test_valid(tmp_path, text, stage, want):
     ("roles:\n  review:\n    model: haiku\n      effort: low\n", "find", "unexpected indentation"),
     ("roles:\n  review: {model: haiku}\n    effort: low\n", "find", "unexpected indentation"),
     ("just text\n", "find", "not key: value"),
+    # the sources: section is checked whatever stage is asked
+    ("roles:\n  review: {model: haiku}\nsources: {codex-review: on}\n", "find",
+     "sources: unknown source codex-review (sources: code-review, security-review, codex)"),
+    ("roles:\n  review: {model: haiku}\nsources:\n  codex: yes\n", "verify",
+     "sources.codex: yes is not on or off"),
+    ("roles:\n  review: {model: haiku}\nsources: {codex: on, codex: off}\n", "find",
+     "key codex given twice"),
+    ("roles:\n  review: {model: haiku}\nsources:\n  codex: on\n    code-review: on\n", "find",
+     "unexpected indentation"),
+    ("roles:\n  review: {model: haiku}\nsources: {codex: on}\nsources: {codex: on}\n", "find",
+     "sources given twice"),
     ("", "find", "no roles: section"),
 ])
 def test_invalid(tmp_path, text, stage, says):
@@ -201,3 +217,24 @@ def test_record_usage(args):
     rc, _, err = call(*args)
     assert rc == 2
     assert "usage" in err
+
+
+def switches(text):
+    sys.path.insert(0, os.path.dirname(READER))
+    try:
+        import read_settings
+    finally:
+        sys.path.pop(0)
+    return read_settings.switches(text)
+
+
+@pytest.mark.parametrize("text, want", [
+    ("roles:\n  review: {model: haiku}\n",
+     {"code-review": True, "security-review": True, "codex": True}),
+    ("roles:\n  review: {model: haiku}\nsources: {security-review: off, codex: on}\n",
+     {"code-review": True, "security-review": False, "codex": True}),
+    ("roles:\n  review: {model: haiku}\nsources:\n  code-review: off  # no\n  codex: off\n",
+     {"code-review": False, "security-review": True, "codex": False}),
+])
+def test_switches(text, want):
+    assert switches(text) == want

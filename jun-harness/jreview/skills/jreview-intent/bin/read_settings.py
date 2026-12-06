@@ -17,6 +17,14 @@ in review: opus, sonnet, haiku, fable), `effort` (optional: low, medium, high, x
 absent = the engine's default, nothing is passed), `engine` (optional; only `claude`). Other top-level
 keys and other roles are ignored.
 
+An optional top-level `sources:` switches the extra reviewers of jreview-sources on or off,
+as a flow mapping or a block of deeper lines (missing names are on):
+
+    sources: {code-review: on, security-review: off, codex: on}
+
+Names: code-review, security-review, codex; values: on, off. It is checked whatever stage is
+asked, so a wrong name stops the review before anything starts.
+
 `-` in place of the file means no settings: the line is `<stage>: model session, effort
 session` (the subagents get the session's model and effort).
 
@@ -32,6 +40,9 @@ lines stay as they are. Nothing is written when the settings are wrong; exit 1 a
 cannot be written. A skill makes this one call instead of editing the file itself, so the line
 is written the same way by every stage and every time.
 
+`switches(text)` (imported by jreview-sources' sources.py) returns {name: True | False} for
+every source name.
+
 This file is copied byte for byte into each skill that starts subagents (jreview-find,
 jreview-intent, jreview-sources, jreview-verify), since a skill reads nothing outside its own
 folder; tests/test_read_settings.py checks that the copies are the same.
@@ -46,6 +57,8 @@ STAGES = ("find", "intent", "sources", "verify")
 MODELS = ("opus", "sonnet", "haiku", "fable")
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 ROLE_KEYS = ("engine", "model", "effort")
+SOURCE_NAMES = ("code-review", "security-review", "codex")
+SWITCH = {"on": True, "off": False}
 KEY_VALUE = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*):(?:\s+(.*))?$")
 
 
@@ -86,9 +99,11 @@ def flow_mapping(text, where):
 
 
 def parse(text):
-    """Return (format value or None, {role name: {key: value}})."""
-    fmt, roles = None, None
+    """Return (format value or None, {role name: {key: value}} or None,
+    {source name: value} or None)."""
+    fmt, roles, sources = None, None, None
     in_roles, role, role_indent, key_indent = False, None, None, None
+    in_sources, source_indent = False, None
     for number, raw in enumerate(text.splitlines(), 1):
         where = "line %d" % number
         if "\t" in raw:
@@ -102,8 +117,15 @@ def parse(text):
             raise SettingsError("%s: not key: value: %r" % (where, line.strip()))
         key, value = mo.group(1), (mo.group(2) or "").strip()
         if indent == 0:
-            in_roles, role = False, None
-            if key == "roles":
+            in_roles, role, in_sources = False, None, False
+            if key == "sources":
+                if sources is not None:
+                    raise SettingsError("%s: sources given twice" % where)
+                if value:
+                    sources = flow_mapping(value, "%s sources" % where)
+                else:
+                    sources, in_sources, source_indent = {}, True, None
+            elif key == "roles":
                 if roles is not None:
                     raise SettingsError("%s: roles given twice" % where)
                 if value:
@@ -111,6 +133,15 @@ def parse(text):
                 roles, in_roles, role_indent = {}, True, None
             elif key == "format":
                 fmt = value
+            continue
+        if in_sources:
+            if source_indent is None:
+                source_indent = indent
+            if indent != source_indent:
+                raise SettingsError("%s: unexpected indentation" % where)
+            if key in sources:
+                raise SettingsError("%s: key %s given twice in sources" % (where, key))
+            sources[key] = scalar(value, "%s sources.%s" % (where, key))
             continue
         if not in_roles:
             continue  # inside another top-level key: not ours
@@ -134,7 +165,26 @@ def parse(text):
         if key in roles[role]:
             raise SettingsError("%s: key %s given twice in roles.%s" % (where, key, role))
         roles[role][key] = scalar(value, "%s roles.%s.%s" % (where, role, key))
-    return fmt, roles
+    return fmt, roles, sources
+
+
+def check_sources(sources):
+    """{name: True | False} for every source name; missing names are on."""
+    out = {name: True for name in SOURCE_NAMES}
+    for name, value in (sources or {}).items():
+        if name not in SOURCE_NAMES:
+            raise SettingsError("sources: unknown source %s (sources: %s)"
+                                % (name, ", ".join(SOURCE_NAMES)))
+        if value not in SWITCH:
+            raise SettingsError("sources.%s: %s is not on or off" % (name, value))
+        out[name] = SWITCH[value]
+    return out
+
+
+def switches(text):
+    """The on/off value of every source in a settings text (the whole file is checked)."""
+    resolve(text, "sources")
+    return check_sources(parse(text)[2])
 
 
 def check_line(name, line):
@@ -153,7 +203,7 @@ def check_line(name, line):
 def resolve(text, stage):
     """Check the review line and every stage line present (so a file that passes for one stage
     passes for all), then return (model, effort) of the stage."""
-    fmt, roles = parse(text)
+    fmt, roles, sources = parse(text)
     if fmt is not None and fmt != "1":
         raise SettingsError("format %s is not supported (only 1)" % fmt)
     if roles is None:
@@ -162,6 +212,7 @@ def resolve(text, stage):
         raise SettingsError("no roles.review line")
     if "model" not in roles["review"]:
         raise SettingsError("no model in roles.review")
+    check_sources(sources)
     merged = {}
     for name in ("review",) + STAGES:
         if name in roles:
