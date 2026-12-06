@@ -199,7 +199,7 @@ A pull request runs `unit` and its own skill's behaviour runs, not the earlier o
 
 1. Steps 0 to 4 are merged and `/jreview` with intent and criteria gives `findings.json` (accepted by the checker) and `report.md` on a real branch of mine.
 2. Each of `jreview-find`, `jreview-verify`, `jreview-intent` can be called alone and leaves a run folder another skill can continue.
-3. No skill file is longer than about 80 lines, and none reads a file outside its own folder except the run folder and the repository under review. Exception, accepted in the 6b review (L13): `jreview-verify/SKILL.md` is 139 lines after steps 6a and 6b (settings, time limit, `--previous`); splitting the re-review part into a file read only with `--previous` is the way back if it grows further. Its `--previous` folder is read too (`findings.json`, `packet/meta.txt`, the first lines of `report.md`).
+3. No skill file is longer than about 80 lines, and none reads a file outside its own folder except the run folder and the repository under review. Exception, accepted in the 6b review (L13): `jreview-verify/SKILL.md` is 129 lines after steps 6a and 6b (settings, time limit, `--previous`; 139 before the trim, see `impl-notes-skills-trim.md`), and `jreview-intent/SKILL.md` 85; splitting the re-review part into a file read only with `--previous` is the way back if it grows further. The mechanical run-folder steps are scripts in each skill's own `bin/` (`start_run.py`, identical in find and intent; `check_run.py` in verify). Its `--previous` folder is read too (`findings.json`, `packet/meta.txt`, the first lines of `report.md`).
 4. Steps 5 to 7 are each either merged or written down as not needed, with the reason.
 
 ## Not in this plan
