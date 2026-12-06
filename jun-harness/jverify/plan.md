@@ -154,6 +154,7 @@ PR 하나가 한 단계다. 머지되면 그 스킬은 바로 쓸 수 있다. V0
 - **옮길 출처:** `mutation.py`(acceptance와 replaces 부분 제외), `arrange.py`, Go 어댑터(V3에서
   복사), `tests/real/test_layer4.py`의 사례들, `evict-newest-001`.
 - **테스트:** 픽스처 real 테스트(T9-43a, 45, 46a, 47).
+- **구현에서 정한 것:** 규칙은 이전 코드를 따른다: M-0, M-1(바뀐 줄 변이의 kill 비율 0.7 미만 fail), M-4(base 테스트가 잡던 변이를 head 테스트가 놓치면 fail), M-2(새 테스트가 base 코드에서 통과하면 fail; head 테스트가 새 변이를 잡으면 사람, base에서 빌드되지 않으면 사람). gremlins는 `git diff`로 바뀐 줄을 찾으므로 쓴 트리마다 일회용 git 저장소를 만든다. `arrange.py` 대신 바뀐 테스트 파일만 바꿔 넣는다. 테스트만 바뀐 변경에는 M-2를 돌리지 않는다(base 코드가 같아 새 테스트는 늘 통과한다). real 테스트는 go와 gremlins가 없으면 실패한다. `gotest.py`가 공유 모듈이 됐다.
 
 ### V6 jverify-review (7층)
 
