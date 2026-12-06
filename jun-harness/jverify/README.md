@@ -8,7 +8,7 @@
 | 단계 | 스킬 | 하는 일 | 상태 |
 |---|---|---|---|
 | V0 | `jverify-basics` | 검증의 기본: 완료의 정의, 순서, 금지 사항, 보고 형식 (md만) | 머지 대기 |
-| V1 | jverify-intake | 1층: diff로 테스트 삭제·skip·약화, 설정 완화를 잡는다 | 예정 |
+| V1 | `jverify-intake` | 1층: diff로 테스트 삭제·skip·약화, 이유 없는 suppression, 설정 완화, 새 의존성을 잡는다 | 머지 대기 |
 | V2 | jverify-grade | 0층: 위험 등급과 돌릴 검사 목록 | 예정 |
 | V3 | jverify-tests | 3층: base 대비 새 테스트 실패, 불안정한 테스트 | 예정 |
 | V4 | jverify-static | 2층: 정적 검사기의 새 결과 | 예정 |
@@ -38,8 +38,10 @@ jun-harness/jverify/install.sh --remove                       # 설치한 링크
 ## 테스트
 
 ```bash
-python3.12 -m unittest discover -s jun-harness/jverify/tests
+python3.12 -m unittest discover -s jun-harness/jverify/tests                       # 설치와 스킬 모양
+python3.12 -m unittest discover -s jun-harness/jverify/skills/jverify-intake/tests # 스킬마다
 shellcheck -x -S style jun-harness/jverify/install.sh
 ```
 
-스킬마다 자기 테스트가 `skills/<스킬>/tests/`에 있습니다(V1부터).
+스킬마다 자기 테스트가 `skills/<스킬>/tests/`에 있습니다. 실제 저장소가 필요한 테스트는
+`testkit/`의 Go 픽스처(sessiond)와 심은 결함 사례(`testkit/cases/`)를 씁니다.
