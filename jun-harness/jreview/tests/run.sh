@@ -38,7 +38,10 @@
 #          failed, no findings.json, time limit: reached. Logs under tests/runs/settings/<UTC time>/. Calls
 #          the model (costs money).
 #   rereview behaviour runs of --previous (jreview, jreview-find, jreview-verify linked):
-#          round 1 /jreview main on bug keeps the planted defect; round 2 /jreview main
+#          round 1 /jreview main on bug keeps the planted defect; /jreview-verify --run <a
+#          hand-made folder on bug> --previous <round 1>, with the planted defect again and a
+#          false claim: the planted finding still-present with its id, the repeat a
+#          duplicate-of it, the false claim unconfirmed; round 2 /jreview main
 #          --previous <round 1 folder> on bug-fixed: one recheck verifier per earlier finding
 #          (recheck.md, no earlier evidence), the planted finding resolved and not in
 #          findings.json, new findings only high, report.md with round: 2, previous: and the
@@ -56,7 +59,7 @@
 # Exit 0 when everything run passed, 1 when something failed, 2 for a usage error.
 set -euo pipefail
 
-usage() { sed -n '2,56p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,59p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 HERE="$(cd "$(dirname "$0")" && pwd -P)"
 SRC="$(dirname "$HERE")"
@@ -1146,6 +1149,131 @@ print("PASS: every earlier finding rechecked independently; report and findings 
 EOF
 }
 
+# Make a round-2 run folder by hand on the round-1 head: $1 = round 1 folder, prints the new
+# folder. Two candidates: the planted defect again (in other words) and a false claim.
+make_same_head_folder() {
+  local new="$REPO/.jreview/20000101T000000Z-samehead" line
+  line="$(git -C "$REPO" show bug:mathlib/stats.py | grep -n 'return ordered\[len(ordered) // 2\]' | cut -d: -f1)"
+  mkdir -p "$new/packet" || return 1
+  cp "$1/packet/meta.txt" "$1/packet/rules.md" "$new/packet/" || return 1
+  python3 - "$new/candidates.json" "$line" <<'EOF'
+import json, sys
+path, line = sys.argv[1], int(sys.argv[2])
+row = {"source": "test", "path": "mathlib/stats.py", "line": line, "order_severity": "high",
+       "evidence": "test row", "outcome": None}
+json.dump([dict(row, candidate="C1", claim="For a list with an even number of items, median "
+                "returns the higher of the two middle values instead of their mean."),
+           dict(row, candidate="C2", claim="median raises IndexError for a one-element list.")],
+          open(path, "w"), indent=2)
+EOF
+  echo "$new"
+}
+
+# Check round 2 on the unchanged round-1 head: $1 = label, $2 = run folder copy, $3 = round 1
+# folder. The planted finding comes back still-present with its id, severity, path and claim;
+# C1 (the planted defect again) is dropped:duplicate-of:<its id>; C2 (false) dropped:unconfirmed;
+# rechecked.json rows have exactly the keys of 3b and the earlier line; report lines.
+check_same_head() {
+  python3 - "$OUT/$1.jsonl" "$2" "$3" "$SRC/skills/jreview-verify" <<'EOF'
+import json, os, re, subprocess, sys
+log, run, r1, skill = sys.argv[1:5]
+fails = []
+def load(path):
+    try:
+        return json.load(open(path))
+    except (OSError, ValueError) as e:
+        fails.append("%s not readable: %s" % (path, e))
+        return None
+r1_findings = (load(os.path.join(r1, "findings.json")) or {}).get("findings", [])
+planted = [f for f in r1_findings if f.get("path") == "mathlib/stats.py"
+           and re.search(r"\beven\b|middle|average", f.get("claim", ""), re.I)]
+if len(planted) != 1:
+    fails.append("round 1 kept %d planted findings, not 1" % len(planted))
+    planted = [{"id": "F?"}]
+p = planted[0]
+rechecks = 0
+for raw in open(log):
+    try:
+        m = json.loads(raw)
+    except ValueError:
+        continue
+    if m.get("type") == "assistant" and not m.get("parent_tool_use_id"):
+        for c in m["message"].get("content", []):
+            if c.get("type") == "tool_use" and c["name"] == "Agent" and \
+                    re.search(r"Read the file \S+recheck\.md", c["input"].get("prompt", "")):
+                rechecks += 1
+print("    recheck verifiers: %d for %d earlier findings" % (rechecks, len(r1_findings)))
+if rechecks != len(r1_findings):
+    fails.append("%d recheck verifiers for %d earlier findings" % (rechecks, len(r1_findings)))
+
+keys = {"id", "path", "line", "severity", "claim", "outcome", "evidence", "new_line"}
+rows = load(os.path.join(run, "rechecked.json")) or []
+by_id = {r.get("id"): r for r in rows if isinstance(r, dict)}
+print("    rechecked: %s" % {k: r.get("outcome") for k, r in by_id.items()})
+for r in rows:
+    if not isinstance(r, dict) or set(r) != keys:
+        fails.append("rechecked.json row keys %r, not %r" % (
+            sorted(r) if isinstance(r, dict) else r, sorted(keys)))
+pr = by_id.get(p["id"], {})
+if pr.get("outcome") != "still-present":
+    fails.append("planted finding %s is %r, not still-present" % (p["id"], pr.get("outcome")))
+if pr and pr.get("line") != p.get("line"):
+    fails.append("rechecked.json line of %s is %r, not the earlier %r" % (
+        p["id"], pr.get("line"), p.get("line")))
+
+proc = subprocess.run([sys.executable, os.path.join(skill, "bin", "check_findings.py"),
+                       os.path.join(run, "findings.json")], stdout=subprocess.PIPE,
+                      stderr=subprocess.STDOUT, universal_newlines=True)
+print("    checker: " + proc.stdout.strip().replace("\n", "; "))
+if proc.returncode != 0:
+    fails.append("check_findings.py rejects findings.json")
+flist = (load(os.path.join(run, "findings.json")) or {}).get("findings", [])
+for f in flist:
+    print("    %s %s %s:%s %s" % (f.get("id"), f.get("severity"), f.get("path"), f.get("line"),
+                                f.get("claim")))
+kept = [f for f in flist if f.get("id") == p["id"]]
+if not kept:
+    fails.append("findings.json does not hold %s" % p["id"])
+elif any(kept[0].get(k) != p.get(k) for k in ("path", "severity", "claim")):
+    fails.append("%s changed: %r, was %r" % (p["id"], kept[0], p))
+extra = [f.get("id") for f in flist if f.get("id") not in {g["id"] for g in r1_findings}]
+if extra:
+    fails.append("new findings %s although both candidates must be dropped" % extra)
+
+outcomes = {r.get("candidate"): r.get("outcome")
+            for r in load(os.path.join(run, "candidates.json")) or []}
+print("    outcomes: %s" % outcomes)
+if outcomes.get("C1") != "dropped:duplicate-of:%s" % p["id"]:
+    fails.append("C1 (planted again) is %r, not dropped:duplicate-of:%s" % (
+        outcomes.get("C1"), p["id"]))
+if outcomes.get("C2") != "dropped:unconfirmed":
+    fails.append("C2 (false) is %r, not dropped:unconfirmed" % outcomes.get("C2"))
+
+try:
+    report = open(os.path.join(run, "report.md")).read().splitlines()
+except OSError:
+    report = []
+print("    report: %s" % " | ".join(report[:14]))
+if not report or report[0] not in ("status: complete", "status: incomplete"):
+    fails.append("report.md first line is %r" % (report[:1],))
+if "round: 2" not in report:
+    fails.append("report.md has no 'round: 2' line")
+head = [l[6:] for l in open(os.path.join(r1, "packet", "meta.txt")).read().splitlines()
+        if l.startswith("head: ")][0]
+if "previous head: %s (ancestor)" % head not in report:
+    fails.append("report.md has no 'previous head: %s (ancestor)' line" % head)
+section = report[report.index("## Previous findings") + 1:] if "## Previous findings" in report else []
+if not any(re.match(r"\W*%s\W+still-present\b" % re.escape(p["id"]), l) for l in section):
+    fails.append("## Previous findings has no line '%s still-present'" % p["id"])
+for f in fails:
+    print("FAIL: " + f)
+if fails:
+    sys.exit(1)
+print("PASS: %s still-present with its id; the planted defect again is a duplicate; the"
+      " false claim unconfirmed" % p["id"])
+EOF
+}
+
 # Check a verify session given a round-2 folder as --previous: $1 = label, $2 = its run folder.
 # No Agent call, the result says "2 rounds", nothing written in the run folder.
 check_refused() {
@@ -1181,7 +1309,7 @@ EOF
 
 run_rereview() {
   setup_scratch rereview jreview jreview-find jreview-verify || return 1
-  local r1 r2 hand rc=0
+  local r1 r2 hand same rc=0
   git -C "$REPO" checkout -q bug || return 1
   echo "== round 1: jreview on bug ($(git -C "$REPO" rev-parse HEAD))"
   claude_run round1 "/jreview main" || return 1
@@ -1189,6 +1317,15 @@ run_rereview() {
   r1="$FOLDER"
   cp -R "$r1" "$OUT/round1-run"
   check_verify round1 "$OUT/round1-run" bug "" jreview "$r1" || return 1
+
+  echo "== jreview-verify --previous <round 1> on the same head (bug)"
+  if same="$(make_same_head_folder "$r1")" &&
+    claude_run samehead "/jreview-verify --run $same --previous $r1"; then
+    cp -R "$same" "$OUT/samehead-run"
+    check_same_head samehead "$OUT/samehead-run" "$r1" || rc=1
+  else
+    echo "FAIL: no same-head round 2 (no hand-made folder, or the call failed)"; rc=1
+  fi
 
   git -C "$REPO" checkout -q bug-fixed || return 1
   echo "== round 2: jreview --previous on bug-fixed ($(git -C "$REPO" rev-parse HEAD))"
