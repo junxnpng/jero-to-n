@@ -18,6 +18,8 @@ commit_all() { gitc "$W" add -A; gitc "$W" commit -q -m "${1:-step}"; }
 tree_b() { python3 "$W/tools/treehash.py" tree --repo "$W" "$1"; }
 field() { sed -n "s/^$2: //p" "$W/upstream/$1.md"; }
 bases_of() { grep "^$1  " "$W/upstream/BASES" | awk '{print $2}'; }
+# Offers already in this repository's upstream/ are copied too; the counts below add to them.
+pre="$(find "$W/upstream/harness" "$W/upstream/skill" -maxdepth 1 -name '*.md' 2>/dev/null | wc -l | tr -d ' ')"
 
 n="usage: no feature is a usage error (exit 2)"
 run "${O[@]}"
@@ -57,7 +59,7 @@ commit_all "tdd change"
 
 n="--check passes with a written note"
 run "${O[@]}" --check
-if [ "$RC" -eq 0 ] && has "ok (1 offered)"; then ok "$n"; else no "$n"; fi
+if [ "$RC" -eq 0 ] && has "ok ($((pre + 1)) offered)"; then ok "$n"; else no "$n"; fi
 
 n="--check fails after the source changes"
 echo "later" >> skill/tdd/SKILL.md
