@@ -102,8 +102,9 @@ def go_test(module_dir, packages, log, *, tmpdir, count=1, run_regex=None, timeo
         argv.append(f"-run={run_regex}")
     argv += packages
     # GOTOOLCHAIN=local: never download another Go. GOFLAGS and GOWORK of the caller would
-    # change what runs (-run, -tags, another workspace), so they are left out.
-    env = {k: v for k, v in os.environ.items() if k not in ("GOFLAGS", "GOWORK")}
+    # change what runs (-run, -tags, another workspace), so they are left out; so are the
+    # GIT_ variables a git hook sets, which would point git in a test at the caller's repo.
+    env = {k: v for k, v in os.environ.items() if k not in ("GOFLAGS", "GOWORK") and not k.startswith("GIT_")}
     env.update(GOTOOLCHAIN="local", TMPDIR=tmpdir)
     try:
         proc = subprocess.Popen(argv, cwd=module_dir, env=env, stdout=subprocess.PIPE,

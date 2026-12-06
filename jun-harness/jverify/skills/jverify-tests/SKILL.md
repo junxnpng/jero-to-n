@@ -49,7 +49,7 @@ and its output is in `test.log` next to it.
 
 The same package folders run on both sides, where they exist. Test ids are
 `<folder>:<Test>`, so a package that moves to another module is still compared. The
-caller's `GOFLAGS` and `GOWORK` are not passed on.
+caller's `GOFLAGS`, `GOWORK` and `GIT_` variables (a git hook sets `GIT_DIR`) are not passed on.
 
 ## Checks
 
