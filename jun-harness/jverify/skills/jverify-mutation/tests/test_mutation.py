@@ -84,6 +84,27 @@ MASK = "\n// Mask keeps the two low bits of n.\nfunc Mask(n int) int {\n\treturn
 MASK_TEST = ("\nfunc TestMask(t *testing.T) {\n\tif Mask(5) != 1 || Mask(7) != 3 {\n"
              "\t\tt.Fatal(\"wrong mask\")\n\t}\n}\n")
 
+# Calls Name and asserts nothing: its only mutant, s - "!", does not compile.
+NAME = '\n// Name marks s.\nfunc Name(s string) string {\n\treturn s + "!"\n}\n'
+NAME_TEST = '\nfunc TestName(t *testing.T) {\n\t_ = Name("a")\n}\n'
+NOW = "\tnow := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)\n"
+GO_HEAD = ('package audit\n\nimport (\n\t"os"\n\t"strings"\n\t"testing"\n\t"time"\n\n'
+           '\t"example.test/sessiond/internal/auth"\n)\n\nvar _, _, _ = os.Stat, strings.TrimSpace, auth.NewToken\n')
+# Reads what Recordable returns for a valid token from test data.
+GOLDEN_TEST = GO_HEAD + ('\nfunc TestGolden(t *testing.T) {\n' + NOW +
+    '\twant, _ := os.ReadFile("testdata/want.txt")\n'
+    '\tgot := Recordable(auth.NewToken("bob", now.Add(time.Minute)), now)\n'
+    '\tif strings.TrimSpace(string(want)) != map[bool]string{true: "true", false: "false"}[got] {\n'
+    '\t\tt.Fatal("not as in testdata")\n\t}\n}\n')
+# Fails once on the head, then passes in the same folder: it leaves a file behind.
+MARKER_TEST = GO_HEAD + ('\nfunc TestMarker(t *testing.T) {\n' + NOW +
+    '\tif Recordable(auth.NewToken("bob", now.Add(time.Minute)), now) {\n\t\treturn\n\t}\n'
+    '\tif _, err := os.Stat("seen"); err == nil {\n\t\treturn\n\t}\n'
+    '\t_ = os.WriteFile("seen", nil, 0o644)\n\tt.Fatal("changed")\n}\n')
+ENV_TEST = ('package audit\n\nimport (\n\t"os"\n\t"testing"\n)\n\nfunc TestNoGitDir(t *testing.T) {\n'
+            '\tif os.Getenv("GIT_DIR") != "" || os.Getenv("GIT_INDEX_FILE") != "" {\n\t\tt.Fatal("git of the caller")\n\t}\n}\n')
+BOUNDARY_TEST = "\nfunc TestWeightBoundary(t *testing.T) {\n\tif Weight(10) != 10 || Weight(11) != 10 {\n\t\tt.Fatal(\"w\")\n\t}\n}\n"
+
 
 def run(repo, *extra):
     out = io.StringIO()
@@ -258,6 +279,72 @@ class Real(unittest.TestCase):
         self.assertEqual(self.repo.git("for-each-ref"), refs)
         self.assertEqual(self.repo.git("status", "--porcelain"), "")
 
+    def test_a_mutant_that_does_not_build_is_not_counted_as_caught(self):
+        self.repo.change({AUDIT: self.audit() + NAME, AUDIT_TEST: self.audit_test() + NAME_TEST})
+        code, result, _ = run(self.repo)
+        head = result["mutants"]["head"]
+        self.assertEqual((head["killed"], head.get("kill_ratio")), (0, None), result["checks"])
+        self.assertTrue(any("no mutant a test" in p["why"] for p in people(result, "M-1")), result["needs_person"])
+
+    def test_git_variables_of_a_hook_do_not_reach_the_users_repository(self):
+        parent = self.on_base({"internal/audit/env_test.go": ENV_TEST})
+        self.addCleanup(self.restore_base)
+        self.repo.change({AUDIT: self.green(), "internal/audit/env_test.go": ENV_TEST + "\n// again\n"}, parent=parent)
+        git_dir = self.repo.git("rev-parse", "--absolute-git-dir").strip()
+        refs, log = self.repo.git("for-each-ref"), self.repo.git("log", "--all", "--format=%H")
+        index = Path(git_dir, "index").read_bytes()
+        saved = {k: os.environ.get(k) for k in ("GIT_DIR", "GIT_INDEX_FILE")}
+        os.environ.update(GIT_DIR=git_dir, GIT_INDEX_FILE=os.path.join(git_dir, "index"))
+        try:
+            code, result, _ = run(self.repo)
+        finally:
+            for k, v in saved.items():
+                os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+        self.assertEqual((self.repo.git("for-each-ref"), self.repo.git("log", "--all", "--format=%H")), (refs, log))
+        self.assertEqual(Path(git_dir, "index").read_bytes(), index)
+        self.assertEqual(people(result, "M-0"), [])
+        self.assertEqual(status(result, "M-1"), "pass", result["checks"])
+
+    def test_changed_test_data_is_the_base_s_in_m0(self):
+        parent = self.on_base({"internal/audit/golden_test.go": GOLDEN_TEST,
+                               "internal/audit/testdata/want.txt": "true\n"})
+        self.addCleanup(self.restore_base)
+        self.repo.change({AUDIT: self.audit().replace("== nil", "!= nil"),
+                          "internal/audit/testdata/want.txt": "false\n"}, parent=parent)
+        code, result, _ = run(self.repo)
+        m0 = next(c for c in result["checks"] if c["id"] == "M-0")
+        self.assertEqual(m0["status"], "fail", result["checks"])
+        self.assertIn("internal/audit:TestGolden", m0["evidence"])
+
+    def test_a_new_test_method_goes_to_a_person(self):
+        method = "\ntype suite struct{}\n\nfunc (suite) TestFix(t *testing.T) {}\n"
+        self.repo.change({AUDIT: self.green(), AUDIT_TEST: self.audit_test() + method})
+        code, result, _ = run(self.repo)
+        self.assertTrue(any("TestFix" in p["evidence"] for p in people(result, "M-2")), result["checks"])
+
+    def test_a_new_test_of_old_behaviour_is_not_counted_for_another_test_s_kills(self):
+        parent = self.on_base({AUDIT: self.audit() + WEIGHT, AUDIT_TEST: self.audit_test() + WEIGHT_TEST})
+        self.addCleanup(self.restore_base)
+        again = WEIGHT.replace("if n > 10 {", "if n >= 11 {")
+        self.repo.change({AUDIT: self.audit() + again, AUDIT_TEST: self.audit_test() + WEIGHT_TEST +
+                          BOUNDARY_TEST + CURRENT_BEHAVIOUR_TEST}, parent=parent)
+        code, result, _ = run(self.repo)
+        rows = {r["test"]: r["counts"] for r in result["new_tests"]}
+        self.assertEqual(rows, {"internal/audit:TestWeightBoundary": "bundle",
+                                "internal/audit:TestRecordableAgain": "not-counted"}, result["checks"])
+        self.assertEqual((code, status(result, "M-2")), (1, "fail"))
+
+    def test_a_test_that_fails_once_and_leaves_a_file_is_not_unstable(self):
+        parent = self.on_base({"internal/audit/marker_test.go": MARKER_TEST})
+        self.addCleanup(self.restore_base)
+        self.repo.change({AUDIT: self.audit().replace("== nil", "!= nil"),
+                          "internal/audit/marker_test.go": MARKER_TEST + "\n// again\n"}, parent=parent)
+        code, result, _ = run(self.repo)
+        m0 = next(c for c in result["checks"] if c["id"] == "M-0")
+        self.assertEqual(m0["status"], "fail", result["checks"])
+        self.assertIn("internal/audit:TestMarker", m0["evidence"])
+        self.assertEqual(people(result, "M-0"), [])
+
     def on_base(self, files):
         parent = self.repo.change(files)
         self.repo.git("push", "-q", "-f", "origin", "HEAD:main")
@@ -292,6 +379,17 @@ class Parts(unittest.TestCase):
             with self.assertRaises(mutation.TreeError):
                 mutants.put(root, "x_test.go", b"package x\n")
             self.assertTrue(os.path.islink(os.path.join(root, "x_test.go")))
+
+    def test_put_and_read_refuse_a_folder_that_is_a_link(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as outside:
+            Path(outside, "x_test.go").write_text("package x\n")
+            os.symlink(outside, os.path.join(root, "a"))
+            with self.assertRaises(mutation.TreeError):
+                mutants.put(root, "a/b/x_test.go", b"package x\n")
+            self.assertEqual(os.listdir(outside), ["x_test.go"])
+            self.assertIsNone(mutants.read(root, "a/x_test.go"))
+            self.assertEqual(mutants.listdir(root, "a"), [])
 
 
 if __name__ == "__main__":

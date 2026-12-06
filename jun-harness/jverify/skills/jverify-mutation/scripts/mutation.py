@@ -19,14 +19,13 @@ Checks:
   M-4  a mutant the base's tests kill on the head's code that the head's tests do not
                                                                                   -> fail
   M-2  a new test passes on the base's code, so it cannot catch the change        -> fail
-       unless the head's tests kill a mutant the base's tests did not            -> person
-       it does not build or run on the base's code                                -> person
+       unless, run alone, it kills a mutant the base's tests did not             -> person
+       it does not build or run on the base's code, or is a method               -> person
 gremlins gives no report when a test fails before mutating: M-1 and M-4 are then unknown.
 """
 import argparse
 import json
 import os
-import re
 import shutil
 import stat
 import sys
@@ -38,14 +37,15 @@ from gotest import GoMissing, go_test, run_regex, top
 from tree import Tree, TreeError, in_scope, owner
 
 SKILL = "jverify-mutation"
-TEST_FUNC = re.compile(r"^func\s+((?:Test|Fuzz)\w*)\s*\(", re.M)
 MAX_RERUN = 20
 MAX_NEW_TESTS = 30
+MAX_ALONE = 5                                 # new tests mutated alone, for M-2
 SHOWN = 30
 
 
 def is_test(path):
-    return path.endswith("_test.go")
+    """A test file, or test data: a file under a testdata folder."""
+    return path.endswith("_test.go") or "testdata" in path.split("/")[:-1]
 
 
 def check(cid, status, why, evidence=()):
@@ -100,8 +100,9 @@ def by_folder(test_ids):
 
 # --- the checks ---------------------------------------------------------------------
 
-def m0(mix, base, folders, log, opts, people):
-    """M-0 on "head code + base tests"; base holds the base's code and tests."""
+def m0(mix, base, folders, log, opts, people, fresh):
+    """M-0 on "head code + base tests"; base holds the base's code and tests. fresh() writes
+    "head code + base tests" again, so files a run leaves behind do not change a rerun."""
     run = go_run(mix, folders, log, opts)
     if run["errors"]:
         return check("M-0", "unknown", "go test did not run on the head's code with the base's tests",
@@ -116,9 +117,10 @@ def m0(mix, base, folders, log, opts, people):
             people.append(person("M-0", folder, "the base's tests do not build on the base either"))
         else:
             found.append(f"{folder}: the base's tests do not build on the head's code")
-    again = go_run(mix, folders, log, opts, by_folder(failing[:MAX_RERUN]), count=2)["counts"]
+    again = [go_run(fresh(), folders, log, opts, by_folder(failing[:MAX_RERUN]))["counts"]
+             for _ in range(2 if failing else 0)]        # each in a tree of its own
     for tid in failing:
-        runs, failed = again.get(tid, (0, 0))
+        runs, failed = (sum(c.get(tid, (0, 0))[i] for c in again) for i in (0, 1))
         if on_base["results"].get(tid) == "fail":
             people.append(person("M-0", tid, "fails on the base too"))
         elif runs and failed < runs:
@@ -130,17 +132,18 @@ def m0(mix, base, folders, log, opts, people):
     return check("M-0", "pass", "no failure that the base does not have too")
 
 
-def mutate(tree, before, modules, log, opts, every):
-    """[mutant] of gremlins on the changed lines of tree, or None."""
-    sha = mutants.make_repo(tree.root, before)
+def mutate(tree, before, modules, log, opts, every, tests=None):
+    """[mutant] of gremlins on the changed lines of tree, or None; tests: a -run pattern."""
+    if not hasattr(tree, "sha"):
+        tree.sha = mutants.make_repo(tree.root, before)
     found = []
     for mod in sorted(modules):
+        kw = dict(tmpdir=tree.tmp, wall_s=opts.mutation_timeout, every=every,
+                  prefix="" if mod == "." else mod, tests=tests)
         out = os.path.join(tree.tmp, "gremlins.json")
-        got = mutants.run(os.path.join(tree.root, mod), sha, out, log, tmpdir=tree.tmp,
-                          wall_s=opts.mutation_timeout, every=every, prefix="" if mod == "." else mod)
+        got = mutants.run(os.path.join(tree.root, mod), tree.sha, out, log, **kw)
         if got is None:
-            got = mutants.run(os.path.join(tree.root, mod), sha, out, log, tmpdir=tree.tmp,
-                              wall_s=opts.mutation_timeout, every=every, prefix="" if mod == "." else mod)
+            got = mutants.run(os.path.join(tree.root, mod), tree.sha, out, log, **kw)
         if got is None:
             return None
         found += got
@@ -154,10 +157,11 @@ def m1(head, opts, people):
         if m["status"] in ("lived", "not-covered"):
             why = "no test catches this change of the code" if m["status"] == "lived" else "no test runs this line"
             people.append(person("M-1", mutants.key(m), why))
-    if not caught + lived:
-        if not head:
-            people.append(person("M-1", "-", "no mutant on the changed lines: whether the tests can fail is not shown"))
-        return check("M-1", "pass", f"no mutant a test reaches ({n['not-covered']} not covered)"), n
+    if not caught + lived:          # none, or only mutants that do not build or no test runs
+        people.append(person("M-1", "-", "no mutant a test can catch on the changed lines: whether "
+                             "the tests can fail is not shown"))
+        return check("M-1", "pass", f"no mutant a test reaches ({n['not-covered']} not covered, "
+                     f"{sum(m['status'] == 'not-viable' for m in head)} do not build)"), n
     ratio = caught / (caught + lived)
     n["kill_ratio"] = round(ratio, 4)
     why = f"the tests catch {caught} of {caught + lived} mutants ({ratio:.0%}; minimum {opts.min_kill:.0%})"
@@ -165,27 +169,8 @@ def m1(head, opts, people):
     return check("M-1", "fail" if ratio < opts.min_kill else "pass", why, lived_keys if ratio < opts.min_kill else []), n
 
 
-def new_tests(changes, base):
-    """{folder:Test: path} of the top-level tests the head's changed test files add."""
-    out = {}
-    for f in changes:
-        if not is_test(f.path) or f.status == "deleted" or f.after is None:
-            continue
-        folder = os.path.dirname(f.path) or "."
-        path = os.path.join(base.root, *folder.split("/")) if folder != "." else base.root
-        old = set()
-        if os.path.isdir(path):
-            for name in os.listdir(path):
-                text = mutants.read(base.root, f"{folder}/{name}" if folder != "." else name)
-                if is_test(name) and text is not None:
-                    old.update(TEST_FUNC.findall(text.decode("utf-8", "replace")))
-        for name in TEST_FUNC.findall(f.after):
-            if name not in old:
-                out[f"{folder}:{name}"] = f.path
-    return out
-
-
-def m2(found, rev, log, opts, newly, people, notes):
+def m2(found, rev, log, opts, alone, people, notes):
+    """alone(tid): whether tid, run alone, kills a mutant the base's tests do not (None: not known)."""
     shown = sorted(found)[:MAX_NEW_TESTS]
     if len(found) > len(shown):
         notes.append(f"{len(found) - len(shown)} more new tests were not run on the base's code")
@@ -199,15 +184,17 @@ def m2(found, rev, log, opts, newly, people, notes):
         folder = tid.partition(":")[0]
         r = run["results"].get(tid)
         revert = "killed" if r == "fail" else "survived" if r == "pass" else "undecided"
-        counts = "fails-on-base" if revert == "killed" else "bundle" if newly else \
-            "undecided" if revert == "undecided" else "not-counted"
+        kills = alone(tid) if revert == "survived" else None
+        counts = "fails-on-base" if revert == "killed" else "undecided" if revert == "undecided" or \
+            kills is None else "bundle" if kills else "not-counted"
         rows.append({"test": tid, "file": found[tid], "revert": revert, "counts": counts,
                      "built": folder not in run["build_failed"]})
         if counts == "not-counted":
             bad.append(tid)
         elif counts != "fails-on-base":
-            why = "passes on the base's code; the head's tests kill new mutants" if counts == "bundle" \
-                else "does not build or run on the base's code (a new name?)"
+            why = "passes on the base's code; alone it kills new mutants" if counts == "bundle" else \
+                "passes on the base's code; not mutated alone" if revert == "survived" else \
+                "does not build or run on the base's code (a new name?)"
             people.append(person("M-2", tid, why))
     if bad:
         return check("M-2", "fail", f"new tests that pass on the base's code ({len(bad)})", bad), rows
@@ -251,17 +238,21 @@ def run(repo, base_ref, head_ref, opts, folder):
         checks = result["checks"]
         mix = old = None
         if tests:
-            mix, old = tree(head), tree(base)
+            old = tree(base)
             folders |= {owner(f.path, old) for f in code + tests} - {None}
-            for f in tests:
-                mutants.put(mix.root, f.path, side["base"](f))
-            checks.append(m0(mix, old, folders, log, opts, people))
+            def with_base_tests():
+                t = tree(head)
+                for f in tests:
+                    mutants.put(t.root, f.path, side["base"](f))
+                return t
+            mix = with_base_tests()
+            checks.append(m0(mix, old, folders, log, opts, people, with_base_tests))
         else:
             checks.append(check("M-0", "pass", "no test file changed: the head's tests are the base's"))
-        found = new_tests(tests, old) if old else {}
+        found, methods = mutants.new_tests(tests, old.root) if old else ({}, [])
         for f in tests:                       # the base's code with the head's tests, for M-2
             mutants.put(old.root, f.path, side["head"](f))
-        newly = []
+        newly, before, modules, every = [], {}, set(), False
         if not code:
             checks.append(check("M-1", "pass", "no Go code changed; nothing to mutate"))
         elif checks[0]["status"] == "fail":
@@ -271,7 +262,6 @@ def run(repo, base_ref, head_ref, opts, folder):
         else:
             before = {f.path: side["base"](f) for f in code}
             modules = {head_tree.module_of(os.path.dirname(f.path) or ".") for f in code} - {None}
-            every = False
             got = mutate(head_tree, before, modules, log, opts, every)
             if got == []:                      # none with the default mutators: ask every one
                 every = True
@@ -297,12 +287,23 @@ def run(repo, base_ref, head_ref, opts, folder):
             checks.append(check("M-4", "pass", "no test file changed: the head's tests are the base's")
                           if not tests else check("M-4", "pass", "no Go code changed; nothing to mutate")
                           if not code else check("M-4", "unknown", "not run: see M-1"))
+        people += [person("M-2", m, "a new test method: not run on the base's code") for m in methods]
+        tried = []
+
+        def alone(tid):                       # None: not known
+            if "newly_killed" not in result["mutants"] or newly and len(tried) >= MAX_ALONE:
+                return None
+            if not newly:
+                return False
+            tried.append(tid)
+            got = mutate(head_tree, before, modules, log, opts, every, run_regex([tid.partition(":")[2]]))
+            return None if got is None else bool(mutants.killed(got) & set(newly))
         if not code:
             checks.append(check("M-2", "pass", "no Go code changed: a new test cannot fail on the base's code"))
         elif not found:
-            checks.append(check("M-2", "pass", "no new test"))
+            checks.append(check("M-2", "pass", "no new test" + (" function" if methods else "")))
         else:
-            c, result["new_tests"] = m2(found, old, log, opts, newly, people, notes)
+            c, result["new_tests"] = m2(found, old, log, opts, alone, people, notes)
             checks.append(c)
         statuses = {c["status"] for c in checks}
         result["status"] = "fail" if "fail" in statuses else "unknown" if "unknown" in statuses else "pass"

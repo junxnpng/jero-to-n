@@ -41,16 +41,18 @@ output is in `mutation.log` next to it.
 
 | id | fails when |
 |---|---|
-| `M-0` | a test of the base fails on every run on the head's code (the base's tests with the head's code) and passes on the base, or the base's tests no longer build on the head's code |
-| `M-1` | of the mutants a test reaches on the changed lines, the head's tests catch fewer than `--min-kill` |
+| `M-0` | a test of the base fails on every run on the head's code (the base's tests and test data with the head's code; each rerun in a fresh tree) and passes on the base, or the base's tests no longer build on the head's code |
+| `M-1` | of the mutants a test reaches on the changed lines, the head's tests catch fewer than `--min-kill`; a mutant that does not build is not caught |
 | `M-4` | a mutant the base's tests catch on the head's code is not caught by the head's tests: an existing test was weakened |
 | `M-2` | a new test passes on the base's code too, so it cannot show the change works |
 
 To person (`needs_person`), not failed:
 
-- every mutant that lives or that no test reaches, and a change with no mutant at all;
+- every mutant that lives or that no test reaches, and a change with no mutant a test
+  can catch;
 - a new test that does not build or run on the base's code (it uses a new name), or that
-  passes there while the head's tests catch mutants the base's did not;
+  passes there but, mutated alone, catches mutants the base's tests did not (at most 5
+  are mutated alone; the rest go to a person too); a new test method (a suite's);
 - an M-0 failure the base has too, or an unstable one.
 
 M-0 and M-4 run only when a test file changed; M-1 and M-4 only when Go code changed;
@@ -84,7 +86,10 @@ settle it.
 - **Modules:** gremlins runs per module that holds changed code; tested on repositories
   with one module.
 - **New tests:** at most 30 are run on the base's code; top-level `Test` and `Fuzz`
-  functions only.
+  functions only. New subtests and table rows in an existing test are not checked.
+- **Test files:** `_test.go` files and files under `testdata/`; a helper outside those is
+  code, mutated like the rest.
 - **Time:** gremlins runs the tests once per mutant, twice when a test file changed.
 - **Environment and what is written out:** as in jverify-tests (`GOFLAGS`, `GOWORK` not
-  passed on, `GOTOOLCHAIN=local`, no submodules).
+  passed on, `GOTOOLCHAIN=local`, no submodules). No `GIT_` variable of the caller (a git
+  hook sets `GIT_DIR`, `GIT_INDEX_FILE`) reaches git or the tests.
