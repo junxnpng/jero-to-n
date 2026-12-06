@@ -10,7 +10,7 @@ Write only in the run folder, `.jreview/worktrees/`; never edit the code under r
 never block. `<skill>` is the folder of this file; read nothing else outside the run folder,
 `<repo>` and the `--settings` file.
 
-## 1. Run folder (writes nothing; a stop here leaves no file)
+## 1. Run folder (a stop in 1.1 or 1.2 leaves no file)
 
 1. `--run <folder>` is required; without it say "jreview-verify needs --run <run folder>" and
    stop. `--settings <file>`: `<set>` = the output of `python3 <skill>/bin/read_settings.py
@@ -24,11 +24,12 @@ never block. `<skill>` is the folder of this file; read nothing else outside the
    `status: failed (not finished)` ("already verified"); it has
    no `candidates.json` (also print `find-status.txt` if there); `candidates.json` is not a
    JSON list, or a row lacks `candidate`, `path`, `line` or `claim`. Never guess a folder.
-3. An unfinished earlier verify (that first line): remove its worktrees
+3. Only after an unfinished earlier verify (that first line): remove its worktrees
    `<repo>/.jreview/worktrees/<run name>-*`, then `verifiers/`, `findings.json`,
-   `findings.invalid.json`, `dropped.json`, and start again. Write `<run>/report.md` as the one
-   line `status: failed (not finished)` (step 6 replaces it) and make `<run>/verifiers/`. In
-   `packet/settings.txt` replace the line starting `verify:` with `<set>`, or add it.
+   `findings.invalid.json`, `dropped.json`.
+4. Always: write `<run>/report.md` as the one line `status: failed (not finished)` (step 6
+   replaces it); make `<run>/verifiers/`; in `packet/settings.txt` replace the line starting
+   `verify:` with `<set>`, or add it.
 
 ## 2. Order and limit (every row gets an `outcome` by step 5)
 
@@ -40,7 +41,7 @@ never block. `<skill>` is the folder of this file; read nothing else outside the
 ## 3. Verify (at most 5 at a time; wait for each batch before the next)
 
 Before each batch: `--deadline` given and `date +%s` past it: start no more; every candidate
-not yet sent gets `dropped:not-verified` (status `incomplete`, time limit reached).
+not yet sent gets `dropped:not-verified` (time limit reached; status by 5.1 and step 6).
 
 For each candidate to verify, `<id>` its `candidate`:
 
@@ -69,8 +70,9 @@ Keep at most 3 `low`, lowest ids first; the others get `dropped:over-low-cap`.
 
 ## 5. Write (in this order)
 
-1. If candidates were sent to verifiers and every one failed, write no `findings.json`;
-   status `failed`; go to 5.3. Else `findings.json`: `{"schema": 1, "reviewer": {"label": "jreview"}, "findings": [...]}`, kept
+1. If candidates were left to verify after step 2 but no verifier reply was usable (every one
+   failed, or the time limit came before the first batch), write no `findings.json`; status
+   `failed`; go to 5.3. Else `findings.json`: `{"schema": 1, "reviewer": {"label": "jreview"}, "findings": [...]}`, kept
    findings as `F1`, `F2`, ... (high, then medium, then low, then candidate id), each with
    exactly `id`, `path`, `line`, `severity`, `claim`, `repro: null`.
 2. Run `python3 <skill>/bin/check_findings.py <run>/findings.json`. Non-zero exit: fix the
@@ -86,7 +88,8 @@ Keep at most 3 `low`, lowest ids first; the others get `dropped:over-low-cap`.
 Replace `report.md`. First lines, one each: `status: complete | incomplete | failed`,
 `head: <head>`, `base: <base> @ <merge base>`, `candidates: <N>`, `verified: <N>`,
 `not verified: <N>`, `verifiers failed: <N>`, `checker: <its last line>`, `model: <the lines
-of packet/settings.txt joined by "; ">`, `time limit: none | not reached | reached`. Then
+of packet/settings.txt joined by "; ">`, `time limit: none | not reached | reached` (`none`:
+no `--deadline`; `reached`: a candidate was not sent because of it; else `not reached`). Then
 `## Findings`: per finding by severity: id, severity, `path:line`, claim, the verifier's
 evidence, candidate id and source; or `none` (`complete`), or `none confirmed (<N> not
 checked)` otherwise. Then `## Dropped`: one line per row,
@@ -96,3 +99,5 @@ dropped as duplicate or low cap, no verifier failed, the checker accepted the fi
 Before ending, remove every worktree `<repo>/.jreview/worktrees/<run name>-*` still there.
 Print the status line, the counts by severity, each finding as `<id> <severity>
 <path>:<line> <claim>` or "no findings", and the paths of `findings.json` and `report.md`.
+Time limit reached: also print "time limit reached: <N> not verified; this run folder cannot be
+verified again: start a new run, or run the stages by hand without --deadline".

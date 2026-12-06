@@ -12,7 +12,7 @@ the run folder, `<repo>` and the `--settings` file.
 
 ## 1. Arguments
 
-- base branch: the first word that is not an option (default `main`);
+- base branch: the first word that is neither an option nor an option's value (default `main`);
 - `--run <folder>`: add to that run folder instead of making a new one;
 - `--settings <file>`: `<set>` = the output of `python3 <skill>/bin/read_settings.py <file>
   find`; it exits non-zero: print its output and stop (nothing written). No `--settings`:
