@@ -8,12 +8,16 @@ description: Lists suspected behaviour and security defects that the current bra
 Run the steps in order. One subagent reads the code; you do not review code yourself. Write
 only in the run folder, `.jreview/worktrees/` and `info/exclude`; never edit the code under
 review. Report; never block. `<skill>` is the folder of this file; read nothing else outside
-the run folder and `<repo>`.
+the run folder, `<repo>` and the `--settings` file.
 
 ## 1. Arguments
 
 - base branch: the first word that is not an option (default `main`);
-- `--run <folder>`: add to that run folder instead of making a new one.
+- `--run <folder>`: add to that run folder instead of making a new one;
+- `--settings <file>`: `<set>` = the output of `python3 <skill>/bin/read_settings.py <file>
+  find`; it exits non-zero: print its output and stop (nothing written). No `--settings`:
+  `<set>` = `find: model session, effort session`;
+- `--deadline <unix seconds>` (set by `jreview`): start no subagent after it.
 
 ## 2. Fix the change (writes nothing; a stop here leaves no file, except as said in 2.5)
 
@@ -37,12 +41,14 @@ the run folder and `<repo>`.
 2. If missing: `packet/diff.patch` = `git diff <mb> <head>`; `packet/rules.md` =
    `git show <base>:REVIEW.md`, or when that fails the "Default rules" below (never the
    working tree's `REVIEW.md`). No commit messages, `git log` output or agent reports.
+3. In `packet/settings.txt` replace the line starting `find:` with `<set>`, or add it.
 
 ## 4. Find
 
-1. `git worktree add --detach <repo>/.jreview/worktrees/<run name>-find <head>` (fails: 4.4).
-2. Start one general-purpose subagent (no model or effort given: it runs on the session's;
-   not in the background: wait for its reply).
+1. `--deadline` given and `date +%s` past it: find failed: `time limit`; go to step 6.
+   `git worktree add --detach <repo>/.jreview/worktrees/<run name>-find <head>` (fails: 4.4).
+2. Start one general-purpose subagent with `model` and `effort` as in `<set>` (leave out a
+   value that is `session` or `default`); not in the background: wait for its reply.
    Its prompt is exactly this, with the three values filled in and nothing added:
    `Read the file <skill>/find.md from its first line to its last and follow it.`, then
    `repository: <worktree>`, then `rules:` and the contents of `packet/rules.md` in a fenced
