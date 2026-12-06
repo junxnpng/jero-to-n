@@ -57,6 +57,7 @@ As in `jreview-find`, so either skill can start a run folder and the other add t
    criteria as `<n>. <text>` lines). Never commit messages, `git log` output or agent reports.
    Run `python3 <skill>/bin/read_settings.py --record <run> <the --settings file, or ->
    intent` (it writes the `intent:` line of `packet/settings.txt`); never edit that file yourself.
+   Non-zero exit: intent failed: its output; go to step 5.
 
 ## 3. Check
 

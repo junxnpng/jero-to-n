@@ -242,3 +242,13 @@ and `printf '.jreview/\n' >> .git/info/exclude`; clean `grep -qx ... || echo ...
 main:REVIEW.md > packet/rules.md`. On clean `.jreview/` was not added to `info/exclude`
 (the session said so). The sentence does not name `>`/`>>` redirection; the pending
 permission change (auto mode) is the fix meant for these, so they were left.
+
+## Re-review (verdict pass) and last fixes
+
+The re-review found 0 open High. The auto-mode change was then applied by the main session on
+the user's explicit instruction (commit b67eaea), not by the denied fixer; with it,
+`run.sh jreview` passed on `bug` and `clean` with 0 permission denials ($0.59). Fixed after the
+re-review: N1 (`jreview` takes the deadline from one `python3` call instead of adding 600 by
+hand; one of 22 hand-computed deadlines was wrong), N3 (more recursive `rm` spellings refused),
+N5 (a non-zero `--record` exit fails find or intent). Left: N2 (`settings` and `intent` modes
+not rerun on the final text), N4, N6, N7, M6, L3 (SKILL.md lengths), L4 resolved by N1.

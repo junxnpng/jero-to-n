@@ -8,14 +8,15 @@ description: Reviews the current branch against a base branch in one call - runs
 You only order other skills; their own `SKILL.md` says what each does. Never do their steps
 yourself, never review code, write no file of your own. Needs the skills `jreview-find` and
 `jreview-verify` installed beside this one, and `jreview-intent` when intent or criteria are
-given. Run each shell command alone, without `;`, `&&`, `$(...)` or here-documents: take the
-time from one plain `date +%s` call.
+given. Run each shell command alone, without `;`, `&&`, `$(...)` or here-documents. Take the
+deadline from one call: `python3 -c 'import time; print(int(time.time()) + 600)'`.
 
 1. Arguments: base branch = the first word that is not an option or its value (default
    `main`); `--settings <file>` (model and effort of the subagents). Text after
    `intent:` or `criteria:` is the intent and the acceptance criteria (text or file paths),
-   passed on unchanged in step 4. `<opts>` = `--deadline <date +%s now, plus 600>` (the time
-   limit of the whole run, fixed), then `--settings <file as an absolute path>` when given.
+   passed on unchanged in step 4. `<opts>` = `--deadline <the number that call printed>` (the time
+   limit of the whole run, fixed; never compute it yourself), then `--settings <file as an
+   absolute path>` when given.
 2. Call the Skill tool with skill `jreview-find` and args `<base> <opts>`. Follow its steps to
    the end of its message, then come back here. If the Skill tool has no such skill, say
    "jreview needs jreview-find and jreview-verify: install.sh --apply jreview-find
