@@ -21,24 +21,30 @@ so far:
 |---|---|
 | `skills/jreview-find/` | `/jreview-find [base] [--run <folder>]`: lists suspected defects the branch adds, unverified, in `candidates.json` |
 | `skills/jreview-verify/` | `/jreview-verify --run <folder>`: checks each candidate with an independent verifier (claim, rules and the code only), writes `findings.json` (checked by its `bin/check_findings.py`), `dropped.json` and `report.md` |
+| `skills/jreview/` | `/jreview [base]`: the one command. Runs `jreview-find`, then `jreview-verify` on the run folder find made, through the Skill tool in the same session, and prints the report's first lines and the paths of `findings.json` and `report.md` |
 
-A complete review is two calls: `/jreview-find main`, then `/jreview-verify --run <the run
-folder it printed>`.
+A complete review is one call, `/jreview main`, or the same in two calls: `/jreview-find
+main`, then `/jreview-verify --run <the run folder it printed>`. `jreview` holds no review
+logic of its own: it calls the other two by name, so **`jreview` needs `jreview-find` and
+`jreview-verify` installed too** (without them it stops with the install line). When find
+fails, verify is not run; when find finds nothing, verify still runs and its report says
+`none`. Intent and criteria text (`intent: ... criteria: ...`) is accepted but not checked
+yet; `jreview-intent` (step 4) will check it.
 
 Install one skill at a time (dry run first; nothing is installed unless named):
 
 ```
 ./install.sh --list                     # skills here and which are installed
-./install.sh jreview-find jreview-verify          # dry run: shows the links it would make
-./install.sh --apply jreview-find jreview-verify  # ~/.claude/skills/<name> -> skills/<name>
-./install.sh --check jreview-find jreview-verify
+./install.sh jreview jreview-find jreview-verify          # dry run: shows the links it would make
+./install.sh --apply jreview jreview-find jreview-verify  # ~/.claude/skills/<name> -> skills/<name>
+./install.sh --check jreview jreview-find jreview-verify
 ./install.sh --remove jreview-verify              # removes only its own link
 ```
 
 `--skills-dir DIR` names another skills folder. Tests: `tests/run.sh unit` (install and
 checker tests, no model calls), `tests/run.sh find` (two `claude -p` runs on the scratch
-repository) and `tests/run.sh verify` (find then verify on `bug` and `clean`, four `claude -p`
-runs); logs in `tests/runs/`, ignored by git. A behaviour run stops when a skill it tests is
+repository), `tests/run.sh verify` (find then verify on `bug` and `clean`, four `claude -p`
+runs) and `tests/run.sh jreview` (`/jreview main` on `bug` and `clean`, two runs); logs in `tests/runs/`, ignored by git. A behaviour run stops when a skill it tests is
 installed in `~/.claude/skills` and points elsewhere, since that copy would be tested
 instead. `unit` says "skipped" when shellcheck or pytest is missing: check that both ran.
 
