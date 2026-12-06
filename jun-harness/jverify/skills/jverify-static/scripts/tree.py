@@ -14,11 +14,17 @@ class TreeError(Exception):
 
 
 def module_path(go_mod):
-    """The module path a go.mod text declares, or None."""
-    for line in go_mod.splitlines():
-        words = line.split("//", 1)[0].split()
-        if len(words) >= 2 and words[0] == "module":
-            return words[1].strip('"`')
+    """The module path a go.mod text declares, or None. Go also takes the block form
+    `module (` with the path on a later line."""
+    lines = [line.split("//", 1)[0].strip() for line in go_mod.splitlines()]
+    for i, line in enumerate(lines):
+        if line[:6] != "module" or (line[6:7] and line[6] not in " \t("):
+            continue
+        rest = line[6:].strip()
+        if rest.startswith("("):
+            rest = rest[1:].strip() or next((n for n in lines[i + 1:] if n), "")
+        words = rest.rstrip(")").split()
+        return words[0].strip('"`') if words else None
     return None
 
 
