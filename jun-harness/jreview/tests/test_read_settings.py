@@ -115,3 +115,88 @@ def test_scratch_engines_file_shape(tmp_path):
     # The shape tests/make_scratch.sh writes as engines.yaml.
     path = settings(tmp_path, "format: 1\nroles:\n  review: { engine: claude, model: sonnet, effort: low }\n")
     assert run(path, "verify")[:2] == (0, "verify: model sonnet, effort low")
+
+
+def call(*args):
+    proc = subprocess.run([sys.executable, READER] + [str(a) for a in args], stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, universal_newlines=True)
+    return proc.returncode, proc.stdout.strip(), proc.stderr
+
+
+def run_folder(tmp_path, settings_text=None):
+    run = tmp_path / "run"
+    (run / "packet").mkdir(parents=True)
+    if settings_text is not None:
+        (run / "packet" / "settings.txt").write_text(settings_text)
+    return run
+
+
+@pytest.mark.parametrize("stage", ["find", "intent", "verify"])
+def test_dash_means_no_settings(stage):
+    assert call("-", stage)[:2] == (0, "%s: model session, effort session" % stage)
+
+
+def test_record_adds_the_line(tmp_path):
+    run = run_folder(tmp_path)
+    rc, out, _ = call("--record", run, "-", "verify")
+    assert (rc, out) == (0, "verify: model session, effort session")
+    assert (run / "packet" / "settings.txt").read_text() == "verify: model session, effort session\n"
+    assert not (run / "packet" / "settings.txt.tmp").exists()
+
+
+def test_record_appends_after_other_stages(tmp_path):
+    run = run_folder(tmp_path, "find: model haiku, effort low\n")
+    path = settings(tmp_path, "roles:\n  review: {model: haiku, effort: low}\n  verify: {model: opus}\n")
+    rc, out, _ = call("--record", run, path, "verify")
+    assert (rc, out) == (0, "verify: model opus, effort low")
+    assert (run / "packet" / "settings.txt").read_text() == (
+        "find: model haiku, effort low\nverify: model opus, effort low\n")
+
+
+def test_record_replaces_the_line_in_place_and_drops_repeats(tmp_path):
+    run = run_folder(tmp_path, "find: model haiku, effort low\nverify: model opus, effort high\n"
+                               "intent: model sonnet, effort default\nverify: model old\n")
+    assert call("--record", run, "-", "verify")[0] == 0
+    assert (run / "packet" / "settings.txt").read_text() == (
+        "find: model haiku, effort low\nverify: model session, effort session\n"
+        "intent: model sonnet, effort default\n")
+    # a second call changes nothing
+    assert call("--record", run, "-", "verify")[0] == 0
+    assert (run / "packet" / "settings.txt").read_text().count("verify:") == 1
+
+
+def test_record_without_final_newline(tmp_path):
+    run = run_folder(tmp_path, "find: model session, effort session")
+    assert call("--record", run, "-", "intent")[0] == 0
+    assert (run / "packet" / "settings.txt").read_text() == (
+        "find: model session, effort session\nintent: model session, effort session\n")
+
+
+def test_record_writes_nothing_when_the_settings_are_wrong(tmp_path):
+    run = run_folder(tmp_path, "find: model haiku, effort low\n")
+    path = settings(tmp_path, "roles:\n  review: {model: gpt-5}\n")
+    rc, out, _ = call("--record", run, path, "verify")
+    assert rc == 1
+    assert out.startswith("settings %s: " % path)
+    assert (run / "packet" / "settings.txt").read_text() == "find: model haiku, effort low\n"
+
+
+def test_record_needs_a_packet_folder(tmp_path):
+    rc, out, _ = call("--record", tmp_path / "missing", "-", "verify")
+    assert rc == 1
+    assert out == "run folder %s: no packet/ folder" % (tmp_path / "missing")
+    assert not (tmp_path / "missing").exists()
+
+
+@pytest.mark.parametrize("args", [
+    ["--record", "-", "verify"],
+    ["--record", "", "-", "verify"],
+    ["-", "verify", "--record", "x"],
+    ["--recorded", "x", "-", "verify"],
+    ["--record", "x", "-", "review"],
+    ["-"],
+])
+def test_record_usage(args):
+    rc, _, err = call(*args)
+    assert rc == 2
+    assert "usage" in err
