@@ -1,13 +1,13 @@
 ---
 name: jreview-sources
-description: Runs Claude Code's built-in reviewers code-review and security-review on the change of a jreview run folder and adds their findings to candidates.json as unverified candidates. Use as /jreview-sources --run <folder>, or as the sources stage of a jreview review of a yellow or red change.
+description: Runs Claude Code's built-in reviewers code-review and security-review and the Codex CLI review (read-only) on the change of a jreview run folder and adds their findings to candidates.json as unverified candidates. Use as /jreview-sources --run <folder>, or as the sources stage of a jreview review of a yellow or red change.
 ---
 
 # jreview-sources
 
-Run the steps in order. You only relay: one subagent per reviewer calls the built-in skill,
-and `bin/sources.py` turns its reply into candidates; you do not review code, judge or edit
-replies. Write only in the run folder; never edit the code under review. Report; never
+Run the steps in order. You only relay: one subagent per built-in reviewer calls its skill,
+`bin/sources.py` runs Codex and turns every reply into candidates; you do not review code,
+judge or edit replies. Write only in the run folder; never edit the code under review. Report; never
 block: a reviewer that is missing or fails is recorded as `not run: <reason>` and the next
 one runs. `<skill>` is the folder of this file. Run each shell command alone, without `;`,
 `&&`, `$(...)` or here-documents, from `<repo>` (`git rev-parse --show-toplevel`).
@@ -17,15 +17,21 @@ one runs. `<skill>` is the folder of this file. Run each shell command alone, wi
 - `--run <folder>` is required (else say "jreview-sources needs --run <run folder>" and
   stop): `<run>` = it as an absolute path.
 - `--settings <file>`; `--deadline <unix seconds>` (set by `jreview`): start no reviewer
-  after it.
+  after it; `--skip <name>[,<name>]`: reviewers switched off for this run.
 
 1. `<set>` = the output of `python3 <skill>/bin/read_settings.py --record <run> <the
    --settings file, or -> sources`; it exits non-zero: print its output and stop.
-2. `python3 <skill>/bin/sources.py check <run>` exits non-zero: print its line and stop.
-   Else take `<merge base>` and `<head>` from its lines; each reviewer line says `ready` or
-   `not run: <reason>` (already recorded in `<run>/sources-status.txt`; skip that reviewer).
+2. `python3 <skill>/bin/sources.py check <run>`, plus `--settings <file>` and `--skip
+   <names>` when given, exits non-zero: print its line and stop. Else take `<merge base>`
+   and `<head>` from its lines; each reviewer line says `ready`, `skipped (off)` or `not run:
+   <reason>` (already recorded in `<run>/sources-status.txt`; skip that reviewer).
 
-## 2. Each `ready` reviewer, in this order: `code-review`, then `security-review`
+## 2. Each `ready` reviewer, in this order: `code-review`, `security-review`, `codex`
+
+`codex`: one Bash call (timeout 400000 ms), nothing else: `python3 <skill>/bin/sources.py
+codex <run>`, plus `--deadline <d>` when given. It runs Codex read-only, adds the candidates
+and writes the status line, also when it exits non-zero. Steps 1-5 below are for the two
+built-in reviewers.
 
 `<name>` is the reviewer. `not-run` below means: run `python3 <skill>/bin/sources.py not-run
 <run> <name> '<reason>'` (the reason in single quotes) and go on with the next reviewer.
