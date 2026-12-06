@@ -10,6 +10,9 @@ REAL_SRC="$(dirname "$HERE")"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/jreview-install-test.XXXXXX")" || exit 1
 WORK="$(cd "$WORK" && pwd -P)"
 trap 'rm -rf -- "$WORK"' EXIT
+# Second guard: even a call that loses its --skills-dir cannot reach the real ~/.claude.
+mkdir "$WORK/fakehome"
+export HOME="$WORK/fakehome"
 
 FAILS=0
 PASSES=0
@@ -49,6 +52,10 @@ expect "unknown option is a usage error" 2 "$I" --bogus alpha --skills-dir "$S"
 expect "two modes are a usage error" 2 "$I" --apply --remove alpha --skills-dir "$S"
 expect "--list with a name is a usage error" 2 "$I" --list alpha --skills-dir "$S"
 expect "--skills-dir without a value is a usage error" 2 "$I" alpha --skills-dir
+
+expect "--help prints usage and exits 0" 0 "$I" --help
+expect "HOME unset with --skills-dir works" 0 env -u HOME "$I" alpha --skills-dir "$S"
+expect "HOME unset without --skills-dir is refused" 1 env -u HOME "$I" alpha
 
 # --- refusals before anything changes
 expect "unknown skill is refused" 1 "$I" --apply gamma --skills-dir "$S"
@@ -125,6 +132,34 @@ if [ "$(cat "$F/beta/SKILL.md")" = "someone else's skill" ] && [ -d "$F/beta" ] 
 else fail "foreign items were changed"; fi
 expect "--list marks a foreign item" 0 "$I" --list --skills-dir "$F"
 out_has "--list says something else is there" "beta: not installed; $F/beta is something else"
+
+# --- a link that only looks inside skills/ (with ..) is not ours (H1)
+H="$WORK/dotdot"
+mkdir "$H" "$WORK/victim"
+ln -s "$SRC/skills/../../victim" "$H/alpha"
+expect "apply refuses a link into skills/ that leaves it with .." 1 "$I" --apply alpha --skills-dir "$H"
+expect "remove refuses a link into skills/ that leaves it with .." 1 "$I" --remove alpha --skills-dir "$H"
+link_is "the .. link is untouched" "$H/alpha" "$SRC/skills/../../victim"
+ln -s "$SRC/skills/alpha/sub" "$H/beta"
+expect "remove refuses a link deeper than skills/<name>" 1 "$I" --remove beta --skills-dir "$H"
+
+# --- the name check itself (M3): a path-like name never reaches a link outside DIR
+ln -s "$SRC/skills/alpha" "$WORK/outside"
+expect "remove refuses a name with a path part" 1 "$I" --remove ../outside --skills-dir "$S"
+out_has "the refusal is the name check" "not a skill name"
+link_is "the link outside DIR is untouched" "$WORK/outside" "$SRC/skills/alpha"
+expect "upper-case name is refused" 1 "$I" --apply Alpha --skills-dir "$S"
+out_has "upper case is refused by the name check" "not a skill name"
+
+# --- the skills-folder check itself (M3, L2)
+expect "a skill folder as skills folder is refused" 1 "$I" --apply beta --skills-dir "$SRC/skills/alpha"
+out_has "the refusal is the skills-folder check" "not a skills folder"
+if [ -e "$SRC/skills/alpha/beta" ] || [ -L "$SRC/skills/alpha/beta" ]; then fail "a link was made inside skills/alpha"
+else ok "nothing made inside skills/alpha"; fi
+mkdir -p "$WORK/home/skills-home"
+HOME="$WORK/home" expect "the home folder as skills folder is refused" 1 "$I" --apply alpha --skills-dir "$WORK/home"
+out_has "home refusal is the skills-folder check" "not a skills folder"
+expect "symlinked skills folder with a trailing slash is refused" 1 "$I" --apply alpha --skills-dir "$WORK/skills-link/"
 
 # --- remove: only the named skills, only own links
 expect "remove one skill" 0 "$I" --remove alpha --skills-dir "$S"

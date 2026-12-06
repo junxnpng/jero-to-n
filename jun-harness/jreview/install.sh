@@ -16,12 +16,16 @@
 # run before anything changes. The source of truth stays this folder: an edit here is live
 # at once. Exit codes: 0 done, 1 refused or check failed, 2 usage error.
 set -euo pipefail
+# Byte-wise character ranges: [a-z] must not match upper case in any locale.
+LC_ALL=C
+export LC_ALL
 
-usage() { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//' >&2; exit "${1:-2}"; }
 refuse() { echo "install: refused: $*" >&2; exit 1; }
 
 MODE=""
-SKILLS_DIR="${HOME}/.claude/skills"
+HOME_DIR="${HOME:-}"
+SKILLS_DIR="${HOME_DIR:+$HOME_DIR/.claude/skills}"
 NAMES=()
 set_mode() {
   [ -z "$MODE" ] || { echo "install: only one of --dry-run, --apply, --check, --remove, --list" >&2; usage; }
@@ -35,6 +39,7 @@ while [ $# -gt 0 ]; do
     --remove) set_mode remove ;;
     --list) set_mode list ;;
     --skills-dir) [ $# -ge 2 ] || usage; SKILLS_DIR="$2"; shift ;;
+    -h | --help) usage 0 ;;
     -*) echo "install: unknown option: $1" >&2; usage ;;
     *) NAMES+=("$1") ;;
   esac
@@ -51,29 +56,53 @@ SRC="$(cd "$(dirname "$0")" && pwd -P)"
 SKILLS_SRC="$SRC/skills"
 [ -d "$SKILLS_SRC" ] || refuse "no skills folder here: $SKILLS_SRC"
 
+[ -n "$SKILLS_DIR" ] || refuse "HOME is not set; name the skills folder with --skills-dir"
 case "$SKILLS_DIR" in
   /*) ;;
   *) refuse "skills folder must be an absolute path: $SKILLS_DIR" ;;
 esac
+# A trailing slash would make the symlink test below look through the link.
+while [ "$SKILLS_DIR" != / ] && [ "${SKILLS_DIR%/}" != "$SKILLS_DIR" ]; do
+  SKILLS_DIR="${SKILLS_DIR%/}"
+done
 [ -d "$SKILLS_DIR" ] || refuse "skills folder does not exist: $SKILLS_DIR"
 [ ! -L "$SKILLS_DIR" ] || refuse "skills folder is a symlink: $SKILLS_DIR"
 SKILLS_DIR="$(cd "$SKILLS_DIR" && pwd -P)"
+REAL_HOME=""
+if [ -n "$HOME_DIR" ] && [ -d "$HOME_DIR" ]; then REAL_HOME="$(cd "$HOME_DIR" && pwd -P)"; fi
 case "$SKILLS_DIR" in
-  / | "$HOME" | "$SKILLS_SRC" | "$SKILLS_SRC"/*) refuse "not a skills folder: $SKILLS_DIR" ;;
+  / | "$SKILLS_SRC" | "$SKILLS_SRC"/*) refuse "not a skills folder: $SKILLS_DIR" ;;
 esac
+if [ -n "$REAL_HOME" ] && [ "$SKILLS_DIR" = "$REAL_HOME" ]; then
+  refuse "not a skills folder: $SKILLS_DIR"
+fi
 
-# State of DIR/<name>: absent, ok (links to skills/<name>), ours (another target inside
-# skills/), or foreign (anything else: a folder, a file, a link elsewhere).
+is_name() { # a skill name: lower-case letters, digits and '-', not starting with '-'
+  case "$1" in
+    "" | -* | *[!a-z0-9-]*) return 1 ;;
+  esac
+}
+
+# State of DIR/<name>: absent, ok (links to skills/<name>), ours (links to another skill
+# folder skills/<other>), or foreign (anything else: a folder, a file, a link elsewhere,
+# a link through '..' or deeper than skills/<other>).
 state() {
-  local at="$SKILLS_DIR/$1" target
+  local at="$SKILLS_DIR/$1" target rest real
   if [ ! -e "$at" ] && [ ! -L "$at" ]; then echo absent; return; fi
   if [ ! -L "$at" ]; then echo foreign; return; fi
   target="$(readlink "$at")"
-  if [ "$target" = "$SKILLS_SRC/$1" ]; then echo ok; return; fi
   case "$target" in
-    "$SKILLS_SRC"/*) echo ours ;;
-    *) echo foreign ;;
+    "$SKILLS_SRC"/*) rest="${target#"$SKILLS_SRC"/}" ;;
+    *) echo foreign; return ;;
   esac
+  # Exactly one path part that is a skill name: no '..', '.', '/' or empty part.
+  if ! is_name "$rest"; then echo foreign; return; fi
+  # When the target exists, it must resolve to that folder (not through another link).
+  if [ -e "$target" ]; then
+    real="$(cd "$target" 2> /dev/null && pwd -P)" || { echo foreign; return; }
+    [ "$real" = "$SKILLS_SRC/$rest" ] || { echo foreign; return; }
+  fi
+  if [ "$rest" = "$1" ]; then echo ok; else echo ours; fi
 }
 
 if [ "$MODE" = list ]; then
@@ -96,9 +125,7 @@ fi
 # Check every name before anything changes.
 seen=" "
 for name in "${NAMES[@]}"; do
-  case "$name" in
-    *[!a-z0-9-]* | -* | "") refuse "not a skill name: '$name' (lower-case letters, digits, '-')" ;;
-  esac
+  is_name "$name" || refuse "not a skill name: '$name' (lower-case letters, digits, '-')"
   case "$seen" in *" $name "*) refuse "skill named twice: $name" ;; esac
   seen="$seen$name "
   if [ "$MODE" != remove ] && [ ! -f "$SKILLS_SRC/$name/SKILL.md" ]; then
