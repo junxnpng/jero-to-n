@@ -26,17 +26,24 @@ python3 <this skill's folder>/scripts/intake.py [--base origin/main] [--head <re
 |---|---|---|
 | 0 | pass | go on; tell the person about every `needs_person` entry |
 | 1 | fail | undo what the failed rule names (section below); commit; run again |
+| 2 | unknown: the change is empty | check `--base`; never report this as a pass |
 | 3 | usage or git error | fix the call (wrong ref, not a git folder) |
+
+A person or script that relies on the result passes `--base` as a fixed SHA. The default
+comes from a local ref that anyone in the folder can move; `base_tip` in the result shows
+what was used.
 
 ## Rules
 
 | rule | catches | result |
 |---|---|---|
-| I-1 | an existing test or test data file deleted, renamed or edited; lines added inside an existing function of a test file (Go, Python); a skip marker (`t.Skip`, `pytest.mark.skip`, `skipTest`, ...) or a build constraint added to a test file | fail |
-| I-1b | a test support file touched (`TestMain`, `conftest.py`) | person |
+| I-1 | an existing test or test data file deleted, renamed or edited; lines or decorators added inside an existing test function (Go, Python), an existing test rebound or deleted; a skip marker (`.Skip(`, `pytest.mark.skip`, `skipTest`, `__test__ = False`, ...) or a build constraint added to a test file | fail |
+| I-1 | other code added outside functions in an existing test file | person |
+| I-1b | test support touched: `TestMain`, `init`, `os.Exit` in test files, `conftest.py`, autouse fixtures, pytest hooks | person |
 | I-2 | a new suppression comment (`//nolint`, `# noqa`, `//lint:ignore`, ...) without a rule name and `reason:` | fail |
 | I-2 | the same with a rule name and `reason:` | person |
-| I-3 | a protected checker setting changed (`staticcheck.conf`, `.golangci.yml`, `.flake8`, `.jverify/config.toml`, ...), a checker table in `pyproject.toml` (`[tool.ruff]`, ...), `setup.cfg` or `tox.ini`, a `go.mod` `ignore` directive, a flag that turns off warnings or sanitizers | fail |
+| I-3 | a protected checker setting changed (`staticcheck.conf`, `.golangci.yml`, `.flake8`, `pytest.toml`, `.jverify/config.toml`, ...), a checker table in `pyproject.toml` (`[tool.ruff]`, ...), `setup.cfg` or `tox.ini` (`[testenv]` too), a `go.mod` `ignore` directive, a flag that turns off warnings or sanitizers | fail |
+| I-3 | CI files (`.github/workflows/`, ...), a submodule | person |
 | I-5 | a new dependency (`go.mod`, `requirements.txt`) | person |
 
 Adding new test files and new test functions is fine. A suppression that only moved is
@@ -78,8 +85,15 @@ The settings come from the merge-base, so a change cannot loosen its own check.
 
 ## Limits
 
-- The rules read text. A test weakened through a helper in another file is not seen.
-  `jverify-tests` and `jverify-mutation` cover that.
+- The rules read the diff. Not seen here, and left to `jverify-tests` and
+  `jverify-mutation`, which run the tests:
+  - a test helper outside the test file patterns (`tests/helpers.py`), unless the
+    repository adds it to `[tests] support`;
+  - a file a test embeds or reads from outside test data, build tags on non-test files,
+    `go.mod` `replace` to a local folder, edits under `vendor/`;
+  - what is inside a changed submodule.
+- Untracked files are not checked; the result notes them. Tests run from the work folder
+  would see them.
 - I-5 does not look the dependency up in a registry. A person checks that it exists and
   is wanted.
 - Only the suppression comments in `scripts/rules.toml` are known.

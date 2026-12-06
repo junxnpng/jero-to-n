@@ -6,57 +6,42 @@ usage: intake.py [--repo DIR] [--base REF] [--head REF] [--out DIR]
 
 Compares HEAD (or --head) with its merge-base with the base branch (--base, default the
 remote's default branch, else main). Writes result.json and prints a summary.
-Exit codes: 0 pass, 1 fail, 3 usage or git error.
+Exit codes: 0 pass, 1 fail, 2 unknown (the change is empty), 3 usage or git error.
 
-Rules:
-  I-1   an existing test or test data file deleted, renamed or edited, lines added inside
-        an existing function of a test file, a skip marker or build constraint added -> fail
-  I-1b  a test support file (TestMain, conftest.py) touched                        -> person
+Rules (`person`: passes, listed in needs_person for a person to look at):
+  I-1   an existing test or test data file deleted, renamed or edited; lines added inside
+        an existing test function (Go, Python; decorators included); a skip marker or a
+        build constraint added to a test file                                      -> fail
+        code added outside functions in an existing test file                      -> person
+  I-1b  test support touched (TestMain, init, os.Exit, conftest.py, autouse fixture) -> person
   I-2   a new suppression comment: without a rule name and `reason:` -> fail, with -> person
-  I-3   a protected check setting changed (a file, or a checker's table in pyproject.toml,
-        setup.cfg, tox.ini), a go.mod ignore directive or a flag that turns off warnings
-        or sanitizers added                                                        -> fail
-
-The diff is read so that the repository cannot change it: paths from `--raw -z`, text with
---text --no-textconv --no-ext-diff, one path at a time with a literal pathspec.
+  I-3   a protected checker setting changed (a file, or a checker's table in pyproject.toml,
+        setup.cfg, tox.ini), a go.mod ignore directive, a flag that turns off warnings or
+        sanitizers                                                                 -> fail
+        CI files changed, a submodule changed                                      -> person
   I-5   a new dependency                                                           -> person
+How the change is read: gitread.py.
 """
 import argparse
 import collections
-import fnmatch
 import json
 import os
 import re
-import subprocess
 import sys
 import tomllib
 from pathlib import Path
 
+from codemap import Unparsable, functions, ini_sections, toml_tables
+from gitread import Blobs, GitError, changed_files, git
+
 RULES = Path(__file__).resolve().parent / "rules.toml"
 SKILL = "jverify-intake"
-HUNK = re.compile(r"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+REBIND = re.compile(r"^\s*(?:del\s+)?(?:\w+\.)*(\w+)\s*(?:=(?!=)|,|$)")
+QUIET = re.compile(r"^\s*(?:$|#|//|import\b|from\s+\S+\s+import\b|\)|\"|')")
 
-
-class GitError(Exception):
-    pass
-
-
-def git(repo, *args, ok=(0,)):
-    r = subprocess.run(["git", "-C", repo, *args], capture_output=True)
-    if r.returncode not in ok:
-        raise GitError(f"git {' '.join(args)}: {r.stderr.decode(errors='replace').strip()}")
-    return r.stdout.decode("utf-8", errors="replace")
-
-
-def show(repo, rev, path):
-    """A file's text at rev, or None when it is not there."""
-    r = subprocess.run(["git", "-C", repo, "show", f"{rev}:{path}"], capture_output=True)
-    return r.stdout.decode("utf-8", errors="replace") if r.returncode == 0 else None
-
-
-# --- path patterns: `**` crosses folders, `*` and `?` do not; no slash = any folder ---
 
 def _glob_rx(pattern):
+    """`**` crosses folders, `*` and `?` do not; a pattern without a slash: any folder."""
     if "/" not in pattern:
         pattern = "**/" + pattern
     out, i = [], 0
@@ -67,11 +52,8 @@ def _glob_rx(pattern):
         elif pattern.startswith("**", i):
             out.append(".*")
             i += 2
-        elif pattern[i] == "*":
-            out.append("[^/]*")
-            i += 1
-        elif pattern[i] == "?":
-            out.append("[^/]")
+        elif pattern[i] in "*?":
+            out.append("[^/]*" if pattern[i] == "*" else "[^/]")
             i += 1
         else:
             out.append(re.escape(pattern[i]))
@@ -83,200 +65,131 @@ def matches(path, patterns):
     return any(_glob_rx(p).match(path) for p in patterns)
 
 
-# --- the diff ---------------------------------------------------------------------
-
-class FileChange:
-    def __init__(self, path, status="modified", content_changed=True):
-        self.path, self.status, self.content_changed = path, status, content_changed
-        self.added, self.deleted = [], []     # [(line number, text)]
-
-
-def parse_hunks(text, f):
-    """Fill f.added and f.deleted from the hunks of a `git diff -U0` of one path."""
-    old_no = new_no = 0
-    in_hunks = False
-    for line in text.splitlines():
-        if line.startswith("@@"):
-            m = HUNK.match(line)
-            if m:
-                old_no, new_no, in_hunks = int(m.group(1)), int(m.group(2)), True
-        elif not in_hunks:
-            continue                          # the header: never parsed
-        elif line.startswith("+"):
-            f.added.append((new_no, line[1:]))
-            new_no += 1
-        elif line.startswith("-"):
-            f.deleted.append((old_no, line[1:]))
-            old_no += 1
-    return f
-
-
-def changed_files(repo, base, head):
-    """FileChange of every path the change touches. The repository's settings and
-    attributes cannot hide a file or its lines: see the module text."""
-    raw = git(repo, "diff", "--raw", "-z", "--no-renames", "--no-abbrev", "--no-relative",
-              "--no-ext-diff", base, head)
-    parts, files = raw.split("\0"), []
-    for meta, path in zip(parts[0::2], parts[1::2]):
-        if not meta.startswith(":"):
-            continue
-        _old_mode, _new_mode, old_blob, new_blob, letter = meta[1:].split()
-        status = {"A": "added", "D": "deleted"}.get(letter[0], "modified")
-        f = FileChange(path, status, old_blob != new_blob)
-        if f.content_changed:
-            parse_hunks(git(repo, "diff", "--text", "--no-textconv", "--no-ext-diff", "--no-color",
-                            "--no-renames", "-U0", base, head, "--", f":(literal){path}"), f)
-        files.append(f)
-    return files
-
-
-# --- rules ------------------------------------------------------------------------
-
-def load_rules(repo, base):
+def load_rules(blobs, base):
     """rules.toml plus the additions of the base's .jverify/config.toml."""
     with open(RULES, "rb") as f:
         rules = tomllib.load(f)
-    notes = []
-    text = show(repo, base, ".jverify/config.toml")
-    if text is not None:
-        try:
-            extra = tomllib.loads(text)
-        except tomllib.TOMLDecodeError as e:
-            notes.append(f".jverify/config.toml on the base is not TOML ({e}); built-in rules only")
-            extra = {}
-        for table, keys in (("tests", ("patterns", "data", "support")), ("protected", ("names", "paths"))):
-            section = extra.get(table, {})
-            if not isinstance(section, dict):
-                notes.append(f".jverify/config.toml: [{table}] is not a table; ignored")
-                continue
-            for key in keys:
-                more = section.get(key, [])
-                if isinstance(more, list) and all(isinstance(x, str) for x in more):
-                    rules[table][key] = rules[table][key] + more
-                else:
-                    notes.append(f".jverify/config.toml: {table}.{key} is not a list of strings; ignored")
+    notes, text = [], blobs.text(f"{base}:.jverify/config.toml")
+    if text is None:
+        return rules, notes
+    try:
+        extra = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as e:
+        return rules, [f".jverify/config.toml on the base is not TOML ({e}); built-in rules only"]
+    for table, keys in (("tests", ("patterns", "data", "support")), ("protected", ("names", "paths"))):
+        section = extra.get(table, {})
+        if not isinstance(section, dict):
+            notes.append(f".jverify/config.toml: [{table}] is not a table; ignored")
+            continue
+        for key in keys:
+            more = section.get(key, [])
+            if isinstance(more, list) and all(isinstance(x, str) for x in more):
+                rules[table][key] = rules[table][key] + more
+            else:
+                notes.append(f".jverify/config.toml: {table}.{key} is not a list of strings; ignored")
     return rules, notes
 
 
 def language_name(path, rules):
     ext = os.path.splitext(path)[1].lower()
-    for name, lang in rules["languages"].items():
-        if ext in lang["extensions"]:
-            return name
-    return None
-
-
-def language(path, rules):
-    return rules["languages"].get(language_name(path, rules), {})
+    return next((n for n, lang in rules["languages"].items() if ext in lang["extensions"]), None)
 
 
 def ev(f, n=0):
-    return f"{f.path}:{n}" if n else f.path
+    """Evidence text; bytes of a path that are not UTF-8 are shown as \\xNN."""
+    path = f.path.encode("utf-8", "surrogateescape").decode("utf-8", "backslashreplace")
+    return f"{path}:{n}" if n else path
 
 
-FUNC = {"go": re.compile(r"^func\s+(?:\([^)]*\)\s*)?(\w+)"),
-        "python": re.compile(r"^(\s*)(?:async\s+)?def\s+(\w+)")}
+def any_match(regexes, text):
+    return any(re.search(rx, text) for rx in regexes)
 
 
-def functions(text, lang):
-    """[(name, first line, last line)] of the functions of a file (Go: top level; Python:
-    every def, its block by indentation)."""
-    rx, out = FUNC.get(lang), []
-    if rx is None or text is None:
-        return out
-    lines = text.splitlines()
-    for i, line in enumerate(lines):
-        m = rx.match(line)
-        if not m:
-            continue
-        end = i
-        if lang == "go":
-            for j in range(i, len(lines)):
-                end = j
-                if lines[j] == "}" or (j == i and line.rstrip().endswith("}")):
-                    break
-            out.append((m.group(1), i + 1, end + 1))
-        else:
-            indent = len(m.group(1))
-            for j in range(i + 1, len(lines)):
-                if not lines[j].strip():
-                    continue
-                if len(lines[j]) - len(lines[j].lstrip()) <= indent:
-                    break
-                end = j
-            out.append((m.group(2), i + 1, end + 1))
-    return out
-
-
-def rule_i1(files, rules, repo, base, head):
-    hits = []
+def rule_i1(files, rules):
+    """(fails, person) [(evidence, why)]"""
+    fails, person = [], []
     for f in files:
-        lang = language(f.path, rules)
+        name = language_name(f.path, rules)
+        lang = rules["languages"].get(name, {})
         if matches(f.path, rules["tests"]["patterns"]):
             if f.status == "deleted":
-                hits.append((ev(f), "test file deleted or renamed"))
+                fails.append((ev(f), "test file deleted or renamed"))
                 continue
-            if f.status == "modified" and f.deleted:
-                hits.append((ev(f, f.deleted[0][0]), "existing lines of a test file changed or removed"))
-            if f.status == "modified" and f.added:
-                name = language_name(f.path, rules)
-                old = {n for n, _a, _b in functions(show(repo, base, f.path), name)}
-                for fn, first, last in functions(show(repo, head, f.path), name):
-                    inside = [n for n, t in f.added if first <= n <= last and t.strip()]
-                    if fn in old and inside:
-                        hits.append((ev(f, inside[0]), f"lines added inside the existing function {fn}"))
+            if f.deleted:
+                fails.append((ev(f, f.deleted[0][0]), "existing lines of a test file changed or removed"))
             for n, text in f.added:
-                if any(re.search(rx, text) for rx in lang.get("skip_markers", [])):
-                    hits.append((ev(f, n), "skip marker added"))
-                if any(re.search(rx, text) for rx in lang.get("build_constraints", [])):
-                    hits.append((ev(f, n), "build constraint added to a test file"))
+                if any_match(lang.get("skip_markers", []), text):
+                    fails.append((ev(f, n), "skip marker added"))
+                if any_match(lang.get("build_constraints", []), text):
+                    fails.append((ev(f, n), "build constraint added to a test file"))
+            if f.status == "modified" and f.added:
+                _existing_functions(f, name, fails, person)
         elif matches(f.path, rules["tests"]["data"]) and f.status != "added" and f.content_changed:
-            hits.append((ev(f), f"test data file {'deleted or renamed' if f.status == 'deleted' else 'changed'}"))
-    return hits
+            fails.append((ev(f), f"test data file {'deleted or renamed' if f.status == 'deleted' else 'changed'}"))
+    return fails, person
 
 
-def rule_i1b(files, rules, repo, base, head):
+def _existing_functions(f, lang, fails, person):
+    """Added lines of a modified test file: inside a function the base had -> fail; outside
+    every function -> person."""
+    try:
+        old = {n for n, _a, _b in functions(f.before, lang)}
+        ranges = functions(f.after, lang)
+    except Unparsable as e:
+        fails.append((ev(f), f"test file does not parse, so its changes cannot be placed: {e}"))
+        return
+    if lang not in ("go", "python"):
+        return
+    loose = []
+    for n, text in f.added:
+        inside = [fn for fn, first, last in ranges if first <= n <= last]
+        if any(fn in old for fn in inside) and text.strip():
+            fails.append((ev(f, n), f"lines added inside the existing function {inside[-1]}"))
+        elif not inside and REBIND.match(text) and REBIND.match(text).group(1) in old:
+            fails.append((ev(f, n), f"existing test {REBIND.match(text).group(1)} replaced or deleted"))
+        elif not inside and not QUIET.match(text):
+            loose.append(n)
+    if loose:
+        person.append((ev(f, loose[0]), "code added outside functions in an existing test file"))
+
+
+def rule_i1b(files, rules):
     hits = []
     for f in files:
         if matches(f.path, rules["tests"]["support"]):
             hits.append((ev(f), "test support file touched"))
             continue
-        regexes = language(f.path, rules).get("test_support", [])
-        if not regexes or not matches(f.path, rules["tests"]["patterns"]):
-            continue
-        texts = [show(repo, head, f.path), show(repo, base, f.path)]
-        if any(t and re.search(rx, t) for rx in regexes for t in texts):
-            hits.append((ev(f), "test support code (TestMain) touched"))
+        regexes = rules["languages"].get(language_name(f.path, rules), {}).get("test_support", [])
+        if regexes and matches(f.path, rules["tests"]["patterns"]) and \
+                any(t and any_match(regexes, t) for t in (f.before, f.after)):
+            hits.append((ev(f), "test support code touched (TestMain, init, os.Exit, autouse)"))
     return hits
 
 
 def _markers(text, rx):
-    """Counter of the suppression comments of a text: the text from the marker to the end of
-    its line, so that a narrow one swapped for a broad one is new and a moved one is not."""
+    """The suppression comments of a text by their text from the marker to the line's end:
+    a narrow one swapped for a broad one is new, a moved one is not."""
     out = collections.Counter()
-    for line in text.splitlines():
+    for line in (text or "").splitlines():
         m = rx.search(line)
         if m:
             out[line[m.start():].strip()] += 1
     return out
 
 
-def rule_i2(files, rules, repo, base, head):
+def rule_i2(files, rules):
     sup = rules["suppressions"]
     reason = re.compile(sup["reason"]["regex"])
     bad, accepted = [], []
     for f in files:
         if f.status == "deleted" or os.path.splitext(f.path)[1].lower() not in rules["code"]["extensions"]:
             continue
-        before, after = show(repo, base, f.path) or "", show(repo, head, f.path) or ""
         lang = language_name(f.path, rules)
         for pat in sup["patterns"]:
             if "languages" in pat and lang not in pat["languages"]:
                 continue
             rx = re.compile(pat["regex"])
-            new = _markers(after, rx) - _markers(before, rx)
-            if not new:
-                continue                      # moved or removed: not new
+            new = _markers(f.after, rx) - _markers(f.before, rx)
             for n, text in f.added:
                 m = rx.search(text)
                 if not m or new[text[m.start():].strip()] <= 0:
@@ -291,63 +204,54 @@ def rule_i2(files, rules, repo, base, head):
     return bad, accepted
 
 
-SECTION = re.compile(r"^\s*\[+\s*([^\]]+?)\s*\]+")
+def _shared_config(f, prot):
+    """Changed checker tables of pyproject.toml, setup.cfg or tox.ini: [(evidence, why)]."""
+    name = os.path.basename(f.path)
+    if name == "pyproject.toml":
+        read, keys = toml_tables, prot["pyproject_tools"]
+    elif name in prot["ini_files"]:
+        read, keys = ini_sections, prot["ini_sections"]
+    else:
+        return []
+    try:
+        before, after = read(f.before, keys), read(f.after, keys)
+    except Unparsable as e:
+        return [(ev(f), f"cannot be parsed, so its checker settings cannot be compared: {e}")]
+    changed = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
+    return [(ev(f), f"checker settings [{k}] changed") for k in changed]
 
 
-def section_at(text, n):
-    """The [section] or [table] that line n (from 1) of an ini or TOML text is in."""
-    found = None
-    for line in (text or "").splitlines()[:n]:
-        m = SECTION.match(line)
-        if m:
-            found = m.group(1).strip().strip('"')
-    return found
-
-
-def protected_section(name, prot, file_name):
-    if name is None:
-        return False
-    if file_name == "pyproject.toml":
-        return any(name == t or name.startswith(t + ".") for t in prot["pyproject_tables"])
-    return any(fnmatch.fnmatchcase(name, p) for p in prot["ini_sections"])
-
-
-def rule_i3(files, rules, repo, base, head):
-    prot, hits = rules["protected"], []
+def rule_i3(files, rules):
+    """(fails, person)"""
+    prot, fails, person = rules["protected"], [], []
     for f in files:
-        file_name = os.path.basename(f.path)
-        if file_name == "pyproject.toml" or file_name in prot["ini_files"]:
-            texts = {"+": show(repo, head, f.path), "-": show(repo, base, f.path)}
-            for sign, lines in (("+", f.added), ("-", f.deleted)):
-                for n, _t in lines:
-                    name = section_at(texts[sign], n)
-                    if protected_section(name, prot, file_name):
-                        hits.append((ev(f, n), f"checker settings [{name}] changed"))
-                        break
+        if f.submodule:
+            person.append((ev(f), "submodule changed: what is inside it is not checked"))
+            continue
+        if f.content_changed:
+            fails += _shared_config(f, prot)
         if matches(f.path, rules["tests"]["data"]):
             continue                          # a copy inside test data checks nothing here
         if os.path.basename(f.path) in prot["names"] or matches(f.path, prot["paths"]):
             if f.content_changed or f.status != "modified":
-                hits.append((ev(f), f"protected check setting {f.status}"))
-        if os.path.basename(f.path) == "go.mod":
-            for n, text in f.added:
-                if any(re.search(rx, text) for rx in prot["go_mod_directives"]):
-                    hits.append((ev(f, n), "go.mod directive that leaves folders out"))
-        if matches(f.path, prot["build_files"]):
-            for n, text in f.added:
-                if any(re.search(rx, text) for rx in prot["weakening_flags"]):
-                    hits.append((ev(f, n), "flag that turns a warning or sanitizer off"))
-    return hits
+                fails.append((ev(f), f"protected check setting {f.status}"))
+        elif matches(f.path, prot["person_paths"]):
+            person.append((ev(f), "CI or build pipeline file changed"))
+        for n, text in f.added:
+            if os.path.basename(f.path) == "go.mod" and any_match(prot["go_mod_directives"], text):
+                fails.append((ev(f, n), "go.mod directive that leaves folders out"))
+            if matches(f.path, prot["build_files"]) and any_match(prot["weakening_flags"], text):
+                fails.append((ev(f, n), "flag that turns a warning or sanitizer off"))
+    return fails, person
 
 
-def rule_i5(files, rules, repo, base):
+def rule_i5(files, rules):
     hits = []
     for f in files:
         rx = rules["dependencies"].get(os.path.basename(f.path))
         if rx is None or f.status == "deleted":
             continue
-        old = show(repo, base, f.path) or ""
-        known = {m.group(1) for m in (re.match(rx, line) for line in old.splitlines()) if m}
+        known = {m.group(1) for m in (re.match(rx, line) for line in (f.before or "").splitlines()) if m}
         for n, text in f.added:
             m = re.match(rx, text)
             if m and m.group(1) not in known and not text.strip().startswith(("#", "//")):
@@ -362,34 +266,40 @@ def default_base(repo):
     return ref.removeprefix("refs/remotes/") if ref else "main"
 
 
-def check(rule_id, fails, why_pass="nothing found"):
+def check(rule_id, fails):
     if fails:
         return {"id": rule_id, "status": "fail", "why": "; ".join(sorted({w for _e, w in fails})),
                 "evidence": [e for e, _w in fails]}
-    return {"id": rule_id, "status": "pass", "why": why_pass, "evidence": []}
+    return {"id": rule_id, "status": "pass", "why": "nothing found", "evidence": []}
 
 
 def run(repo, base_ref, head_ref):
     head = git(repo, "rev-parse", "--verify", f"{head_ref}^{{commit}}").strip()
     base_tip = git(repo, "rev-parse", "--verify", f"{base_ref}^{{commit}}").strip()
     base = git(repo, "merge-base", base_tip, head).strip()
-    rules, notes = load_rules(repo, base)
-    files = changed_files(repo, base, head)
-    i2_bad, i2_ok = rule_i2(files, rules, repo, base, head)
-    checks = [check("I-1", rule_i1(files, rules, repo, base, head)),
-              check("I-2", i2_bad),
-              check("I-3", rule_i3(files, rules, repo, base, head))]
-    person = [{"rule": "I-1b", "evidence": e, "why": w} for e, w in rule_i1b(files, rules, repo, base, head)]
-    person += [{"rule": "I-2", "evidence": e, "why": w} for e, w in i2_ok]
-    person += [{"rule": "I-5", "evidence": e, "why": w} for e, w in rule_i5(files, rules, repo, base)]
-    if head_ref == "HEAD" and git(repo, "status", "--porcelain", "--untracked-files=no").strip():
-        notes.append("uncommitted changes are not checked: commit them and run again")
-    if not files:
-        notes.append("the change is empty")
+    blobs = Blobs(repo)
+    try:
+        rules, notes = load_rules(blobs, base)
+        files = changed_files(repo, base, head, blobs)
+    finally:
+        blobs.close()
+    i1_fail, i1_person = rule_i1(files, rules)
+    i2_bad, i2_ok = rule_i2(files, rules)
+    i3_fail, i3_person = rule_i3(files, rules)
+    checks = [check("I-1", i1_fail), check("I-2", i2_bad), check("I-3", i3_fail)]
+    person = [{"rule": r, "evidence": e, "why": w}
+              for r, hits in (("I-1", i1_person), ("I-1b", rule_i1b(files, rules)), ("I-2", i2_ok),
+                              ("I-3", i3_person), ("I-5", rule_i5(files, rules)))
+              for e, w in hits]
+    if head_ref == "HEAD" and git(repo, "status", "--porcelain", "--untracked-files=normal").strip():
+        notes.append("uncommitted or untracked files are not checked: commit them and run again")
     status = "fail" if any(c["status"] == "fail" for c in checks) else "pass"
+    if not files:
+        status = "unknown"
+        notes.append("the change is empty: head is on the base branch; check --base")
     return {"schema": 1, "skill": SKILL, "head": head, "base": base, "base_ref": base_ref,
-            "status": status, "checks": checks, "needs_person": person, "notes": notes,
-            "files": len(files)}
+            "base_tip": base_tip, "status": status, "checks": checks, "needs_person": person,
+            "notes": notes, "files": len(files)}
 
 
 def out_dir(repo, head):
@@ -398,13 +308,12 @@ def out_dir(repo, head):
 
 
 def summary(result, path):
-    lines = [f"{SKILL}: {result['status']}  (head {result['head'][:12]}, base {result['base'][:12]}, "
-             f"{result['files']} files)"]
+    lines = [f"{SKILL}: {result['status']}  (head {result['head'][:12]}, base {result['base'][:12]} "
+             f"from {result['base_ref']}, {result['files']} files)"]
     for c in result["checks"]:
         lines.append(f"  {c['id']:5} {c['status']:4}  {c['why']}")
         lines += [f"          {e}" for e in c["evidence"][:10]]
-    for p in result["needs_person"]:
-        lines.append(f"  person {p['rule']}: {p['why']}  ({p['evidence']})")
+    lines += [f"  person {p['rule']}: {p['why']}  ({p['evidence']})" for p in result["needs_person"]]
     lines += [f"  note: {n}" for n in result["notes"]]
     lines.append(f"  result: {path}")
     return "\n".join(lines)

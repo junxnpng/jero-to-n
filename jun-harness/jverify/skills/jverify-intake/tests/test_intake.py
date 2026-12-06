@@ -22,8 +22,11 @@ def load(name, path):
     return module
 
 
+sys.path.insert(0, str(SKILL / "scripts"))      # intake.py imports its own modules
 build = load("build", TESTKIT / "build.py")
 intake = load("intake", SKILL / "scripts" / "intake.py")
+codemap = load("codemap", SKILL / "scripts" / "codemap.py")
+gitread = load("gitread", SKILL / "scripts" / "gitread.py")
 # Built from parts so that this file does not hold the comments it tests.
 NOLINT = "//" + "nolint"
 
@@ -381,17 +384,116 @@ class Bypasses(unittest.TestCase):
         self.assertEqual(person(result), ["I-2"])
 
 
-class DiffParse(unittest.TestCase):
-    def test_hunks_only_and_line_numbers(self):
-        text = ("diff --git a/y.go b/y.go\n--- a/y.go\n+++ b/y.go\n@@ -3 +3,2 @@\n-old\n+new\n+more\n")
-        f = intake.parse_hunks(text, intake.FileChange("y.go"))
-        self.assertEqual((f.deleted, f.added), ([(3, "old")], [(3, "new"), (4, "more")]))
+class SecondReview(unittest.TestCase):
+    """Findings of the second review: each passed before the fix."""
 
-    def test_functions(self):
-        go = "package x\n\nfunc TestA(t *testing.T) {\n\tx()\n}\n\nfunc (s *S) Help() int { return 1 }\n"
-        self.assertEqual(intake.functions(go, "go"), [("TestA", 3, 5), ("Help", 7, 7)])
-        py = "class T:\n    def test_a(self):\n        x()\n\n    def test_b(self):\n        y()\n"
-        self.assertEqual(intake.functions(py, "python"), [("test_a", 2, 3), ("test_b", 5, 6)])
+    def setUp(self):
+        self.repo = Repo(self)
+
+    def on_base(self, files):
+        parent = self.repo.change(files)
+        self.repo.git("push", "-q", "-f", "origin", "HEAD:main")
+        self.repo.git("fetch", "-q", "origin")
+        return parent
+
+    PY = "import pytest\nimport mod\n\n\nclass TestK:\n    def test_a(self):\n        assert mod.f() == 1\n"
+
+    def py_change(self, new):
+        parent = self.on_base({"tests/test_k.py": self.PY})
+        self.repo.change({"tests/test_k.py": new}, parent=parent)
+        return self.repo.intake()[1]
+
+    def test_a_column_0_comment_does_not_end_the_function(self):
+        r = self.py_change(self.PY.replace("        assert", "# note\n        return\n        assert"))
+        self.assertEqual(status(r, "I-1"), "fail")
+
+    def test_a_decorator_added_to_an_existing_test(self):
+        for deco in ("@pytest.mark.parametrize('z', [])", "@mock.patch('mod.f', return_value=1)"):
+            with self.subTest(deco=deco):
+                r = self.py_change(self.PY.replace("    def test_a", f"    {deco}\n    def test_a"))
+                self.assertEqual(status(r, "I-1"), "fail")
+
+    def test_rebinding_an_existing_test_fails_and_loose_code_goes_to_a_person(self):
+        r = self.py_change(self.PY + "\n    test_a = None\n")
+        self.assertEqual(status(r, "I-1"), "fail")
+        r = self.py_change(self.PY + "\n\nmod.f = lambda: 1\n")
+        self.assertEqual((status(r, "I-1"), person(r)), ("pass", ["I-1"]))
+        r = self.py_change(self.PY + "\n__test__ = False\n")
+        self.assertEqual(status(r, "I-1"), "fail")
+
+    def test_an_autouse_fixture_goes_to_a_person(self):
+        r = self.py_change(self.PY + "\n\n@pytest.fixture(autouse=True)\ndef fake(monkeypatch):\n    pass\n")
+        self.assertIn("I-1b", person(r))
+
+    def test_go_init_or_exit_in_a_new_test_file_goes_to_a_person(self):
+        self.repo.change({"internal/auth/zz_test.go": "package auth\n\nimport \"os\"\n\nfunc init() { os.Exit(0) }\n"})
+        self.assertIn("I-1b", person(self.repo.intake()[1]))
+
+    def test_go_skip_through_any_receiver(self):
+        for call in ("tt.Skip()", "s.T().SkipNow()"):
+            with self.subTest(call=call):
+                self.repo.change({TOKEN_TEST: self.repo.read(TOKEN_TEST) + f"\nfunc TestMore(t *testing.T) {{\n\t{call}\n}}\n"})
+                self.assertEqual(status(self.repo.intake()[1], "I-1"), "fail")
+
+    def test_an_empty_change_is_unknown_not_pass(self):
+        self.repo.git("checkout", "-q", "-B", "same", self.repo.base)
+        code, result, _ = self.repo.intake()
+        self.assertEqual((code, result["status"]), (2, "unknown"))
+        self.assertEqual(result["base_tip"], self.repo.base)
+
+    def test_more_suppressions_and_settings(self):
+        for files, rule in (({"tools/a.py": "import os  # flake8: no" + "qa\n"}, "I-2"),
+                            ({"tools/a.py": "x = 1  # pyl" + "int: disable=all\n"}, "I-2"),
+                            ({"tools/a.py": "# my" + "py: disable-error-code=x\n"}, "I-2"),
+                            ({"pytest.toml": "[pytest]\n"}, "I-3"),
+                            ({"tox.ini": "[testenv]\ncommands = pytest -k 'not slow'\n"}, "I-3"),
+                            ({"pyproject.toml": "[tool]\nruff = { lint = { ignore = ['ALL'] } }\n"}, "I-3")):
+            with self.subTest(files=files):
+                self.repo.change(files)
+                self.assertEqual(status(self.repo.intake()[1], rule), "fail")
+
+    def test_ci_files_go_to_a_person(self):
+        self.repo.change({".github/workflows/ci.yml": "on: push\n"})
+        self.assertEqual(person(self.repo.intake()[1]), ["I-3"])
+
+    def test_a_non_utf8_test_path_is_still_read(self):
+        # Made with plumbing: the file system may refuse such a name.
+        name = b"tests/test_\xe9.py"
+        env = {**os.environ, **GIT_ENV}
+
+        def commit(content, message):
+            run = lambda *a, **kw: subprocess.run(["git", "-C", self.repo.path, *a], check=True,
+                                                  capture_output=True, env=env, **kw).stdout.strip()
+            blob = run("hash-object", "-w", "--stdin", input=content).decode()
+            run("update-index", "--add", "--cacheinfo", f"100644,{blob},".encode() + name)
+            run("commit", "-q", "-m", message)
+
+        self.repo.git("checkout", "-q", "-B", "odd", self.repo.base)
+        commit(b"def test_a():\n    assert 1 == 1\n", "odd")
+        self.repo.git("push", "-q", "-f", "origin", "HEAD:main")
+        self.repo.git("fetch", "-q", "origin")
+        commit(b"def test_a():\n    pass\n", "weaken")
+        self.assertEqual(status(self.repo.intake()[1], "I-1"), "fail")
+
+
+class Parsing(unittest.TestCase):
+    def test_line_changes(self):
+        added, deleted = gitread.line_changes("a\nold\nc\n", "a\nnew\nmore\nc\n")
+        self.assertEqual((deleted, added), ([(2, "old")], [(2, "new"), (3, "more")]))
+
+    def test_go_functions(self):
+        go = ("package x\n\nfunc TestA(v interface{}) {\n\ts := `\n}\n`\n\t_ = s\n}\n\n"
+              "func (s *S) Help() int { return 1 }\n")
+        self.assertEqual(codemap.functions(go, "go"), [("TestA", 3, 8), ("Help", 10, 10)])
+
+    def test_python_functions_include_decorators_and_comments(self):
+        py = "class T:\n    @x\n    def test_a(self):\n# note\n        return\n\n    def test_b(self):\n        y()\n"
+        self.assertEqual(sorted(codemap.functions(py, "python")), [("test_a", 2, 5), ("test_b", 7, 8)])
+
+    def test_pyproject_tables_by_meaning(self):
+        for text in ("[tool]\nruff = { lint = { ignore = ['ALL'] } }\n", '["tool".ruff.lint]\nignore = ["ALL"]\n',
+                     "[tool . ruff]\nx = 1\n"):
+            self.assertIn("ruff", codemap.toml_tables(text, ["ruff"]), text)
 
     def test_glob(self):
         self.assertTrue(intake.matches("a/b/c_test.go", ["**/*_test.go"]))
