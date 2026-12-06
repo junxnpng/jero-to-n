@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read the model and effort of one jreview stage from a settings file.
 
-Usage: read_settings.py [--record <run folder>] <settings file | -> <find | intent | verify>
+Usage: read_settings.py [--record <run folder>] <settings file | -> <find | intent | sources | verify>
 
 The file is a small YAML subset (the shape of the jflow engines file):
 
@@ -11,10 +11,10 @@ The file is a small YAML subset (the shape of the jflow engines file):
       verify: {model: opus}        # optional per-stage line; missing keys come from review
 
 Each role line is a flow mapping `{key: value, ...}` or a block of deeper `key: value`
-lines. `roles.review` is required; the stage lines (find, intent, verify) are optional, and
-every one present is checked whatever stage is asked. Keys: `model` (required in review:
-opus, sonnet, haiku, fable), `effort` (optional: low, medium, high, xhigh, max; absent = the
-engine's default, nothing is passed), `engine` (optional; only `claude`). Other top-level
+lines. `roles.review` is required; the stage lines (find, intent, sources, verify) are
+optional, and every one present is checked whatever stage is asked. Keys: `model` (required
+in review: opus, sonnet, haiku, fable), `effort` (optional: low, medium, high, xhigh, max;
+absent = the engine's default, nothing is passed), `engine` (optional; only `claude`). Other top-level
 keys and other roles are ignored.
 
 `-` in place of the file means no settings: the line is `<stage>: model session, effort
@@ -33,8 +33,8 @@ cannot be written. A skill makes this one call instead of editing the file itsel
 is written the same way by every stage and every time.
 
 This file is copied byte for byte into each skill that starts subagents (jreview-find,
-jreview-intent, jreview-verify), since a skill reads nothing outside its own folder;
-tests/test_read_settings.py checks that the copies are the same.
+jreview-intent, jreview-sources, jreview-verify), since a skill reads nothing outside its own
+folder; tests/test_read_settings.py checks that the copies are the same.
 
 Python 3.9, standard library only.
 """
@@ -42,7 +42,7 @@ import os
 import re
 import sys
 
-STAGES = ("find", "intent", "verify")
+STAGES = ("find", "intent", "sources", "verify")
 MODELS = ("opus", "sonnet", "haiku", "fable")
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 ROLE_KEYS = ("engine", "model", "effort")

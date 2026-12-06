@@ -1,5 +1,6 @@
 """Unit tests of bin/read_settings.py, run as a program the way the skills run it, and a check
-that the three copies (jreview-find, jreview-intent, jreview-verify) are the same file."""
+that the copies (jreview-find, jreview-intent, jreview-sources, jreview-verify) are the same
+file."""
 import os
 import subprocess
 import sys
@@ -9,7 +10,7 @@ import pytest
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILLS = os.path.join(os.path.dirname(HERE), "skills")
 COPIES = [os.path.join(SKILLS, name, "bin", "read_settings.py")
-          for name in ("jreview-find", "jreview-intent", "jreview-verify")]
+          for name in ("jreview-find", "jreview-intent", "jreview-sources", "jreview-verify")]
 READER = COPIES[0]
 
 
@@ -131,7 +132,7 @@ def run_folder(tmp_path, settings_text=None):
     return run
 
 
-@pytest.mark.parametrize("stage", ["find", "intent", "verify"])
+@pytest.mark.parametrize("stage", ["find", "intent", "sources", "verify"])
 def test_dash_means_no_settings(stage):
     assert call("-", stage)[:2] == (0, "%s: model session, effort session" % stage)
 
