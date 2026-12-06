@@ -9,7 +9,7 @@ Run the steps in order; zero candidates still runs steps 1, 5 and 6. Verifier su
 read the code; you do not review code yourself. Write only in the run folder,
 `.jreview/worktrees/`; never edit the code under review. Report; never block. `<skill>` is the
 folder of this file; read nothing else outside the run folder, `<repo>` and the `--settings`
-file.
+file. Run each shell command alone, without `;`, `&&`, `$(...)` or here-documents.
 
 ## 1. Run folder (a stop in 1.1 to 1.3 leaves no file)
 

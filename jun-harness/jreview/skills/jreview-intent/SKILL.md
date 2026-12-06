@@ -8,7 +8,9 @@ description: Checks the current branch against its intent and acceptance criteri
 Run the steps in order. One subagent reads the code; you do not judge criteria yourself. Write
 only in the run folder, `.jreview/worktrees/` and `info/exclude`; never edit the code under
 review. Report; never block. `<skill>` is the folder of this file; read nothing else outside
-the run folder, `<repo>`, the `--settings` file and the intent and criteria files named.
+the run folder, `<repo>`, the `--settings` file and the intent and criteria files named. Run
+each shell command alone, without `;`, `&&`, `$(...)` or here-documents: take the time from
+one plain `date -u +%Y%m%dT%H%M%SZ` call.
 
 ## 1. Arguments
 
