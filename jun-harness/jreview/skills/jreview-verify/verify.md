@@ -29,6 +29,8 @@ Severity, for a confirmed claim: `high` loses data, opens a security hole, or is
 the rules; `medium` is other wrong behaviour on a reachable path; `low` is real but minor (hard
 to reach, a misleading error, a small waste). Not a defect at any severity: style, formatting,
 naming, comments, docstring wording, type hints, lint items, test strength or missing tests.
+A claim that an acceptance criterion is not met is a defect of the head as a whole: confirm it
+when the code at the head breaks the criterion, even if the code before the change did too.
 
 ## What not to do
 

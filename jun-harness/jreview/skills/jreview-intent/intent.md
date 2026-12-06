@@ -28,7 +28,8 @@ Then decide:
   service, configuration, data). Say what.
 
 A criterion is about the code at the head as a whole: a case that fails counts even when the
-code before the change failed the same way. The intent helps you read the criteria; it is not a
+code before the change failed the same way; a rule that says to report only defects the
+change adds does not apply to criteria. The intent helps you read the criteria; it is not a
 criterion itself.
 
 ## What not to do

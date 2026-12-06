@@ -16,14 +16,17 @@ the run folder, `<repo>` and the intent and criteria files named in the argument
 - `--run <folder>`: add to that run folder instead of making a new one;
 - `intent: <text>` and `criteria: <text>`, last: the intent is the text after `intent:` up to
   `criteria:` or the end, the criteria the text after `criteria:`. A value that is the path of
-  an existing file (absolute, or relative to `<repo>`) is that file's contents.
+  an existing file (absolute, or relative to `<repo>`) is that file's contents. A value that is
+  one word ending in `.md` or `.txt`, or containing `/`, but is no readable file: say
+  "intent check failed: cannot read <value>" (with `--run`, also in `intent-status.txt`). Stop.
 
 No intent and no criteria: say "intent check skipped: no intent or criteria"; with `--run`,
 write `<run>/intent-status.txt` as `intent: skipped: no intent or criteria`. Stop.
 
 Criteria: numbered lines (`1.` or `1)`) keep their numbers, and a following line without a
 number belongs to the one above; else each non-empty line is one criterion, numbered from 1.
-No criteria but an intent: the one criterion is `1. The change does what the intent says.`
+No criteria but an intent: the one criterion is `1. The change does what the intent says:
+<intent text>.` (the intent copied in, so the verifier sees it).
 
 ## 2. Fix the change and the run folder
 

@@ -135,3 +135,18 @@ session.
 - Whether `verify.md` should know that a claim is an acceptance criterion (v1 `kind`), if
   verifiers start dropping criterion claims as "not a defect".
 - Keeping the two copies of the default rules the same (a unit test could compare them).
+
+## Review fixes
+
+The review (verdict pass, 0 High, 4 Medium, 9 Low) is fixed for M1 to M3:
+
+- M1: `intent.md` and `verify.md` say a criterion claim is judged on the head as a whole; a
+  "report only added defects" rule does not drop it.
+- M2: intent without criteria copies the intent text into its one criterion, so the verifier
+  can judge it.
+- M3: a value that looks like a file path but is no readable file stops the intent check with
+  "intent check failed: cannot read <value>".
+
+Left for later: M4 (the `jreview+intent` test does not check that the criteria text reached
+intent, and no run mixes find and intent candidates), L1 to L9. The behaviour run predates the
+rebase onto the step 3 fix and these review fixes; neither was run through a behaviour run.
