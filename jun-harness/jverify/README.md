@@ -20,9 +20,10 @@
 스크립트가 있는 스킬은 결과를 `.git/jverify/<head-sha>/<스킬>/result.json`에 씁니다. 종료 코드는
 0 pass, 1 fail, 2 unknown, 3 오류입니다. 형식은 `plan.md` 4장에 있습니다.
 
-남은 순서는 V5 → V8 → V6 → V7입니다. 스크립트는 Python 3.11 이상이 필요합니다.
-`python3`가 그보다 오래됐으면 `jverify-intake`와 `jverify-grade`는 PATH의 `python3.13`,
-`python3.12`, `python3.11` 순서로 찾아 스스로 다시 실행하고, 없으면 3으로 끝납니다.
+남은 순서는 V5 → V8 → V6 → V7입니다. `jverify-intake`와 `jverify-grade`는 Python 3.11 이상이
+필요합니다(`jverify-tests`, `jverify-static`은 3.9 이상). `python3`가 그보다 오래됐으면 PATH의
+`python3.13`, `python3.12`, `python3.11` 가운데 실제로 3.11 이상인 첫 것으로 스스로 다시 실행하고,
+없으면 3으로 끝납니다.
 
 ## 설치
 
