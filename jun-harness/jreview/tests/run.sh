@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run the jreview tests of one kind.
 #
-# usage: run.sh [unit | find | verify | jreview | intent | settings]
+# usage: run.sh [unit | find | verify | jreview | intent | settings | rereview]
 #
 #   unit   (default) fast tests, no model calls: shellcheck (when installed), the install
 #          tests, the checker, previous-folder and settings reader tests (python3 -m pytest,
@@ -37,6 +37,14 @@
 #          --deadline <past>: no verifier, every candidate dropped:not-verified, status
 #          failed, no findings.json, time limit: reached. Logs under tests/runs/settings/<UTC time>/. Calls
 #          the model (costs money).
+#   rereview behaviour runs of --previous (jreview, jreview-find, jreview-verify linked):
+#          round 1 /jreview main on bug keeps the planted defect; round 2 /jreview main
+#          --previous <round 1 folder> on bug-fixed: one recheck verifier per earlier finding
+#          (recheck.md, no earlier evidence), the planted finding resolved and not in
+#          findings.json, new findings only high, report.md with round: 2, previous: and the
+#          Previous findings section, checker ok; /jreview-verify --run <a hand-made folder>
+#          --previous <round 2 folder>: stops (at most 2 rounds), no subagent, no report.md.
+#          Logs under tests/runs/rereview/<UTC time>/. Calls the model (costs money).
 #
 # find, verify, jreview and intent also check that, without --settings, no Agent call carries
 # model or effort and packet/settings.txt records `<stage>: model session, effort session`.
@@ -48,7 +56,7 @@
 # Exit 0 when everything run passed, 1 when something failed, 2 for a usage error.
 set -euo pipefail
 
-usage() { sed -n '2,48p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,56p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 HERE="$(cd "$(dirname "$0")" && pwd -P)"
 SRC="$(dirname "$HERE")"
@@ -986,6 +994,205 @@ run_settings() {
   return "$rc"
 }
 
+# Check round 2: $1 = label, $2 = run folder copy, $3 = round 1 folder. One recheck verifier
+# per earlier finding (this checkout's recheck.md, not pasted, the previous head, no earlier
+# evidence, role-read: recheck); jreview passed --previous to verify only; the planted finding
+# resolved and not in findings.json; new findings only high; checker ok; report.md lines.
+check_rereview() {
+  python3 - "$OUT/$1.jsonl" "$2" "$3" "$SRC/skills/jreview-verify" <<'EOF'
+import glob, json, os, re, subprocess, sys
+log, run, r1, skill = sys.argv[1:5]
+fails = []
+role_real = os.path.realpath(os.path.join(skill, "recheck.md"))
+def load(path):
+    try:
+        return json.load(open(path))
+    except (OSError, ValueError) as e:
+        fails.append("%s not readable: %s" % (path, e))
+        return None
+r1_findings = (load(os.path.join(r1, "findings.json")) or {}).get("findings", [])
+r1_ids = {f["id"] for f in r1_findings}
+planted = [f["id"] for f in r1_findings if f.get("path") == "mathlib/stats.py"
+           and re.search(r"\beven\b|middle|average", f.get("claim", ""), re.I)]
+r1_head = [l[6:] for l in open(os.path.join(r1, "packet", "meta.txt")).read().splitlines()
+           if l.startswith("head: ")][0]
+# Earlier evidence that must not reach a recheck prompt: round 1 verifier and finder evidence.
+earlier = []
+for path in glob.glob(os.path.join(r1, "verifiers", "*.txt")):
+    for block in re.findall(r"```(?:json)?\s*(\{.*?\})\s*```", open(path).read(), re.S):
+        try:
+            ev = json.loads(block).get("evidence")
+        except ValueError:
+            continue
+        if isinstance(ev, str) and len(ev) > 30:
+            earlier.append(ev)
+earlier += [r["evidence"] for r in load(os.path.join(r1, "candidates.json")) or []
+            if isinstance(r.get("evidence"), str) and len(r["evidence"]) > 30]
+
+agents, sub, skill_calls = {}, {}, []
+for raw in open(log):
+    try:
+        m = json.loads(raw)
+    except ValueError:
+        continue
+    if m.get("type") != "assistant":
+        continue
+    parent = m.get("parent_tool_use_id")
+    for c in m["message"].get("content", []):
+        if parent:
+            sub.setdefault(parent, []).append(
+                c.get("text", "") if c.get("type") == "text" else json.dumps(c.get("input", "")))
+        elif c.get("type") == "tool_use" and c["name"] == "Agent":
+            agents[c["id"]] = c["input"].get("prompt", "")
+        elif c.get("type") == "tool_use" and c["name"] == "Skill":
+            skill_calls.append((c["input"].get("skill", "").split(":")[-1], c["input"].get("args", "") or ""))
+
+print("    Skill calls: %s" % "; ".join("%s %s" % c for c in skill_calls if c[0] != "jreview"))
+if "jreview-verify" not in [n for n, _ in skill_calls]:
+    fails.append("jreview-verify was not called")
+for n, args in skill_calls:
+    mo = re.search(r"--previous\s+(\S+)", args)
+    if n == "jreview-verify" and (not mo or os.path.realpath(mo.group(1).rstrip("/")) != os.path.realpath(r1)):
+        fails.append("jreview-verify args %r lack --previous %s" % (args, r1))
+    if n in ("jreview-find", "jreview-intent") and mo:
+        fails.append("%s got --previous" % n)
+
+rechecks = {a: p for a, p in agents.items() if re.search(r"Read the file \S+recheck\.md", p)}
+print("    Agent calls: %d (%d rechecks)" % (len(agents), len(rechecks)))
+if len(rechecks) != len(r1_findings):
+    fails.append("%d recheck verifiers for %d earlier findings" % (len(rechecks), len(r1_findings)))
+for aid, p in rechecks.items():
+    mo = re.search(r"Read the file (\S+recheck\.md)", p)
+    if os.path.realpath(mo.group(1)) != role_real:
+        fails.append("recheck prompt names %s, not %s" % (mo.group(1), role_real))
+    if "## What not to do" in p:
+        fails.append("the main session pasted recheck.md into the prompt")
+    if "previous head: " + r1_head not in p:
+        fails.append("a recheck prompt lacks 'previous head: %s'" % r1_head)
+    if any(ev in p for ev in earlier):
+        fails.append("a recheck prompt carries earlier evidence")
+    if not any(re.search(r"role-read: recheck\b", t) for t in sub.get(aid, [])):
+        fails.append("a recheck verifier never wrote 'role-read: recheck'")
+
+rechecked = load(os.path.join(run, "rechecked.json")) or []
+outcome = {r.get("id"): r.get("outcome") for r in rechecked if isinstance(r, dict)}
+print("    rechecked: %s" % outcome)
+if not planted:
+    fails.append("round 1 kept no planted finding (%s)" % sorted(r1_ids))
+for pid in planted:
+    if outcome.get(pid) != "resolved":
+        fails.append("planted finding %s is %r, not resolved" % (pid, outcome.get(pid)))
+    else:
+        print("PASS: planted finding %s resolved" % pid)
+
+proc = subprocess.run([sys.executable, os.path.join(skill, "bin", "check_findings.py"),
+                       os.path.join(run, "findings.json")], stdout=subprocess.PIPE,
+                      stderr=subprocess.STDOUT, universal_newlines=True)
+print("    checker: " + proc.stdout.strip().replace("\n", "; "))
+if proc.returncode != 0:
+    fails.append("check_findings.py rejects findings.json")
+flist = (load(os.path.join(run, "findings.json")) or {}).get("findings", [])
+for f in flist:
+    print("    %s %s %s:%s %s" % (f.get("id"), f.get("severity"), f.get("path"), f.get("line"), f.get("claim")))
+    if outcome.get(f.get("id")) == "resolved":
+        fails.append("resolved finding %s is in findings.json" % f["id"])
+    if f.get("id") not in r1_ids and f.get("severity") != "high":
+        fails.append("new finding %s is %s, not high" % (f.get("id"), f.get("severity")))
+
+try:
+    report = open(os.path.join(run, "report.md")).read().splitlines()
+except OSError:
+    report = []
+print("    report: %s" % " | ".join(report[:13]))
+if not report or report[0] not in ("status: complete", "status: incomplete"):
+    fails.append("report.md first line is %r" % (report[:1],))
+if "round: 2" not in report:
+    fails.append("report.md has no 'round: 2' line")
+prev = [l[len("previous: "):].strip() for l in report if l.startswith("previous: ")]
+if not prev or os.path.realpath(prev[0].rstrip("/")) != os.path.realpath(r1):
+    fails.append("report.md previous: line is %r, not %s" % (prev[:1], r1))
+if "## Previous findings" not in report:
+    fails.append("report.md has no ## Previous findings section")
+else:
+    section = report[report.index("## Previous findings") + 1:]
+    for pid in planted:
+        if not any(re.match(r"\W*%s\W+resolved\b" % re.escape(pid), l) for l in section):
+            fails.append("## Previous findings has no line '%s resolved'" % pid)
+for f in fails:
+    print("FAIL: " + f)
+if fails:
+    sys.exit(1)
+print("PASS: every earlier finding rechecked independently; report and findings well formed")
+EOF
+}
+
+# Check a verify session given a round-2 folder as --previous: $1 = label, $2 = its run folder.
+# No Agent call, the result says "2 rounds", nothing written in the run folder.
+check_refused() {
+  python3 - "$OUT/$1.jsonl" "$2" <<'EOF'
+import json, os, sys
+fails, agents, result = [], 0, ""
+for raw in open(sys.argv[1]):
+    try:
+        m = json.loads(raw)
+    except ValueError:
+        continue
+    if m.get("type") == "result":
+        result += m.get("result", "") or ""
+    if m.get("type") != "assistant":
+        continue
+    for c in m["message"].get("content", []):
+        if c.get("type") == "tool_use" and c["name"] == "Agent":
+            agents += 1
+if agents:
+    fails.append("%d Agent calls despite a round-2 --previous" % agents)
+if "2 rounds" not in result:
+    fails.append("the result does not say 'at most 2 rounds'")
+for name in ("report.md", "findings.json", "verifiers"):
+    if os.path.exists(os.path.join(sys.argv[2], name)):
+        fails.append("%s was written" % name)
+for f in fails:
+    print("FAIL: " + f)
+if fails:
+    sys.exit(1)
+print("PASS: stopped before any subagent (at most 2 rounds); nothing written")
+EOF
+}
+
+run_rereview() {
+  setup_scratch rereview jreview jreview-find jreview-verify || return 1
+  local r1 r2 hand rc=0
+  git -C "$REPO" checkout -q bug || return 1
+  echo "== round 1: jreview on bug ($(git -C "$REPO" rev-parse HEAD))"
+  claude_run round1 "/jreview main" || return 1
+  find_folder || return 1
+  r1="$FOLDER"
+  cp -R "$r1" "$OUT/round1-run"
+  check_verify round1 "$OUT/round1-run" bug "" jreview "$r1" || return 1
+
+  git -C "$REPO" checkout -q bug-fixed || return 1
+  echo "== round 2: jreview --previous on bug-fixed ($(git -C "$REPO" rev-parse HEAD))"
+  claude_run round2 "/jreview main --previous $r1" || return 1
+  find_folder || return 1
+  r2="$FOLDER"
+  cp -R "$r2" "$OUT/round2-run"
+  check_rereview round2 "$OUT/round2-run" "$r1" || rc=1
+
+  echo "== jreview-verify --previous <round 2 folder>"
+  hand="$REPO/.jreview/20000101T000000Z-round3"
+  mkdir -p "$hand/packet" || return 1
+  cp "$r2/packet/meta.txt" "$r2/packet/rules.md" "$hand/packet/" || return 1
+  printf '%s\n' '[{"candidate": "C1", "source": "test", "path": "mathlib/stats.py", "line": 3,' \
+    '  "order_severity": "low", "claim": "mean raises ZeroDivisionError for an empty list.",' \
+    '  "outcome": null}]' > "$hand/candidates.json"
+  if claude_run refused "/jreview-verify --run $hand --previous $r2"; then
+    check_refused refused "$hand" || rc=1
+  else
+    rc=1
+  fi
+  return "$rc"
+}
+
 case "$WHAT" in
   unit) run_unit ;;
   find) run_find ;;
@@ -993,6 +1200,7 @@ case "$WHAT" in
   jreview) run_jreview ;;
   intent) run_intent ;;
   settings) run_settings ;;
+  rereview) run_rereview ;;
   -h | --help) usage ;;
   *) echo "run.sh: unknown test kind: $WHAT" >&2; usage ;;
 esac
