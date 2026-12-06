@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run the jreview tests of one kind.
 #
-# usage: run.sh [unit | find | verify]
+# usage: run.sh [unit | find | verify | jreview]
 #
 #   unit   (default) fast tests, no model calls: shellcheck (when installed), the install
 #          tests, the checker tests (python3 -m pytest, when installed)
@@ -15,11 +15,17 @@
 #          bug a false claim is added to candidates.json first. Checks findings.json (with
 #          the checker), dropped.json, candidates.json and report.md. Logs under
 #          tests/runs/verify/<UTC time>/. Calls the model (costs money).
+#   jreview behaviour runs of the one command (jreview, jreview-find and jreview-verify
+#          linked): `claude -p "/jreview main"` once on bug and once on clean. Same checks as
+#          verify (without the false claim), plus: the session called the Skill tool for
+#          jreview-find, then jreview-verify with --run <the run folder>, and the one find
+#          subagent read find.md whole. Logs under tests/runs/jreview/<UTC time>/. Calls the
+#          model (costs money).
 #
 # Exit 0 when everything run passed, 1 when something failed, 2 for a usage error.
 set -euo pipefail
 
-usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 HERE="$(cd "$(dirname "$0")" && pwd -P)"
 SRC="$(dirname "$HERE")"
@@ -288,19 +294,23 @@ print("C%d" % n)
 EOF
 }
 
-# Check one verify run: $1 = label, $2 = run folder copy, $3 = bug | clean, $4 = false id.
+# Check one verify run: $1 = label, $2 = run folder copy, $3 = bug | clean, $4 = false id
+# (may be empty), $5 = verify (the session ran jreview-verify only) | jreview (it ran the one
+# command: one find subagent too, and the Skill calls in order), $6 = the run folder itself.
 check_verify() {
-  local label="$1" run="$2" kind="$3" false_id="${4:-}" line=""
+  local label="$1" run="$2" kind="$3" false_id="${4:-}" mode="${5:-verify}" real="${6:-}" line=""
   if [ "$kind" = bug ]; then
     line="$(git -C "$REPO" show bug:mathlib/stats.py | grep -n 'return ordered\[len(ordered) // 2\]' | cut -d: -f1)"
   fi
-  python3 - "$OUT/$label.jsonl" "$run" "$SRC/skills/jreview-verify" "$kind" "$line" \
-    "$false_id" "$OUT/$label-before.json" <<'EOF'
+  python3 - "$OUT/$label.jsonl" "$run" "$SRC/skills" "$kind" "$line" \
+    "$false_id" "$OUT/$label-before.json" "$mode" "$real" <<'EOF'
 import json, os, re, subprocess, sys
-log, run, skill, kind, line, false_id, before = sys.argv[1:8]
+log, run, skills, kind, line, false_id, before, mode, real = sys.argv[1:10]
 fails = []
+skill = os.path.join(skills, "jreview-verify")
 role_real = os.path.realpath(os.path.join(skill, "verify.md"))
 role_text = open(role_real).read()
+find_real = os.path.realpath(os.path.join(skills, "jreview-find", "find.md"))
 
 def load(name):
     try:
@@ -311,9 +321,13 @@ def load(name):
 
 # 1. One Agent call per verified candidate; each points at this branch's verify.md, pastes
 #    nothing of it, carries no finder evidence; each subagent ends with role-read: verify.
+# In a jreview session the candidates before verify are not kept apart; the rows keep their
+# evidence, so the final candidates.json serves.
+if not os.path.exists(before):
+    before = os.path.join(run, "candidates.json")
 evidence = [r.get("evidence") for r in json.load(open(before))
             if isinstance(r.get("evidence"), str) and r["evidence"].strip()]
-agents, sub = {}, {}
+agents, sub, skill_calls = {}, {}, []
 for raw in open(log):
     try:
         m = json.loads(raw)
@@ -328,6 +342,40 @@ for raw in open(log):
                 c.get("text", "") if c.get("type") == "text" else json.dumps(c.get("input", "")))
         elif c.get("type") == "tool_use" and c["name"] == "Agent":
             agents[c["id"]] = c["input"].get("prompt", "")
+        elif c.get("type") == "tool_use" and c["name"] == "Skill":
+            skill_calls.append((c["input"].get("skill", ""), c["input"].get("args", "") or ""))
+
+# A jreview session: exactly one find subagent, pointed at this branch's find.md, that ended
+# with role-read: find; the Skill tool called for find, then verify with this run folder.
+if mode == "jreview":
+    finds = {a: p for a, p in agents.items() if re.search(r"Read the file \S+find\.md", p)}
+    if len(finds) != 1:
+        fails.append("expected one find subagent, saw %d" % len(finds))
+    for aid, p in finds.items():
+        mo = re.search(r"Read the file (\S+find\.md)", p)
+        if os.path.realpath(mo.group(1)) != find_real:
+            fails.append("find prompt names %s, not %s" % (mo.group(1), find_real))
+        if "## What not to do" in p:
+            fails.append("the main session pasted find.md into the prompt")
+        if not any(re.search(r"role-read: find\b", t) for t in sub.get(aid, [])):
+            fails.append("the find subagent never wrote 'role-read: find'")
+        del agents[aid]
+    # The slash command may itself show up as a Skill call of jreview; only the others count.
+    skill_calls = [c for c in skill_calls if c[0].split(":")[-1] != "jreview"]
+    names = [n.split(":")[-1] for n, _ in skill_calls]
+    print("    Skill calls: %s" % ", ".join("%s %s" % c for c in skill_calls))
+    if names != ["jreview-find", "jreview-verify"]:
+        fails.append("Skill calls %r, not jreview-find then jreview-verify" % names)
+    elif os.path.realpath(skill_calls[1][1].replace("--run", "").strip().rstrip("/")) != os.path.realpath(real):
+        fails.append("jreview-verify was called with %r, not --run %s" % (skill_calls[1][1], real))
+    try:
+        status = open(os.path.join(run, "find-status.txt")).read().strip()
+    except OSError:
+        status = ""
+    print("    " + status)
+    if not status.startswith("find: ok, "):
+        fails.append("find-status.txt is %r" % status)
+
 for aid, p in agents.items():
     mo = re.search(r"Read the file (\S+verify\.md)", p)
     if not mo:
@@ -405,7 +453,9 @@ if kind == "bug":
         print("PASS: planted defect kept as %s" % ", ".join(f["id"] for f in hits))
     else:
         fails.append("planted defect (mathlib/stats.py:%d) not in findings.json" % want)
-    if dropped.get(false_id, {}).get("reason") == "unconfirmed":
+    if not false_id:
+        pass
+    elif dropped.get(false_id, {}).get("reason") == "unconfirmed":
         print("PASS: false claim %s dropped as unconfirmed" % false_id)
     else:
         fails.append("false claim %s not in dropped.json as unconfirmed (%r)" % (false_id, dropped.get(false_id)))
@@ -419,7 +469,8 @@ for f in fails:
     print("FAIL: " + f)
 if fails:
     sys.exit(1)
-print("PASS: %d verifiers, each read verify.md whole and got no finder evidence; files well formed" % len(agents))
+print("PASS: %d verifiers, each read verify.md whole and got no finder evidence; files well formed%s" % (
+    len(agents), "; find then verify through the Skill tool" if mode == "jreview" else ""))
 EOF
 }
 
@@ -448,10 +499,32 @@ run_verify() {
   return "$rc"
 }
 
+# The one command on one branch: $1 = branch.
+jreview_run() {
+  local branch="$1"
+  git -C "$REPO" checkout -q "$branch" || return 1
+  echo "== jreview on $branch ($(git -C "$REPO" rev-parse HEAD))"
+  claude_run "$branch" "/jreview main" || return 1
+  find_folder || return 1
+  rm -rf -- "${OUT:?}/$branch-run"
+  cp -R "$FOLDER" "$OUT/$branch-run"
+  echo "run folder: $FOLDER (copied to $OUT/$branch-run)"
+  check_verify "$branch" "$OUT/$branch-run" "$branch" "" jreview "$FOLDER"
+}
+
+run_jreview() {
+  setup_scratch jreview jreview jreview-find jreview-verify || return 1
+  local rc=0
+  jreview_run bug || rc=1
+  jreview_run clean || rc=1
+  return "$rc"
+}
+
 case "$WHAT" in
   unit) run_unit ;;
   find) run_find ;;
   verify) run_verify ;;
+  jreview) run_jreview ;;
   -h | --help) usage ;;
   *) echo "run.sh: unknown test kind: $WHAT" >&2; usage ;;
 esac
