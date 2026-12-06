@@ -1,4 +1,4 @@
-# build output (tools/merge.py)
+# build output (scripts/install.sh; /dist.old/ and /.dist.build.*/ from the old tools/merge.py)
 /dist/
 /dist.old/
 /.dist.build.*/

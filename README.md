@@ -2,129 +2,121 @@
 
 My AI harness, built from zero to n. Skills, harness, and settings - stacked one layer at a time.
 
-This repo holds my personal Claude Code settings and the two scripts that put them to use on
-a machine. Clone it, run `./setup.sh`, and the Claude config folder links to a build of these
-sources.
-
-## Set up a machine
-
-```
-git clone https://github.com/junxnpng/jero-to-n.git && cd jero-to-n
-./setup.sh                              # dry run: shows the plan, changes nothing
-./setup.sh --apply --backup-existing    # build dist/ and link ~/.claude to it
-./setup.sh --check                      # exit 0 when everything is in place
-```
-
-Needs bash 3.2 or later and python3 3.9 or later. Works on Linux and macOS. The status line
-also needs `jq`.
-
-- The build (`tools/merge.py`) writes `dist/`; `link.sh` makes one link per entry:
-  `~/.claude/<entry> -> dist/.claude/<entry>`. `skills/` and `agents/` stay real folders with
-  one link per skill or agent. Sessions, history and caches stay in `~/.claude`.
-- Nothing is overwritten. An entry that is in the way (a new install always has a
-  `settings.json`) stops the run, or with `--backup-existing` is moved to
-  `~/.claude/link-backups/<time>/`.
-- `--claude DIR` (or `CLAUDE_CONFIG_DIR`) names another config folder, for example a test one.
-- The links hold the absolute path of `dist/`. After moving this repo, run
-  `./setup.sh --apply --backup-existing` again: the old links are moved to the backup folder.
-- Undo: remove the links the run printed and move the backup folder's entries back.
-
-Update a machine later: `git pull && ./setup.sh` (read the plan) and `./setup.sh --apply`.
-
-### When a tool writes into dist/
-
-`~/.claude/settings.json` is a link into `dist/`. A tool that saves a setting through that
-link changes `dist/`, and the next build refuses to replace a changed `dist/`. `./setup.sh`
-shows which files changed. Move what you want to keep into `jun-harness/`, then run
-`./setup.sh --apply --reset-dist`; the changed folder is kept as `dist.replaced-<time>/`.
+This repo holds my personal Claude Code settings, laid out by feature, and the scripts that
+install them on a machine and carry changes between this repository (B) and the company
+repository (A). Design: `harness/restructure/docs/spec.md`.
 
 ## Layout
 
 ```
-setup.sh              build + link (dry run by default)
-sync-from-vault.sh    bring new settings from the vault relay folder (dry run by default)
-link.sh               link a config folder to dist/           (used by setup.sh)
-tools/                merge.py builds dist/; distctl.py checks it against dist/MANIFEST
-skills.list           which skills are built, and for which tool
-harness-local.list    folders under jun-harness/ that are this repo's own: not built, not synced
-jun-harness/          AGENTS.md and claude/: settings.json, agents, hooks, rules, status line, jflow
-jun-skills/           skills (see jun-skills/README.md)
-mac-harness/          this repo's own layer, merged over jun-harness/: the jflow config
-tests/                test_build_link.sh, test_setup.sh: run on a temp copy and test homes
-dist/                 build output, not committed
+harness/<feature>/    one harness feature: agents/, hooks/, rules/, files/, a settings.json
+                      fragment, an AGENTS.md fragment (installed); docs/, tests/, README.md
+                      (not installed). harness/core holds the global settings.
+skill/<name>/         one skill, linked as a whole. Skills are flat: the making-slides
+                      sub-skills and the five jreview skills are siblings.
+upstream/             B's outbox towards A (upstream/README.md gives the form)
+scripts/              install.sh, receive.sh, offer.sh, test.sh, features.list.example
+tools/                the Python modules the scripts use
+tests/                tests of scripts/ and tools/
+reports/              research output (to leave the repository later)
+dist/                 made by install.sh, not committed
+research/             full research material per feature, not committed
 ```
 
-## Where the settings come from
+Every feature folder has a two-line `feature.toml`: `description` and `requires` (other
+features it needs, as `harness/<name>` or `skill/<name>`).
 
-The sources are edited in another repo, which mirrors its personal part into a relay folder
-in my notes vault (`jun-harness/`, `jun-skills/`, `jun-scripts/`). On a machine that has the
-vault:
+jverify still lives in `jun-harness/jverify/` for now and is not part of this layout: it has
+its own install (it puts `~/.claude/skills/jverify-*` in place), and `scripts/install.sh`
+leaves those entries alone.
+
+## Install on a machine
+
+A machine names its features in `~/.config/jero-to-n/features.list`, one per line, with
+`harness/core` first (the list order is the order of the merged hook arrays and of the joined
+`AGENTS.md`):
 
 ```
-export JERO_RELAY="<vault>/1_jero_to_n"     # or pass --relay DIR
-./sync-from-vault.sh             # dry run: added, changed, deleted files
-./sync-from-vault.sh --apply     # mirror into the work tree; commits nothing
-./setup.sh                       # what the new sources change in dist/ and the links
-git add -A && git commit && git push
-./setup.sh --apply
+git clone https://github.com/junxnpng/jero-to-n.git && cd jero-to-n
+mkdir -p ~/.config/jero-to-n
+cp scripts/features.list.example ~/.config/jero-to-n/features.list   # then remove what this machine does not need
+scripts/install.sh                      # dry run of both steps: changes nothing
+scripts/install.sh --apply --link       # build dist/, then link ~/.claude to it
+scripts/install.sh --check              # exit 0 when dist/ and the links match the list
 ```
 
-- Mirrored: `jun-harness/`, `jun-skills/` (deletions included) and `skills.list`. Do not edit
-  them here: the next sync replaces them. The exception is a kept file.
-- Kept files: a mirrored file this machine has to change (a script that names a Linux-only
-  tool) is registered with `./sync-from-vault.sh --keep <path>` and then edited here. A sync
-  no longer writes or deletes it. `.relay-kept.sha256` holds the list with the relay's version
-  each one was made from, so every sync says when the relay changed a kept file since
-  (compare, carry over, `--keep` again) and when both are equal again (delete its line: the
-  fix reached the source). Keep the list short: send each change to the source repo too.
-- Local folders: a folder under `jun-harness/` named in `harness-local.list` (now `jverify`;
-  `jreview` until it moved to `skill/` and `harness/jreview/`) is this repo's own. It is not built
-  into `dist/` and a sync neither writes nor deletes it, committed or not. Any other new
-  folder under `jun-harness/` still stops the build.
-- Not mirrored: `mac-harness/` (this repo's own layer; see jflow below), `link.sh` and `tools/`. This repo keeps its own versions, which also run on
-  macOS (bash 3.2, BSD find, no getent, case-insensitive file system, `.DS_Store`). When the
-  relay's versions change, the sync says so: `./sync-from-vault.sh --scripts-diff` shows the
-  difference, `--scripts-seen` records it as reviewed.
-- The sync refuses a relay that is not whole, a relay file that holds a secret (this repo is
-  public), and a work tree with uncommitted changes in the mirrored paths.
+Needs bash 3.2 or later and python3 3.9 or later. Works on macOS and Ubuntu. The status line
+also needs `jq`.
 
-## jflow (the session structure)
-
-`jun-harness/claude/jflow/` is built into `dist/` and linked as `~/.claude/jflow` with
-everything else, but it stays off: its hooks, the delivery tick and the status line do
-nothing until `~/.config/jflow/config.json` exists. `setup.sh` never makes that link.
-
-- The config this repo links is its own: `mac-harness/claude/jflow/config.mac.json`, a copy of
-  the mirrored `jun-harness/claude/jflow/config.json`, kept by hand, without the GPT keys
-  (`codex_bin`, `gpt_root`, `gpt_session`, `gpt_models`, `slots.gpt`). No GPT review runs on
-  this machine: each one fails before it starts and the flow table turns it into a Claude
-  review (normal risk), or decides the request on the Claude review alone (high risk).
-- The two files are compared by name only. `tests/test_build_link.sh` fails while they differ
-  in their keys, role names or slot names (the GPT keys aside); a changed value is not
-  detected, but a sync that changes the mirrored config says so.
-- The `web` role writes to `~/ai-vault`, as on the server. Here that is a link made by hand
-  to the vault folder (`ln -s <vault> ~/ai-vault`), so the vault's name stays out of this repo.
-- Section 4 of the mirrored `jun-harness/claude/jflow/README.md` describes another repo's
-  `link.sh` (`--jflow-gpt-rv`, the `<home>` shorthand, `config.json.off`) and a
-  `tools/jflow_rollback.sh` that is not here. On and off in this repo are the lines below.
-- On (after `./setup.sh --apply`; the first line changes nothing):
+- `--apply` builds `dist/` (links into the feature folders, plus the merged `settings.json`
+  and the joined `AGENTS.md`, with `CLAUDE.md` a link to it). An edit in a feature folder is
+  live at once; deleting `dist/` loses nothing but the link record.
+- `--link [DIR]` makes one link per entry, `DIR/<entry> -> dist/.claude/<entry>` (default
+  `$CLAUDE_CONFIG_DIR`, else `~/.claude`). `skills/` and `agents/` stay real folders with one
+  link per item; sessions, history, caches and other tools' entries stay as they are.
+- Nothing is overwritten: an entry in the way that this script did not make stops the run
+  and the stop line says how to move it away. A link that already points where the script
+  would point it is adopted.
+- `--prune` removes the links of features that left the list (only links the script made,
+  recorded in `dist/LINKS`). The dry run and `--check` report them before that.
+- `--list FILE`, `--dist DIR` and `--link DIR` take other places, for example a test home:
 
   ```
-  ./link.sh --check --jflow-config ~/.config/jflow/config.json
-  ./link.sh --allow-real-home --jflow-config ~/.config/jflow/config.json
+  T=$(mktemp -d)
+  scripts/install.sh --apply --list scripts/features.list.example --dist "$T/dist" --link "$T/h/.claude"
+  scripts/install.sh --check --list scripts/features.list.example --dist "$T/dist" --link "$T/h/.claude"
   ```
 
-  plus the crontab line of `jun-harness/claude/jflow/README.md` (section 3), installed by hand.
-- Off: remove the crontab line and the link `~/.config/jflow/config.json`.
-- Not ready on macOS yet (a fix here would be two more kept files): `proc_alive` in
-  `jflow/bin/deliver.py` and `_is_await` in `jflow/bin/jflow` read `/proc`, so on macOS every
-  process counts as gone. A session may then be resumed while it still runs, a finished review
-  session is never stopped, and a second `jflow await` does not replace the first. Try jflow
-  with `JFLOW_CONFIG` set to a test config before the link is made.
+- A tool that saves `settings.json` through the link changes the generated file in `dist/`.
+  The next `--apply` shows the difference, keeps a copy under
+  `<folder of the list>/replaced/<time>/` and rebuilds; move a value you want into a fragment.
+
+### Per-machine config
+
+Values that differ per machine stay outside the repository:
+
+- `settings.json` values such as `model`: a JSON file passed with
+  `scripts/install.sh --machine-settings FILE`, merged last over the fragments.
+- jflow: `~/.config/jflow/config.json` (`harness/jflow/README.md`); without it jflow stays off.
+- making-slides: `~/.config/making-slides/config.yaml` (below).
+
+## Sync
+
+### A to B
+
+A writes the changed feature folders, `outbox.list` (a hash per file) and `CHANGES.md` into
+the vault folder C. In B:
+
+```
+scripts/receive.sh --from <C>            # dry run: what would be added, changed, deleted
+scripts/receive.sh --apply --from <C>    # write into the work tree; nothing is committed
+git diff                                 # read it, then commit
+scripts/install.sh --apply               # rebuild dist/ (and --link if entries changed)
+```
+
+`receive.sh` stops before writing anything on a vault that is not fully synced, a secret, an
+uncommitted change in a feature it would write, or a feature changed on both sides since the
+recorded base; `--take <kind>/<name>` or `--keep <kind>/<name>` decides such a conflict.
+Received content is live as soon as it is written, because `dist/` links into the feature
+folders. To review it first, receive into a separate worktree:
+`git worktree add ../jero-to-n-recv && scripts/receive.sh --apply --from <C> --repo ../jero-to-n-recv`,
+review and commit there, then merge.
+
+### B to A
+
+`upstream/` is B's outbox; A reads it with git.
+
+```
+scripts/offer.sh <kind>/<name>           # copy the feature to upstream/ with a change note
+scripts/offer.sh --check                 # fails while a note says TODO or a copy is stale
+scripts/offer.sh --clear <kind>/<name>   # A has taken it: remove that entry only
+```
+
+Known gap: when B deletes a feature, nothing tells A. There is no delete note in `upstream/`.
 
 ## making-slides on macOS
 
-The skill reads its tools from `~/.config/making-slides/config.yaml`, so the mirrored files
+The skill reads its tools from `~/.config/making-slides/config.yaml`, so the skill files
 name no machine path. What a Mac needs, once:
 
 ```
@@ -133,7 +125,7 @@ brew upgrade fontconfig          # 2.18.0 answers every fc-match with the same f
 uv venv ~/venvs/slides --python 3.12
 uv pip install --python ~/venvs/slides/bin/python python-pptx cairosvg lxml Pillow PyYAML fonttools pytest
 npm install --prefix ~/.local/share/making-slides @mermaid-js/mermaid-cli @marp-team/marp-cli
-S=jun-skills/making-slides
+S=skill/making-slides
 ~/venvs/slides/bin/python $S/scripts/cfg.py --save python=~/venvs/slides/bin/python \
   slides_root=~/slides 'official_pptx_glob=~/.claude/skills/synced/*/pptx' \
   tools.soffice=/Applications/LibreOffice.app/Contents/MacOS/soffice \
@@ -149,9 +141,6 @@ python3 $S/scripts/cfg.py --check python slides_root tools.soffice tools.drawio 
 - Headless LibreOffice on macOS sees only its own fonts and those in its profile's
   `user/fonts/`: without the link above a render drops every Hangul glyph. Link each font a
   template uses into that folder as well.
-- Two scripts are kept files (see above): `scripts/render_figure.py` (draw.io runs under
-  `xvfb-run` on Linux only) and `scripts/text_figure.py` (finds D2Coding in `~/Library/Fonts`
-  and reads a `.ttc`).
 - Renders for review go through LibreOffice's plain conversion here: macOS does not let the
   Python inside LibreOffice.app run outside the app, so `render_deck.sh` skips the export that
   turns off the space LibreOffice adds between Hangul and Latin. That gap is in the review
@@ -161,69 +150,40 @@ python3 $S/scripts/cfg.py --check python slides_root tools.soffice tools.drawio 
 ## Tests
 
 ```
-tests/test_build_link.sh    # merge.py + link.sh
-tests/test_setup.sh         # setup.sh + sync-from-vault.sh
-shellcheck -x -S style setup.sh sync-from-vault.sh link.sh tests/*.sh
+scripts/test.sh                  # everything
+scripts/test.sh --only scripts   # shellcheck, compile, secret scan, tools and script tests
+scripts/test.sh --only skill/making-slides
 ```
 
-## New layout (being migrated)
+`scripts/test.sh` runs shellcheck, a compile check of `tools/*.py` (and pyflakes when
+installed), the secret scan of `harness/ skill/ upstream/`, `tests/test_tools.py`,
+`tests/test_install.sh`, `tests/test_receive.sh`, `tests/test_offer.sh`, and every
+`harness/*/tests/run.sh` and `skill/*/tests/run.sh`. The script tests use temp homes and
+temp copies of the repository; none touches the real config folder or the vault.
 
-The repository is moving to a layout by feature (`harness/restructure/docs/spec.md`). The
-new folders and scripts exist next to the old ones; this machine still runs on `setup.sh`
-and the old `dist/` until the switch (restructure pull request 3). Nothing below is used for
-`~/.claude` yet.
+## Moving from an old install
 
-- `harness/<feature>/`: one harness feature. Installed parts: `agents/`, `hooks/`, `rules/`,
-  `files/` (placed at `~/.claude/<path>`), a `settings.json` fragment, an `AGENTS.md`
-  fragment. Not installed: `docs/`, `tests/`, `README.md`. `harness/core` holds the global
-  settings (copied from `jun-harness/`, without the jflow parts). `harness/jflow` holds jflow
-  (copied from `jun-harness/claude/`; per-machine config in `harness/jflow/README.md`).
-- `skill/<name>/`: one skill, linked as a whole. The four `making-slides` sub-skills are
-  siblings now and find the parent's scripts at its installed path.
-- jreview was moved, not copied (pull request 2): its five skills are `skill/jreview*`, its
-  documents and tests `harness/jreview/` (`harness/jreview/README.md`). It has no old-layout
-  copy and no own `install.sh` any more: install it with `scripts/install.sh`, or link
-  `~/.claude/skills/<name>` to `skill/<name>` by hand until the switch.
-- Every feature has a two-line `feature.toml`: `description` and `requires`.
-- `upstream/`: B's outbox towards A (`upstream/README.md` gives the form).
+A machine set up before the feature layout ran `setup.sh`: `<repo>/dist` is an old-format
+build (copies, a `MANIFEST`, no `FEATURES` marker) and `~/.claude` holds links into it. This
+is the order used on this Mac (restructure pull request 3; full text with the checks and the
+undo in `harness/restructure/docs/impl-notes-pr3.md`). Run it from a plain terminal with no
+Claude Code session open, in a current checkout. The old scripts are needed only for the
+undo check; `git checkout <merge of restructure pull request 2> -- setup.sh link.sh tools/merge.py tools/layers.py tools/localdirs.py`
+brings them back (remove them again afterwards):
 
-### Install
+1. Write `~/.config/jero-to-n/features.list` and run
+   `scripts/install.sh --dry-run --apply --link ~/.claude`: expect one stop for the old
+   `dist/`, "adopt (same target)" for the old links, and "in the way" for any hand-made link
+   (move those into a backup folder first).
+2. `B=~/claude-switch-backup-$(date +%Y%m%d-%H%M%S); mkdir "$B"`, then build next to the
+   live `dist/`: `scripts/install.sh --apply --dist "$PWD/dist.next" && scripts/install.sh --check --no-link --dist "$PWD/dist.next"`.
+3. `pgrep -lf claude` lists nothing; copy `~/.claude/skills` and `~/.claude/agents` to `$B`.
+4. Swap: `mv dist "$B/dist-old" && mv dist.next dist`.
+5. `scripts/install.sh --link ~/.claude && scripts/install.sh --check --link ~/.claude`.
 
-A machine names its features in `~/.config/jero-to-n/features.list`
-(`cp scripts/features.list.example ~/.config/jero-to-n/features.list`, then edit).
-`scripts/install.sh` builds `dist/` from the list (links into the feature folders plus the
-merged `settings.json` and the joined `AGENTS.md`, with `CLAUDE.md` a link to it) and links
-the config folder to it, one link per entry. The dry run is the default. Try it on a test
-home:
-
-```
-T=$(mktemp -d)
-scripts/install.sh --list scripts/features.list.example --dist "$T/dist" --link "$T/h/.claude"
-scripts/install.sh --apply --list scripts/features.list.example --dist "$T/dist" --link "$T/h/.claude"
-scripts/install.sh --check --list scripts/features.list.example --dist "$T/dist" --link "$T/h/.claude"
-```
-
-`--prune` removes the links of features that left the list (only links the script made,
-recorded in `dist/LINKS`). Values that differ per machine (such as `model`) are not decided
-by the install: pass a JSON file with `--machine-settings FILE`; it is merged last, over the
-fragments. There is no built-in path; without the option, or with a FILE that does not
-exist, nothing is merged.
-
-### Sync
-
-- A to B: A writes the changed feature folders, `outbox.list` (a hash per file) and
-  `CHANGES.md` into the vault folder C. `scripts/receive.sh --from C` shows what would be
-  added, changed or deleted; `--apply` writes it into the work tree (nothing is committed),
-  then run `scripts/install.sh --apply`. A feature changed on both sides stops the run;
-  `--take <f>` or `--keep <f>` decides it.
-- B to A: `scripts/offer.sh <kind>/<name>` puts a copy and a change note into `upstream/`;
-  A reads it with git. `scripts/offer.sh --clear <kind>/<name>` removes the entry once A has
-  taken it; `scripts/offer.sh --check` fails while a note says TODO or a copy is stale.
-- Known gap: when B deletes a feature, nothing tells A. There is no delete note in
-  `upstream/`.
-
-### Tests
-
-`scripts/test.sh` runs everything: shellcheck, the secret scan, `tests/test_tools.py`, the
-install, receive and offer tests, the migration test, the old tests, and each feature's
-`tests/run.sh`. `scripts/test.sh --only scripts` skips the feature tests.
+Undo at any point: put `$B/dist-old` back as `dist` (moving a new `dist` to `$B/dist-new`),
+remove the links install added and move the backed-up hand links back; the old links point
+at the same `<repo>/dist/.claude/...` paths, so they work again; `bash link.sh --check`
+(old script) exits 0. Old parts that go away with the move: `setup.sh`, `link.sh`,
+`sync-from-vault.sh`, `jun-harness/` (but `jun-harness/jverify`), `jun-skills/`,
+`mac-harness/`, `skills.list`, `harness-local.list`.

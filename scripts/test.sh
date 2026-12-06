@@ -9,8 +9,7 @@
 # Script part, in order: "shellcheck -x -S style" on scripts/*.sh and tests/*.sh (skipped
 # when it is not installed), a compile check of tools/*.py and pyflakes when installed, a
 # secret scan over harness/ skill/ upstream/, tests/test_tools.py, tests/test_install.sh,
-# test_receive.sh, test_offer.sh, and during the move (restructure pull requests 1-2)
-# tests/test_migration.sh and the old tests/test_build_link.sh and tests/test_setup.sh.
+# test_receive.sh, test_offer.sh.
 # A feature test exits 0 (pass), 77 (skipped, with a reason) or anything else (fail). A
 # test that passes may print "known failure: <test> (<why>)" lines for tests it lists as
 # failing on purpose (pre-existing, not fixed here); they are printed and counted in the
@@ -89,7 +88,7 @@ if [ "$ONLY" = "" ] || [ "$ONLY" = scripts ]; then
   else skip "pyflakes (not installed)"; fi
   step "secret scan of harness/ skill/ upstream/" python3 tools/secretscan.py harness skill upstream
   step "tests/test_tools.py" python3 -m unittest tests/test_tools.py
-  for t in test_install test_receive test_offer test_migration test_build_link test_setup; do
+  for t in test_install test_receive test_offer; do
     step "tests/$t.sh" bash "tests/$t.sh"
   done
 fi
