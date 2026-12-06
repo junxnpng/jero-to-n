@@ -33,8 +33,9 @@ Install one skill at a time (dry run first; nothing is installed unless named):
 
 `--skills-dir DIR` names another skills folder. Tests: `tests/run.sh unit` (install and
 checker tests, no model calls) and `tests/run.sh find` (two `claude -p` runs on the scratch
-repository; logs in `tests/runs/`, ignored by git). `tests/make_scratch.sh` no longer writes
-the v1 settings copies (it looks for `settings.yaml` at the top level, now in `v1/`).
+repository; logs in `tests/runs/`, ignored by git). `tests/run.sh find` stops when a
+`jreview-find` installed in `~/.claude/skills` points elsewhere, since it would be tested
+instead. `unit` says "skipped" when shellcheck or pytest is missing: check that both ran.
 
 ## The first version (`v1/`)
 
