@@ -34,8 +34,11 @@
 #          --deadline; /jreview main --settings <a file with model gpt-5>: stops with the
 #          reason, no subagent, no run folder; /jreview-verify --run <a hand-made run folder>
 #          --deadline <past>: no verifier, every candidate dropped:not-verified, status
-#          incomplete, time limit: reached. Logs under tests/runs/settings/<UTC time>/. Calls
+#          failed, no findings.json, time limit: reached. Logs under tests/runs/settings/<UTC time>/. Calls
 #          the model (costs money).
+#
+# find, verify, jreview and intent also check that, without --settings, no Agent call carries
+# model or effort and packet/settings.txt records `<stage>: model session, effort session`.
 #
 # JREVIEW_PROJECT_ONLY=1 (behaviour runs): pass --setting-sources project,local to claude -p, so
 # skills installed in ~/.claude/skills are not loaded and the scratch links are used even when
@@ -44,7 +47,7 @@
 # Exit 0 when everything run passed, 1 when something failed, 2 for a usage error.
 set -euo pipefail
 
-usage() { sed -n '2,44p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,47p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 HERE="$(cd "$(dirname "$0")" && pwd -P)"
 SRC="$(dirname "$HERE")"
@@ -171,6 +174,9 @@ for raw in open(log):
         elif c.get("type") == "tool_use":
             if c["name"] == "Agent" and not sub:
                 agent_prompts.append(c["input"].get("prompt", ""))
+                if "model" in c["input"] or "effort" in c["input"]:
+                    fails.append("without --settings an Agent call carries model or effort: %r" % (
+                        {k: c["input"][k] for k in ("model", "effort") if k in c["input"]},))
             elif sub:
                 sub_texts.append(json.dumps(c["input"]))
 if len(agent_prompts) != 1:
@@ -228,6 +234,12 @@ if rows is not None:
         status = None
     if status != "find: ok, %d candidates" % len(rows):
         fails.append("find-status.txt is %r, not 'find: ok, %d candidates'" % (status, len(rows)))
+    try:
+        settings = open(os.path.join(run, "packet", "settings.txt")).read().split("\n")
+    except OSError:
+        settings = []
+    if "find: model session, effort session" not in [l.strip() for l in settings]:
+        fails.append("packet/settings.txt lacks 'find: model session, effort session'")
 
     # 3. The expectation of the branch.
     if kind == "bug":
@@ -372,6 +384,9 @@ for raw in open(log):
                 c.get("text", "") if c.get("type") == "text" else json.dumps(c.get("input", "")))
         elif c.get("type") == "tool_use" and c["name"] == "Agent":
             agents[c["id"]] = c["input"].get("prompt", "")
+            if "model" in c["input"] or "effort" in c["input"]:
+                fails.append("without --settings an Agent call carries model or effort: %r" % (
+                    {k: c["input"][k] for k in ("model", "effort") if k in c["input"]},))
         elif c.get("type") == "tool_use" and c["name"] == "Skill":
             skill_calls.append((c["input"].get("skill", ""), c["input"].get("args", "") or ""))
 
@@ -468,6 +483,15 @@ if verified != len(agents):
     fails.append("%d candidates verified but %d Agent calls" % (verified, len(agents)))
 for d in dropped.values():
     print("    dropped %s %s %s" % (d.get("id"), d.get("reason"), d.get("claim")))
+
+# Without --settings every stage that ran records the session's model and effort.
+try:
+    settings = [l.strip() for l in open(os.path.join(run, "packet", "settings.txt"))]
+except OSError:
+    settings = []
+for stage in ["verify"] + (["find"] if mode.startswith("jreview") else []) + (["intent"] if mode == "jreview+intent" else []):
+    if "%s: model session, effort session" % stage not in settings:
+        fails.append("packet/settings.txt lacks '%s: model session, effort session'" % stage)
 
 # 4. report.md: a final status line and a findings section.
 try:
@@ -607,6 +631,9 @@ for raw in open(log):
                 c.get("text", "") if c.get("type") == "text" else json.dumps(c.get("input", "")))
         elif c.get("type") == "tool_use" and c["name"] == "Agent":
             agents[c["id"]] = c["input"].get("prompt", "")
+            if "model" in c["input"] or "effort" in c["input"]:
+                fails.append("without --settings an Agent call carries model or effort: %r" % (
+                    {k: c["input"][k] for k in ("model", "effort") if k in c["input"]},))
 if len(agents) != 1:
     fails.append("expected one Agent call by the main session, saw %d" % len(agents))
 for aid, p in agents.items():
@@ -630,6 +657,12 @@ if "1. " + criterion not in acc:
 for name in ("meta.txt", "diff.patch", "rules.md", "intent.md"):
     if not os.path.isfile(os.path.join(run, "packet", name)):
         fails.append("packet/%s missing" % name)
+try:
+    settings = [l.strip() for l in open(os.path.join(run, "packet", "settings.txt"))]
+except OSError:
+    settings = []
+if "intent: model session, effort session" not in settings:
+    fails.append("packet/settings.txt lacks 'intent: model session, effort session'")
 try:
     rows = json.load(open(os.path.join(run, "candidates.json")))
 except (OSError, ValueError) as e:
@@ -720,7 +753,7 @@ import json, os, re, sys
 log, run, settings, start = sys.argv[1:5]
 start = int(start)
 fails = []
-agents, sub_models, skill_calls = [], set(), []
+agents, sub_models, skill_calls = {}, {}, []
 for raw in open(log):
     try:
         m = json.loads(raw)
@@ -729,27 +762,30 @@ for raw in open(log):
     if m.get("type") != "assistant":
         continue
     if m.get("parent_tool_use_id"):
-        sub_models.add(m["message"].get("model", "?"))
+        sub_models.setdefault(m["parent_tool_use_id"], set()).add(m["message"].get("model", "?"))
         continue
     for c in m["message"].get("content", []):
         if c.get("type") == "tool_use" and c["name"] == "Agent":
-            agents.append(c["input"])
+            agents[c["id"]] = c["input"]
         elif c.get("type") == "tool_use" and c["name"] == "Skill":
             skill_calls.append((c["input"].get("skill", "").split(":")[-1], c["input"].get("args", "") or ""))
-print("    Agent calls: %s" % ", ".join("model=%s effort=%s" % (a.get("model"), a.get("effort")) for a in agents))
-# Each subagent was pointed at a role file of this checkout (not an installed copy elsewhere).
-for a in agents:
+# Each Agent call: pointed at a role file of this checkout (not an installed copy elsewhere),
+# started with haiku and low, and its own subagent ran on haiku (effort is not in the log).
+roles = []
+for aid, a in agents.items():
     mo = re.search(r"Read the file (\S+\.md)", a.get("prompt", ""))
+    role = os.path.basename(mo.group(1)) if mo else "?"
+    roles.append(role)
+    models = sorted(sub_models.get(aid, []))
+    print("    Agent %s: model=%s effort=%s, subagent ran on %s" % (role, a.get("model"), a.get("effort"), ", ".join(models)))
     if not mo or not os.path.realpath(mo.group(1)).startswith(os.environ["JREVIEW_SKILLS"] + os.sep):
         fails.append("an Agent prompt names %s, not a role file under %s" % (mo and mo.group(1), os.environ["JREVIEW_SKILLS"]))
-print("    subagent models: %s" % ", ".join(sorted(sub_models)))
-if not agents:
-    fails.append("no Agent call")
-for a in agents:
     if a.get("model") != "haiku" or a.get("effort") != "low":
-        fails.append("an Agent call has model %r effort %r, not haiku low" % (a.get("model"), a.get("effort")))
-if not sub_models or any("haiku" not in s for s in sub_models):
-    fails.append("subagent messages ran on %s, not only haiku" % sorted(sub_models))
+        fails.append("Agent %s has model %r effort %r, not haiku low" % (role, a.get("model"), a.get("effort")))
+    if not models or any("haiku" not in s for s in models):
+        fails.append("the %s subagent ran on %s, not only haiku" % (role, models))
+if roles.count("find.md") != 1 or roles.count("verify.md") < 1:
+    fails.append("Agent calls for %s, not one find.md and at least one verify.md" % roles)
 skill_calls = [c for c in skill_calls if c[0] != "jreview"]
 print("    Skill calls: %s" % "; ".join("%s %s" % c for c in skill_calls))
 if [n for n, _ in skill_calls] != ["jreview-find", "jreview-verify"]:
@@ -781,9 +817,7 @@ if not model or "find: model haiku, effort low" not in model[0] or "verify: mode
     fails.append("report.md has no model: line with both stages")
 if limit[:1] != ["time limit: not reached"]:
     fails.append("report.md time limit line is %r, not 'time limit: not reached'" % limit[:1])
-# Any final status: a haiku verifier may fail its role (status failed); that is not what is
-# tested here. Only an unfinished verify fails the check.
-if not report or report[0] not in ("status: complete", "status: incomplete", "status: failed"):
+if not report or report[0] not in ("status: complete", "status: incomplete"):
     fails.append("report.md first line is %r" % (report[:1],))
 for f in fails:
     print("FAIL: " + f)
@@ -813,8 +847,8 @@ for raw in open(sys.argv[1]):
             agents += 1
 if agents:
     fails.append("%d Agent calls despite a bad settings file" % agents)
-if "gpt-5" not in result:
-    fails.append("the result does not name the bad model gpt-5")
+if "gpt-5" not in result or "is not one of" not in result:
+    fails.append("the result does not quote the reader's line (model gpt-5 is not one of ...)")
 for f in fails:
     print("FAIL: " + f)
 if fails:
@@ -844,9 +878,9 @@ EOF
 
 # Check a verify session given a deadline in the past: $1 = label, $2 = run folder copy.
 check_deadline() {
-  python3 - "$OUT/$1.jsonl" "$2" "$SRC/skills/jreview-verify/bin/check_findings.py" <<'EOF'
-import json, os, subprocess, sys
-log, run, checker = sys.argv[1:4]
+  python3 - "$OUT/$1.jsonl" "$2" <<'EOF'
+import json, os, sys
+log, run = sys.argv[1:3]
 fails, agents = [], 0
 for raw in open(log):
     try:
@@ -867,8 +901,8 @@ def read(name):
         return ""
 report = read("report.md").split("\n")
 print("    report: %s" % " | ".join(report[:10]))
-if report[0] != "status: incomplete":
-    fails.append("report.md first line is %r, not 'status: incomplete'" % report[0])
+if report[0] != "status: failed":
+    fails.append("report.md first line is %r, not 'status: failed'" % report[0])
 if "time limit: reached" not in report:
     fails.append("report.md has no 'time limit: reached' line")
 if not any(l.startswith("model: ") and "verify: model session, effort session" in l for l in report):
@@ -881,16 +915,13 @@ outcomes = [r.get("outcome") for r in rows]
 print("    outcomes: %s" % outcomes)
 if outcomes != ["dropped:not-verified", "dropped:not-verified"]:
     fails.append("outcomes %r, not both dropped:not-verified" % outcomes)
-proc = subprocess.run([sys.executable, checker, os.path.join(run, "findings.json")],
-                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
-print("    checker: " + proc.stdout.strip())
-if proc.returncode != 0:
-    fails.append("check_findings.py rejects findings.json")
+if os.path.exists(os.path.join(run, "findings.json")):
+    fails.append("findings.json written although no verifier ran")
 for f in fails:
     print("FAIL: " + f)
 if fails:
     sys.exit(1)
-print("PASS: no verifier after the deadline; both candidates not verified; status incomplete")
+print("PASS: no verifier after the deadline; both candidates not verified; status failed, no findings.json")
 EOF
 }
 
@@ -909,7 +940,7 @@ run_settings() {
     cp -R "$FOLDER" "$OUT/good-run"
     check_settings good "$OUT/good-run" "$d/engines.yaml" "$start" || rc=1
   else
-    rc=1
+    echo "FAIL: the settings call failed or made no run folder"; rc=1
   fi
 
   echo "== jreview --settings (model gpt-5) on bug"
@@ -929,7 +960,7 @@ run_settings() {
     cp -R "$folder" "$OUT/deadline-run"
     check_deadline deadline "$OUT/deadline-run" || rc=1
   else
-    rc=1
+    echo "FAIL: no deadline check (no run folder from the first call, or the call failed)"; rc=1
   fi
   return "$rc"
 }
