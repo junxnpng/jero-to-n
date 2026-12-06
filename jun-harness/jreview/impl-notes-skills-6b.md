@@ -115,3 +115,46 @@ line) and its result was used.
   script is run, since compound lines are denied under `--setting-sources project,local`.
 - `check_run` (the find-only check) still reads subagent text only from streamed subagent
   messages; `run.sh find` would hit the same false failure as run 1 here.
+
+## Rebase onto 6a
+
+Rebased with `git rebase --onto jreview-skills-6a 2419971 jreview-skills-6b` onto 6a after its
+review fixes (head `72dd59b`). Conflicts and how they were resolved:
+
+- `tests/run.sh` (twice): only the `usage()` line range (both sides grew the header); set to
+  the merged header (`2,56p`). The rest merged: 6a's `claude_run` (auto permission mode, the
+  rm/sudo deny list) is used by `run_rereview` as is.
+- `skills/jreview-verify/SKILL.md`: 6a's structure kept (one-command-at-a-time sentence,
+  1.3 = `read_settings.py --record <run> <file or -> verify`, 1.4 cleanup, 1.5 placeholder,
+  M7 rule in 5.1, `time limit:` definitions, the "cannot be verified again" message) with
+  6b's additions (`--previous` in 1.1, `check_previous.py` in 1.2, `rechecked.json` in the
+  cleanup, 3b, `round: 2` / `previous:` lines, previous outcomes in the message). Made
+  explicit while merging: recheck verifiers get `model` and `effort` from `<set>` like the
+  verifiers; the deadline check before each batch marks unsent previous findings
+  `not-rechecked` and `time limit: reached` counts them; zero candidates still runs 3b
+  with `--previous`; 5.1 counts only candidate verifiers (rechecks do not make a run
+  `failed`). 136 lines.
+- `recheck.md`: its last line rule is now literal, as in 6a's H1: "exactly `role-read:
+  recheck`" (folded into the replayed `--previous` commit).
+- f47ed70 ("read a subagent's reply from the Agent tool_result too"): its hunks in
+  `check_verify` and `check_intent` were identical to 6a's 5cfa162 and dropped by git; only
+  the `check_rereview` hunk remains, so each check has one implementation.
+- `skills/jreview/SKILL.md`, README, plan and these notes merged without conflict.
+
+New commit: `check_rereview` gets 6a's M2 checks (no `model`/`effort` in an Agent call of the
+main session; `packet/settings.txt` has the `find` and `verify` session lines) and checks
+that `recheck.md` ends with the literal `role-read: recheck` instruction; README says recheck
+verifiers use the same model and effort.
+
+Results: `tests/run.sh unit` exit 0 (shellcheck 0 findings; install 84 passed; python 189
+passed). `JREVIEW_PROJECT_ONLY=1 tests/run.sh rereview` once, `tests/runs/rereview/20261206T114624Z/`,
+exit 0, every check PASS: round 1 F1 high kept ($0.35, 2 permission denials: `cd <repo> &&
+git worktree remove ...` and `cd <repo> && python3 .../check_findings.py ...`, compound
+lines; the session went on); round 2 on `bug-fixed` with 0 candidates still ran one recheck
+verifier, F1 `resolved`, `status: complete`, `round: 2`, both session lines in `settings.txt`
+($0.28, 0 denials); the third round was refused by `check_previous.py` itself this time
+("at most 2 rounds: it is already a re-review (round: 2)"), no Agent call, nothing written
+($0.08, 0 denials). Total $0.71.
+
+Open items above, now settled by 6a: the missing `verify:` line without `--settings`
+(`--record`), the one-command sentence, and `check_run` reading Agent tool_results.
