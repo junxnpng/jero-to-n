@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Run the jreview tests of one kind.
 #
-# usage: run.sh [unit | find | verify | jreview | intent | settings | rereview]
+# usage: run.sh [unit | find | verify | jreview | intent | settings | rereview | sources]
 #
 #   unit   (default) fast tests, no model calls: shellcheck (when installed), the install
-#          tests, the checker, previous-folder and settings reader tests (python3 -m pytest,
-#          when installed)
+#          tests, the checker, previous-folder, settings reader, start-run, check-run and
+#          sources.py tests (python3 -m pytest, when installed)
 #   find   behaviour runs of the jreview-find skill: builds the scratch repository in a new
 #          temporary folder, links the skill into the scratch repository's own .claude/skills/
 #          (the real ~/.claude/skills is not changed), runs `claude -p "/jreview-find main"`
@@ -49,6 +49,15 @@
 #          Previous findings section, checker ok; /jreview-verify --run <a hand-made folder>
 #          --previous <round 2 folder>: stops (at most 2 rounds), no subagent, no report.md.
 #          Logs under tests/runs/rereview/<UTC time>/. Calls the model (costs money).
+#   sources behaviour run of jreview-sources (jreview, jreview-find, jreview-sources,
+#          jreview-verify, jverify-grade linked): `claude -p "/jreview main"` once on red. With
+#          a yellow or red grade: the session calls find, sources, then verify with --run <the
+#          run folder>; sources-status.txt has one ok or not-run line per built-in reviewer;
+#          the relay prompts carry only the call; the code-review and security-review rows have
+#          the row shape verify requires; verify accepted the folder, the checker is ok, and
+#          report.md has the sources: line. Green or not graded: the stages by hand on a new run
+#          folder (/jreview-find, /jreview-sources --run, /jreview-verify --run), same checks
+#          but the report line. Logs under tests/runs/sources/<UTC time>/. Calls the model.
 #
 # find, verify, jreview and intent also check that, without --settings, no Agent call carries
 # model or effort and packet/settings.txt records `<stage>: model session, effort session`.
@@ -60,7 +69,7 @@
 # Exit 0 when everything run passed, 1 when something failed, 2 for a usage error.
 set -euo pipefail
 
-usage() { sed -n '2,59p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,69p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 HERE="$(cd "$(dirname "$0")" && pwd -P)"
 SRC="$(dirname "$HERE")"
@@ -86,10 +95,11 @@ run_unit() {
   fi
   echo "== install tests"
   bash "$HERE/test_install.sh" || rc=1
-  echo "== checker, previous-folder, settings reader, start-run and check-run tests"
+  echo "== checker, previous-folder, settings reader, start-run, check-run and sources tests"
   if python3 -m pytest --version > /dev/null 2>&1; then
     (cd "$HERE" && python3 -m pytest -q -p no:cacheprovider test_check_findings.py \
-      test_check_previous.py test_read_settings.py test_start_run.py test_check_run.py) || rc=1
+      test_check_previous.py test_read_settings.py test_start_run.py test_check_run.py \
+      test_sources.py) || rc=1
   else
     echo "python tests: skipped (pytest is not installed for python3)"
   fi
@@ -368,9 +378,10 @@ EOF
 # Check one verify run: $1 = label, $2 = run folder copy, $3 = bug | clean, $4 = false id
 # (may be empty), $5 = verify (the session ran jreview-verify only) | jreview (it ran the one
 # command: one find subagent too, and the Skill calls in order) | jreview+intent (the same with
-# one intent subagent and a jreview-intent call between), $6 = the run folder itself.
-# $3 may also be intent (an intent candidate must become a finding) or bug-fixed (no intent
-# candidate may exist).
+# one intent subagent and a jreview-intent call between) | jreview+sources (the same with a
+# jreview-sources call between; its relay subagents are not verifiers), $6 = the run folder.
+# $3 may also be intent (an intent candidate must become a finding), bug-fixed (no intent
+# candidate may exist) or red (no expectation of findings; see check_sources).
 check_verify() {
   local label="$1" run="$2" kind="$3" false_id="${4:-}" mode="${5:-verify}" real="${6:-}" line=""
   if [ "$kind" = bug ]; then
@@ -432,7 +443,10 @@ for raw in open(log):
 
 # A jreview session: exactly one find subagent, pointed at this branch's find.md, that ended
 # with role-read: find; the Skill tool called for find, then verify with this run folder.
-if mode in ("jreview", "jreview+intent"):
+# The relay subagents of jreview-sources call a built-in reviewer; they are not verifiers.
+for aid in [a for a, p in agents.items() if p.startswith("Call the Skill tool with skill ")]:
+    del agents[aid]
+if mode in ("jreview", "jreview+intent", "jreview+sources"):
     roles = [("find", find_real)] + ([("intent", intent_real)] if mode == "jreview+intent" else [])
     for role, rreal in roles:
         found = {a: p for a, p in agents.items() if re.search(r"Read the file \S+%s\.md" % role, p)}
@@ -471,7 +485,8 @@ if mode in ("jreview", "jreview+intent"):
     if not re.search(r"^\W*grade: (green|yellow|red|not graded)", last, re.M):
         fails.append("the last message has no grade: line")
     names = [n.split(":")[-1] for n, _ in skill_calls]
-    want_names = ["jreview-find"] + (["jreview-intent"] if mode == "jreview+intent" else []) + ["jreview-verify"]
+    want_names = (["jreview-find"] + (["jreview-intent"] if mode == "jreview+intent" else [])
+                  + (["jreview-sources"] if mode == "jreview+sources" else []) + ["jreview-verify"])
     def run_arg(args):
         mo = re.search(r"--run\s+(\S+)", args)
         return os.path.realpath(mo.group(1).rstrip("/")) if mo else None
@@ -590,6 +605,8 @@ elif kind == "intent":
         print("PASS: unmet criterion kept as %s" % ", ".join(f["id"] for f in hits))
     else:
         fails.append("no finding from an intent candidate on mathlib/textutil.py for criterion 1")
+elif kind == "red":
+    print("    red: %d findings (no expectation here)" % len(flist))
 elif kind == "bug-fixed":
     mine = [r.get("candidate") for r in rows if r.get("source") == "intent"]
     try:
@@ -615,7 +632,8 @@ if fails:
     sys.exit(1)
 print("PASS: %d verifiers, each read verify.md whole and got no finder evidence; files well formed%s" % (
     len(agents), {"jreview": "; find then verify through the Skill tool",
-                  "jreview+intent": "; find, intent, verify through the Skill tool"}.get(mode, "")))
+                  "jreview+intent": "; find, intent, verify through the Skill tool",
+                  "jreview+sources": "; find, sources, verify through the Skill tool"}.get(mode, "")))
 EOF
 }
 
@@ -1386,6 +1404,135 @@ run_rereview() {
   return "$rc"
 }
 
+# Check the sources stage of one run: $1 = label of the session that ran jreview-sources, $2 =
+# run folder copy. sources-status.txt has one line per built-in reviewer, ok or not run; each
+# reviewer that ran had one relay subagent whose prompt is exactly the skill's (no candidates,
+# packet or notes) and a raw reply in candidates/<name>.txt; its rows in candidates.json have
+# the row shape verify requires, source code-review or security-review, as many as the status
+# line says, and unique ids; report.md has the sources: line made from sources-status.txt
+# (not checked when $3 is hand: verify was called without --grade).
+check_sources() {
+  local label="$1" run="$2" hand="${3:-}"
+  python3 - "$OUT/$label.jsonl" "$run" "$hand" <<'PYEOF'
+import json, os, re, sys
+log, run, hand = sys.argv[1:4]
+fails = []
+names = ("code-review", "security-review")
+try:
+    status = [l.rstrip("\n") for l in open(os.path.join(run, "sources-status.txt"))]
+except OSError:
+    status = []
+for l in status:
+    print("    " + l)
+got = {}
+for l in status:
+    mo = re.fullmatch(r"(code-review|security-review): (?:ok, (\d+) candidates?"
+                      r"(?: \(\d+ pre-existing dropped\))?|not run: .+)", l)
+    if not mo:
+        fails.append("sources-status.txt line not in the format: %r" % l)
+    elif mo.group(1) in got:
+        fails.append("two lines for %s" % mo.group(1))
+    else:
+        got[mo.group(1)] = int(mo.group(2)) if mo.group(2) is not None else None
+if sorted(got) != sorted(names):
+    fails.append("sources-status.txt names %s, not both reviewers" % sorted(got))
+
+prompts = []
+for raw in open(log):
+    try:
+        m = json.loads(raw)
+    except ValueError:
+        continue
+    if m.get("type") != "assistant" or m.get("parent_tool_use_id"):
+        continue
+    for c in m["message"].get("content", []):
+        if c.get("type") == "tool_use" and c["name"] == "Agent":
+            p = c["input"].get("prompt", "")
+            if p.startswith("Call the Skill tool with skill "):
+                prompts.append(p)
+rows = json.load(open(os.path.join(run, "candidates.json")))
+ids = [r.get("candidate") for r in rows]
+if len(set(ids)) != len(ids) or not all(re.fullmatch(r"C[0-9]+", str(i)) for i in ids):
+    fails.append("candidate ids not unique C<n>: %s" % ids)
+keys = {"candidate", "source", "path", "line", "order_severity", "claim", "evidence", "outcome"}
+for name in names:
+    mine = [r for r in rows if r.get("source") == name]
+    relays = [p for p in prompts if p.startswith("Call the Skill tool with skill %s " % name)]
+    if got.get(name) is None:
+        if mine:
+            fails.append("%s not run but has %d rows" % (name, len(mine)))
+        continue
+    if len(relays) != 1:
+        fails.append("expected one relay subagent for %s, saw %d" % (name, len(relays)))
+    for p in relays:
+        if re.search(r"candidate|packet|evidence|rules", p, re.I) or len(p) > 400:
+            fails.append("the %s relay prompt carries more than the call: %r" % (name, p[:200]))
+    if not os.path.isfile(os.path.join(run, "candidates", name + ".txt")):
+        fails.append("no candidates/%s.txt" % name)
+    if len(mine) != got[name]:
+        fails.append("%s: status says %d candidates, candidates.json has %d" % (name, got[name], len(mine)))
+    for r in mine:
+        print("    %s %s %s:%s %s -> %s" % (r.get("candidate"), name, r.get("path"), r.get("line"),
+                                         r.get("order_severity"), r.get("outcome")))
+        if set(r) != keys:
+            fails.append("%s keys %s" % (r.get("candidate"), sorted(r)))
+        if type(r.get("line")) is not int or r["line"] < 1 or not r.get("path") or not r.get("claim"):
+            fails.append("%s: bad path, line or claim" % r.get("candidate"))
+        if r.get("order_severity") not in ("high", "medium", "low"):
+            fails.append("%s: order_severity %r" % (r.get("candidate"), r.get("order_severity")))
+try:
+    report = [l.rstrip("\n") for l in open(os.path.join(run, "report.md"))]
+except OSError:
+    report = []
+want = "sources: " + "; ".join(status)
+have = [l for l in report if l.startswith("sources:")]
+print("    report " + (have[0] if have else "has no sources: line"))
+if hand != "hand" and have != [want]:
+    fails.append("report.md sources lines %r, not [%r]" % (have, want))
+for f in fails:
+    print("FAIL: " + f)
+if fails:
+    sys.exit(1)
+print("PASS: sources: %s; rows well formed; report.md sources line" % ", ".join(
+    "%s %s" % (n, "not run" if got[n] is None else "%d candidates" % got[n]) for n in names))
+PYEOF
+}
+
+# The grade: line of report.md in $1 (empty when none).
+grade_of() {
+  grep -m1 '^grade: ' "$1/report.md" 2> /dev/null || true
+}
+
+# The one command on red; when the grade comes out green or not graded (sources skipped), the
+# stages by hand on a new run folder: find, sources, verify.
+run_sources() {
+  setup_scratch sources jreview jreview-find jreview-sources jreview-verify jverify-grade || return 1
+  local rc=0 grade
+  git -C "$REPO" checkout -q red || return 1
+  echo "== jreview on red ($(git -C "$REPO" rev-parse HEAD))"
+  claude_run red "/jreview main" || return 1
+  find_folder || return 1
+  cp -R "$FOLDER" "$OUT/red-run"
+  echo "run folder: $FOLDER (copied to $OUT/red-run)"
+  grade="$(grade_of "$OUT/red-run")"
+  case "$grade" in
+    "grade: yellow"* | "grade: red"*)
+      check_verify red "$OUT/red-run" red "" jreview+sources "$FOLDER" || rc=1
+      check_sources red "$OUT/red-run" || rc=1
+      return "$rc"
+      ;;
+  esac
+  echo "NOTE: ${grade:-no grade: line}: sources skipped; running the stages by hand"
+  check_verify red "$OUT/red-run" red "" jreview "$FOLDER" || rc=1
+  find_run red red-find || return 1
+  claude_run red-sources "/jreview-sources --run $FOLDER" || return 1
+  claude_run red-verify "/jreview-verify --run $FOLDER" || return 1
+  cp -R "$FOLDER" "$OUT/red-hand-run"
+  check_verify red-verify "$OUT/red-hand-run" red || rc=1
+  check_sources red-sources "$OUT/red-hand-run" hand || rc=1
+  return "$rc"
+}
+
 case "$WHAT" in
   unit) run_unit ;;
   find) run_find ;;
@@ -1394,6 +1541,7 @@ case "$WHAT" in
   intent) run_intent ;;
   settings) run_settings ;;
   rereview) run_rereview ;;
+  sources) run_sources ;;
   -h | --help) usage ;;
   *) echo "run.sh: unknown test kind: $WHAT" >&2; usage ;;
 esac
