@@ -85,10 +85,10 @@ run_unit() {
   fi
   echo "== install tests"
   bash "$HERE/test_install.sh" || rc=1
-  echo "== checker, previous-folder and settings reader tests"
+  echo "== checker, previous-folder, settings reader and start-run tests"
   if python3 -m pytest --version > /dev/null 2>&1; then
     (cd "$HERE" && python3 -m pytest -q -p no:cacheprovider test_check_findings.py \
-      test_check_previous.py test_read_settings.py) || rc=1
+      test_check_previous.py test_read_settings.py test_start_run.py) || rc=1
   else
     echo "python tests: skipped (pytest is not installed for python3)"
   fi

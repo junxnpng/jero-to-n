@@ -6,11 +6,11 @@ description: Checks the current branch against its intent and acceptance criteri
 # jreview-intent
 
 Run the steps in order. One subagent reads the code; you do not judge criteria yourself. Write
-only in the run folder, `.jreview/worktrees/` and `info/exclude`; never edit the code under
-review. Report; never block. `<skill>` is the folder of this file; read nothing else outside
-the run folder, `<repo>`, the `--settings` file and the intent and criteria files named. Run
-each shell command alone, without `;`, `&&`, `$(...)` or here-documents: take the time from
-one plain `date -u +%Y%m%dT%H%M%SZ` call.
+only in the run folder and `.jreview/worktrees/` (`start_run.py` also adds to `info/exclude`);
+never edit the code under review. Report; never block. `<skill>` is the folder of this file;
+read nothing else outside the run folder, `<repo>`, the `--settings` file and the intent and
+criteria files named. Run each shell command alone, without `;`, `&&`, `$(...)` or
+here-documents, from `<repo>` (`git rev-parse --show-toplevel`).
 
 ## 1. Arguments
 
@@ -34,26 +34,14 @@ number belongs to the one above; else each non-empty line is one criterion, numb
 No criteria but an intent: the one criterion is `1. The change does what the intent says:
 <intent text>.` (the intent copied in, so the verifier sees it).
 
-## 2. Fix the change and the run folder
+## 2. Run folder and packet
 
-As in `jreview-find`, so either skill can start a run folder and the other add to it:
-
-1. `<repo>` = `git rev-parse --show-toplevel`; run every command from `<repo>`. With `--run`:
-   the folder must hold `packet/meta.txt` (else say so and stop); take `<base>`, `<mb>`,
-   `<head>` from its lines `base: `, `merge base: `, `head: `; stop with a message when it has
-   `report.md` ("already verified: start a new run") or an `intent-status.txt` starting with
-   `intent: ok` ("intent already checked"). Without `--run`: `<mb>` = `git merge-base <base>
-   HEAD` (none: say so, stop), `<head>` = `git rev-parse HEAD`; use `<head>` from here on.
-2. Uncommitted changes (`git status --porcelain -- . ':!.jreview'`): say "uncommitted changes
-   are not reviewed (only commits up to <short head>)". `git diff --quiet <mb> <head>` exits 0:
-   say "nothing to review: no committed change" (with `--run`, write `intent-status.txt` as
-   `intent: skipped: empty diff`) and stop.
-3. Without `--run`: add `.jreview/` to `git rev-parse --git-path info/exclude` if missing;
-   `<run>` = `<repo>/.jreview/<date -u +%Y%m%dT%H%M%SZ>-<short head>/`; make `packet/` and
-   `candidates/`; `packet/meta.txt` = the three lines above. If missing: `packet/diff.patch` =
-   `git diff <mb> <head>`; `packet/rules.md` = `git show <base>:REVIEW.md`, else the "Default
-   rules" below (never the working tree's `REVIEW.md`).
-4. Write `packet/intent.md` (the intent, or `(none)`) and `packet/acceptance.md` (the
+1. Run `python3 <skill>/bin/start_run.py intent <base>`, adding `<the --run folder>` when
+   given (the same script as `jreview-find`'s, so either skill can start a run folder and the
+   other add to it). It writes `packet/meta.txt`, `packet/diff.patch`, `packet/rules.md`.
+   Non-zero exit: print its output and stop. Else `<run>` (last part `<run name>`) and `<head>`
+   are its `run: ` and `head: ` lines; keep each `note: ` line for the final message.
+2. Write `packet/intent.md` (the intent, or `(none)`) and `packet/acceptance.md` (the
    criteria as `<n>. <text>` lines). Never commit messages, `git log` output or agent reports.
    Run `python3 <skill>/bin/read_settings.py --record <run> <the --settings file, or ->
    intent` (it writes the `intent:` line of `packet/settings.txt`); never edit that file yourself.
@@ -92,21 +80,6 @@ text comes from the packet, never from the reply. Keep existing rows as they are
 ## 5. Status and message
 
 Write `<run>/intent-status.txt`, one line: `intent: ok, <N> candidates (<M> criteria)` or
-`intent: failed: <reason>`. Print that line, the run folder path, the note of 2.2 if any, each
+`intent: failed: <reason>`. Print that line, the run folder path, the notes of 2.1, each
 criterion as `<n> <verdict>`, and the new candidates as `<id> <path>:<line> <claim>`, or "no
 candidates". Say that they are unverified; `/jreview-verify --run <run>` checks them.
-
-## Default rules (the same text as in `jreview-find`)
-
-```
-Look for behaviour and security defects that this change adds: wrong results on a reachable
-path, crashes, lost or corrupted data, broken error handling, races, injection, missing
-authorization or validation, secrets leaked by run-time behaviour (logs, responses, errors).
-
-Do not report: style and lint items (formatting, naming, comments, docstring wording, type
-hints, imports); test strength (missing tests, weak assertions, coverage); problems that
-existed before the change (a defect counts only if the change adds it or makes it
-reachable); secrets committed as literals in the diff.
-
-Never run build, lint or tests to look for defects.
-```
