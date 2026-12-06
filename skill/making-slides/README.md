@@ -1,9 +1,10 @@
 # making-slides (slide bundle)
 
 The four sub-skills used to live in `making-slides/skills/`. They are now siblings in `skill/`;
-each requires `skill/making-slides` and this skill requires the four (`feature.toml`). Until the
-sub-skills' `<bundle>` path is changed (restructure pull request 2), install them with the old
-`setup.sh`, which still builds from `jun-skills/`.
+each requires `skill/making-slides` and this skill requires the four (`feature.toml`). The
+sub-skills find this skill's scripts at its installed path, `<bundle>` =
+`${CLAUDE_CONFIG_DIR:-~/.claude}/skills/making-slides` (restructure pull request 2; it was
+the folder two levels above the sub-skill), so install all five together.
 
 
 ### Skills

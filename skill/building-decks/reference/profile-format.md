@@ -43,4 +43,4 @@ table_colors: {head_fill: dark, head_text: white, text: "#333333", band: "#F1F1F
 - `sample` is the 1-based slide number in that language's template; `slots` map deck.yaml fields to
   placeholder idx. Find them with python-pptx (`slide.placeholders` → `placeholder_format.idx`).
 - Slide-number placeholders (idx 12 in many templates) are kept even when empty.
-- Example: `scripts/make_sample_profile.py <dir>` writes a full working profile.
+- Example: `<bundle>/scripts/make_sample_profile.py <dir>` (`<bundle>` = the making-slides skill folder) writes a full working profile.

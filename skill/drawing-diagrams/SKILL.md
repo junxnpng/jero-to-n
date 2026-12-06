@@ -5,7 +5,7 @@ description: Draws slide diagrams as draw.io, Mermaid, or SVG in the deck's pale
 
 # Drawing diagrams
 
-Freedom: medium for layout, low for the rules below. `<bundle>` = the making-slides folder: `realpath <this dir>/../..` (this folder may be a link).
+Freedom: medium for layout, low for the rules below. `<bundle>` = the making-slides folder: `${CLAUDE_CONFIG_DIR:-~/.claude}/skills/making-slides` (the installed skill, a sibling of this one).
 
 ## Files (per figure id, under `figures/` of the version folder, or the current folder standalone)
 - `<id>.fig.yaml`: purpose, source, svg, png, `slot_in: [w, h]`, `min_pt`, `palette`,

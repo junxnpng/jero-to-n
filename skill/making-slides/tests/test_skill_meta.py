@@ -6,7 +6,9 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILLS = [ROOT / "SKILL.md"] + sorted(ROOT.glob("skills/*/SKILL.md"))
+# The four sub-skills are siblings of this skill (skill/<name>/ in the repository).
+SUBSKILLS = ("outlining-talks", "drawing-diagrams", "building-decks", "reviewing-slides")
+SKILLS = [ROOT / "SKILL.md"] + [ROOT.parent / name / "SKILL.md" for name in SUBSKILLS]
 
 
 @pytest.mark.parametrize("path", SKILLS, ids=lambda p: p.parent.name)

@@ -5,7 +5,7 @@ description: Assembles a .pptx from deck.yaml; clones a template profile's sampl
 
 # Building decks
 
-Freedom: low. Run the scripts; do not hand-edit XML. `<bundle>` = the making-slides folder: `realpath <this dir>/../..` (this folder may be a link).
+Freedom: low. Run the scripts; do not hand-edit XML. `<bundle>` = the making-slides folder: `${CLAUDE_CONFIG_DIR:-~/.claude}/skills/making-slides` (the installed skill, a sibling of this one).
 Python = `$PY` (`scripts/cfg.py python`). Settings and lookup order: the top `SKILL.md`.
 
 ## Template mode (a template profile)
@@ -14,7 +14,7 @@ $PY <bundle>/scripts/build_deck.py <vdir> [--profile <profile_dir>]    # reads <
 ```
 - The profile folder holds `profile.yaml` (template file per language), `template_map.yaml` (roles,
   sample slides, placeholder idx, palette, fonts, content slot, text budget) and optional rules.
-  Format: `reference/profile-format.md`. No profile yet: `scripts/make_sample_profile.py <dir>` writes
+  Format: `reference/profile-format.md`. No profile yet: `<bundle>/scripts/make_sample_profile.py <dir>` writes
   an example from python-pptx's default template; map a real template the same way.
 - If the profile has a rules file (`profile.yaml` `rules:`), read its checklist first.
 - deck.yaml slide fields: `role` (the roles in template_map.yaml, e.g. cover | toc | section |

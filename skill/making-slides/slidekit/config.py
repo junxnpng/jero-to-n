@@ -45,7 +45,7 @@ DEFAULTS = {
     "tools.puppeteer_cache": "~/.cache/puppeteer",
 }
 HINTS = {
-    "profile": "a template profile folder (profile.yaml + template_map.yaml); see skills/building-decks",
+    "profile": "a template profile folder (profile.yaml + template_map.yaml); see the building-decks skill",
     "ref_dir": "folder of reference decks (only for reference mode by file name)",
     "official_pptx_glob": "glob that finds the official pptx skill folder (its OOXML validator)",
     "python": "python with python-pptx, cairosvg, lxml, Pillow, PyYAML (defaults to the running one)",

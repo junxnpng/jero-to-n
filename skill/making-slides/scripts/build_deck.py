@@ -4,7 +4,7 @@
 Usage: build_deck.py <version_dir> [--profile <profile_dir>]
 deck.yaml: meta {lang, output: build/deck.pptx, profile?}, slides: [{role, title, subtitle, team, date,
 governing, items, caption, content: {bullets: [...]} | {figure: {svg, png, alt, box?, embed?}}, notes}]
-Roles and slots: <profile>/template_map.yaml (format: skills/building-decks/reference/profile-format.md).
+Roles and slots: <profile>/template_map.yaml (format: reference/profile-format.md of the building-decks skill).
 Profile lookup: --profile, deck.yaml meta.profile, MAKING_SLIDES_PROFILE, user config `profile`.
 """
 import argparse
