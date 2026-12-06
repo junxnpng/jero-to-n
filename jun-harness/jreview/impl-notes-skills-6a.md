@@ -228,7 +228,7 @@ Open after the fixes:
   started. `run.sh` does not check either (no test change); the README says so.
 - Each `SKILL.md` (find, intent, verify, jreview) has one sentence: run each shell command
   alone, without `;`, `&&`, `$(...)` or here-documents, and (find, intent, jreview) take the
-  time from one plain `date` call. Lengths now: find 99, intent 112, verify 106, jreview 40
+  time from one plain `date` call. Lengths now: find 98, intent 111, verify 106, jreview 39
   lines (L3 still open: the sentence and the stop rule added more than `--record` saved).
 
 | Run | Result | Cost | Denials |
