@@ -12,7 +12,9 @@ Needs Python 3.11 or newer (the scripts rerun under one on PATH if `python3` is 
 
 ## 1. Write the acceptance file (a person, or the planning agent with one)
 
-`.jverify/acceptance/<id>.toml`; the file name is the id:
+`.jverify/acceptance/<id>.toml`, the file name is the id; commit it alone or leave it to
+the test side. One acceptance file per change: a change stacked on another uses that
+branch as `--base`.
 
 ```toml
 schema = 1
@@ -68,8 +70,8 @@ The result is `.git/jverify/<head>/jverify-acceptance/result.json`. Locks are in
 | id | status |
 |---|---|
 | `A-0` | person: the change adds no acceptance file; unknown: it adds two or more, or one that is not valid |
-| `I-7` | fail: an acceptance file of the base modified or deleted; the head's acceptance file, acceptance tests or `[[replaces]]` files differ from the lock; a locked acceptance file (found by id, task or a branch at head) left out of the change. unknown: an acceptance file with no lock |
-| `H-1` | fail: a commit that touches acceptance-kind files also touches other files than those of `[[replaces]]` |
+| `I-7` | fail: an acceptance file of the base modified or deleted; the head's acceptance file, acceptance tests or `[[replaces]]` files differ from the lock, or its lock cannot be read; a locked acceptance file (found by id or a branch at head) left out of the change. unknown: an acceptance file with no lock, or another lock that cannot be read |
+| `H-1` | fail: a commit (merges aside) that touches acceptance-kind files also touches other files than those of `[[replaces]]` |
 
 To person (`needs_person`): no acceptance file, and each `[[replaces]]` entry.
 
@@ -81,6 +83,8 @@ To person (`needs_person`): no acceptance file, and each `[[replaces]]` entry.
   and lock again, and record it under `[[objections]]`.
 - **H-1:** split the commit: acceptance files alone, then the implementation.
 - **No lock:** have the test side run step 2. Never lock your own change.
+- **Left out:** restore the acceptance commit. If that change was dropped for good, a
+  person (never the implementer) removes its `.git/jverify/locks/<id>.json`.
 
 ## Report
 
