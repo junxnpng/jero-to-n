@@ -18,7 +18,9 @@ Your prompt gives:
   diff, not comments or commit messages about it. If the change is already implemented,
   still do not read it. A test written from the code checks what the code does, not what
   the criteria ask.
-- Existing `_test.go` files of the same package, only to reuse their test helpers.
+- Existing `_test.go` files of the same package, only to see how tests there are set up.
+  Call no helper defined outside your own files: only your files are locked, and a
+  helper elsewhere can be changed to pass anything. Write the helpers you need.
 
 ## Steps
 
@@ -38,8 +40,9 @@ Your prompt gives:
    should fail before the change is implemented. Do not change code to make them build or
    pass; that is the implementer's work.
 5. Commit the acceptance file and your test files, and nothing else, in one commit:
-   `git add <those files>` then `git commit -m "Add acceptance tests of <id>"`. A commit
-   that mixes them with other files fails the change (H-1).
+   `git add <those files>` then `git commit -m "Add acceptance tests of <id>" -- <those
+   files>`, so nothing else staged goes in. `git show --stat HEAD` must list only them: a
+   commit that mixes them with other files fails the change (H-1).
 6. Lock them: `python3 ~/.claude/skills/jverify-acceptance/scripts/lock.py <id>`. It must
    print `locked <id>`; if it refuses, fix what it names and lock again.
 

@@ -81,6 +81,9 @@ class Format(unittest.TestCase):
                 (lambda d: d.update(replaces=[{"file": "a_test.go", "action": "rewrite"}]), "reason is missing"),
                 (lambda d: d.update(objections=[{"item": 1, "by": "implementer", "decision": "x", "date": 1}]),
                  "by must be one of"),
+                (lambda d: d["tests"].update(acceptance=["a\nb_test.go"]), "inside the repository"),
+                (lambda d: d.update(replaces=[{"file": "a\tb_test.go", "action": "delete", "reason": "r"}]),
+                 "inside the repository"),
                 (lambda d: d.pop("items"), "[[items]] is missing")):
             data = good()
             edit(data)
@@ -216,7 +219,7 @@ class Real(unittest.TestCase):
         self.assertEqual((code, self.status(result)["I-7"]), (1, "fail"))
 
     def test_a_locked_acceptance_file_left_out_fails(self):
-        for how in ("branch", "task"):
+        for how in ("branch",):
             with self.subTest(how=how):
                 self.setUp()
                 self.repo.git("checkout", "-q", "-B", "feat", self.repo.base)
@@ -237,12 +240,15 @@ class Real(unittest.TestCase):
                                     for e in result["checks"][1]["evidence"]), result["checks"])
 
     def test_a_locked_acceptance_file_merged_before_is_not_left_out(self):
-        self.accept()
-        self.lock(ID)
-        base = self.repo.git("rev-parse", "HEAD")            # merged with the task's first change
+        self.repo.git("checkout", "-q", "-B", "feat", self.repo.base)
+        self.accept(parent="feat")
+        self.repo.git("checkout", "-q", "-B", "feat")
+        self.lock(ID)                                        # found by the branch feat later
+        base = self.repo.git("rev-parse", "HEAD")            # then merged
         other = GOOD.replace(ID, "CACHE-2").replace(TEST, "internal/cache/other_acceptance_test.go")
         self.repo.change({".jverify/acceptance/CACHE-2.toml": other,
                           "internal/cache/other_acceptance_test.go": TEST_CODE.replace("Evicts", "Other")}, parent=base)
+        self.repo.git("checkout", "-q", "-B", "feat")        # the next change on the same branch
         self.assertEqual(self.lock("--base", base, "CACHE-2")[0], 0)
         code, result = self.check(base=base)
         self.assertEqual((code, self.status(result)["I-7"]), (0, "pass"), result["checks"])
@@ -258,6 +264,46 @@ class Real(unittest.TestCase):
         code, result = self.check()
         self.assertEqual((code, self.status(result)["I-7"]), (1, "fail"))
         self.assertIn(f"{TEST}: an acceptance-kind file the lock does not cover", result["checks"][1]["evidence"])
+
+    def test_an_acceptance_test_with_a_non_ascii_path_passes(self):
+        odd = "internal/café/x_acceptance_test.go"
+        self.repo.change({FILE: GOOD.replace(TEST, odd), odd: TEST_CODE})
+        self.lock(ID)
+        self.implement()
+        code, result = self.check()
+        self.assertEqual((code, self.status(result)), (0, {"A-0": "pass", "I-7": "pass", "H-1": "pass"}),
+                         result["checks"])
+
+    def test_a_merge_commit_of_the_change_into_the_base_passes(self):
+        self.accept()
+        self.lock(ID)
+        feature = self.implement()
+        self.repo.git("checkout", "-q", "-B", "ci", "origin/main")
+        self.repo.git("merge", "-q", "--no-ff", "-m", "Merge", feature)
+        code, result = self.check()
+        self.assertEqual((code, self.status(result)), (0, {"A-0": "pass", "I-7": "pass", "H-1": "pass"}),
+                         result["checks"])
+
+    def test_two_changes_of_one_task_in_parallel_pass(self):
+        self.repo.git("checkout", "-q", "-B", "feat", self.repo.base)
+        self.accept(parent="feat")
+        self.repo.git("checkout", "-q", "-B", "feat")
+        self.lock(ID)                                        # CACHE-1 of task T-1, not merged
+        other = GOOD.replace(ID, "CACHE-2").replace(TEST, "internal/cache/other_acceptance_test.go")
+        self.repo.change({".jverify/acceptance/CACHE-2.toml": other,
+                          "internal/cache/other_acceptance_test.go": TEST_CODE.replace("Evicts", "Other")})
+        self.lock("CACHE-2")
+        self.implement()
+        code, result = self.check()
+        self.assertEqual((code, self.status(result)["I-7"]), (0, "pass"), result["checks"])
+
+    def test_a_lock_of_another_id_that_cannot_be_read_is_unknown(self):
+        self.accept()
+        self.lock(ID)
+        self.implement()
+        (self.locks / "OTHER-1.json").write_text("{")
+        code, result = self.check()
+        self.assertEqual((code, self.status(result)["I-7"]), (2, "unknown"), result["checks"])
 
     def test_lock_refuses_what_it_cannot_lock(self):
         self.accept(GOOD.replace('type = "bugfix"', 'type = "hotfix"'))

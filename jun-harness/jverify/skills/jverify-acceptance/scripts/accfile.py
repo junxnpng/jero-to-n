@@ -48,6 +48,7 @@ def _int(value):
 
 def _rel_path(value):
     return (_str(value) and not value.startswith("/") and "\\" not in value
+            and not any(ord(c) < 32 or ord(c) == 127 for c in value)
             and all(p not in ("", ".", "..") for p in value.split("/")))
 
 
@@ -163,6 +164,9 @@ def hashes(blobs, rev, paths):
     """{path: sha256 of its content at rev, or None when it is not there}"""
     out = {}
     for p in sorted(paths):
+        if not _rel_path(p):              # one line per name in cat-file --batch
+            out[p] = "not a plain path"
+            continue
         data = blobs.data(f"{rev}:{p}")
         out[p] = None if data is None else hashlib.sha256(data).hexdigest()
     return out
@@ -209,10 +213,10 @@ def current(lock):
                                                             "commit": None}
 
 
-def find(folder, acc_id, task, branches):
+def find(folder, acc_id, branches):
     """[(lock, how)] of the locks that concern a change: by the id of the acceptance file
-    it adds, by that file's task, or by the branches whose tip is head. `how` is the first
-    of "id", "task", "branch" that matched."""
+    it adds ("id"), or by the branches whose tip is head ("branch"). A lock that cannot be
+    read may concern it too ("broken"). Not by task: changes of one task run in parallel."""
     found = []
     names = sorted(os.listdir(folder)) if os.path.isdir(folder) else []
     for name in names:
@@ -222,8 +226,8 @@ def find(folder, acc_id, task, branches):
         cur = current(lock)
         if acc_id and lock["id"] == acc_id:
             found.append((lock, "id"))
-        elif task and cur.get("task") == task:
-            found.append((lock, "task"))
+        elif lock.get("broken"):
+            found.append((lock, "broken"))
         elif set(cur.get("branches") or []) & set(branches):
             found.append((lock, "branch"))
     return found

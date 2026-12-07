@@ -14,10 +14,11 @@ Checks (`person`: passes, listed in needs_person for a person to look at):
        that is not valid                                                     -> unknown
   I-7  an acceptance file of the base modified or deleted; the head's acceptance-kind
        files (the file, its acceptance tests, the files of [[replaces]]) differ from the
-       lock; a locked acceptance file (found by id, task or branch) left out    -> fail
-       an acceptance file without a lock                                       -> unknown
-  H-1  a commit that touches acceptance-kind files touches other files too, but those
-       of [[replaces]]                                                          -> fail
+       lock, or its lock cannot be read; a locked acceptance file (found by id, or by a
+       branch at head) left out                                                -> fail
+       an acceptance file without a lock; another lock that cannot be read     -> unknown
+  H-1  a commit (merges aside) that touches acceptance-kind files touches other files
+       too, but those of [[replaces]]                                          -> fail
   [[replaces]] not empty: existing tests are rewritten or deleted               -> person
 """
 import argparse
@@ -60,13 +61,12 @@ def check(cid, status, why, evidence=()):
 
 
 def commits(repo, base, head):
-    """[(sha, {paths})] of merge-base..head; a merge is compared with its first parent."""
-    out = git(repo, "log", "--format=%x01%H", "--name-only", "--no-renames",
-              "--diff-merges=first-parent", f"{base}..{head}")
+    """[(sha, {paths})] of the commits of merge-base..head but merges: a merge only joins
+    commits that are listed themselves, and I-7 checks what it leaves in the files."""
     found = []
-    for block in out.split("\x01")[1:]:
-        sha, _, rest = block.partition("\n")
-        found.append((sha.strip(), {p for p in rest.splitlines() if p}))
+    for sha in git(repo, "rev-list", "--no-merges", f"{base}..{head}").split():
+        out = git(repo, "diff-tree", "-z", "-r", "--name-only", "--no-renames", "--root", sha)
+        found.append((sha, {p for p in out.split("\0")[1:] if p}))
     return found
 
 
@@ -116,12 +116,15 @@ def run(repo, base_ref, head_ref):
             if accfile.is_acceptance_file(f.path) and f.status != "added":
                 fails.append(f"{f.path}: an acceptance file of the base {f.status}")
         own_id = acc["id"] or (os.path.splitext(os.path.basename(path))[0] if path else None)
-        task = (data or {}).get("change", {}).get("task")
         own = None
         folder = accfile.locks_dir(repo)
-        for lock, how in accfile.find(folder, own_id, task, accfile.branches_at(repo, head)):
+        for lock, how in accfile.find(folder, own_id, accfile.branches_at(repo, head)):
             if lock["id"] == own_id:
                 own = lock
+                continue
+            if how == "broken":
+                unknown.append(f"{folder}/{lock['id']}.json cannot be read ({lock['broken']}): "
+                               "it may be the lock of a file left out")
                 continue
             locked = accfile.file_of(lock["id"])
             if locked in added or blobs.data(f"{base_tip}:{locked}") is not None:
