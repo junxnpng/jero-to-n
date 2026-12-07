@@ -198,6 +198,20 @@ PR 하나가 한 단계다. 머지되면 그 스킬은 바로 쓸 수 있다. V0
   - 버그 수정 확인: 수용 테스트가 merge-base에서 실패해야 한다
   - 이의 제기와 `[[replaces]]`
   - 옮길 출처: `acceptance.item_states`, `tests_layer.bugfix_check`, `tests/real/test_acceptance_real.py`
+- **V7a 구현에서 정한 것(2026-12-07):**
+  - 수용 파일은 `.jverify/acceptance/<id>.toml`이다(이전 설계와 같다). 형식은 이전 `validate`를 그대로
+    옮겼다(`test`, `cmd`, `suite`, `differential`). 수용 테스트는 파일의 `[tests].acceptance`가 가리키는
+    것뿐이다. 설정 파일의 패턴은 옮기지 않았다.
+  - 스크립트는 `accfile.py`(형식, 잠금 저장), `acceptance.py`(검사, jverify-run이 부른다), `lock.py`다.
+    잠금은 `<git common dir>/jverify/locks/<id>.json`에 이력으로 쌓고, 읽을 수 없는 잠금은 덮어쓰지 않는다.
+    잠금은 수용 id, 수용 파일의 task, head를 가리키는 로컬·원격 브랜치 이름으로 찾는다.
+  - 검사: A-0(수용 파일 없음은 사람 확인, 둘 이상이거나 형식이 틀리면 unknown), I-7, H-1.
+    수용 파일이 틀리거나 둘 이상이면 수용 테스트를 알 수 없으므로 H-1은 unknown이다.
+  - 테스트 작성 쪽은 `writer.md`를 따르는 서브에이전트다. 수용 파일, `go.mod`, 파일 이름,
+    `[interfaces].public`, 같은 패키지의 테스트 도우미만 읽는다. 테스트를 쓰고 혼자 커밋한 뒤 직접 잠근다.
+  - 남은 것: grade는 `.jverify/**`를 민감 경로로 보아 수용 파일이 있는 변경을 red로 만든다. 그래서 수용
+    파일이 있으면 늘 jverify-acceptance가 돈다. intake의 I-1은 `[[replaces]]`를 모르므로, 테스트 작성 쪽이
+    기존 테스트를 고치면 fail을 낸다. 둘 다 V7b에서 다시 본다.
 - **의존:** V7b는 V3을 쓰고, V5가 있으면 V5도 쓴다. 다른 스킬의 결과 파일이 없는 항목은
   `needs-human`(`layer-not-run`)이 된다.
 
