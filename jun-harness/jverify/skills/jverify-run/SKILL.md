@@ -74,7 +74,8 @@ grade's rules or a skill, or run the skills one by one to leave a failing one ou
 
 - **Skills:** a recommended skill that is not written yet (`jverify-acceptance`) is
   `not-run`, so a red change ends as `person` for now. `jverify-review` reads a jreview run:
-  run `/jreview` before `jverify-run`, or review is unknown.
+  run `/jreview` and jverify-review's repro step before `jverify-run`, or review is
+  unknown (no run) or sends every finding to a person (no repros).
 - **Time:** the skills run one after another; mutation testing can take many minutes.
 - **One run at a time** per head and out folder: two runs at once overwrite each other's
   results.

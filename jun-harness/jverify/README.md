@@ -13,15 +13,15 @@
 | V3 | `jverify-tests` | 3층: 변경된 Go 패키지의 테스트를 head와 base에서 돌려 새 실패, 빌드 깨짐, 사라지거나 skip된 테스트, 불안정한 테스트만 낸다 | 머지됨 |
 | V4 | `jverify-static` | 2층: head와 base에서 Go 빌드, vet, tidy, staticcheck, govulncheck, gofmt, gitleaks를 돌려 변경이 새로 만든 결과만 낸다 | 머지됨 |
 | V5 | `jverify-mutation` | 4층: base 테스트를 head 코드에서(M-0), 바뀐 줄의 gremlins 변이를 잡는지(M-1), base 테스트가 잡던 변이를 놓치지 않는지(M-4), 새 테스트가 base 코드에서 실패하는지(M-2) | 머지됨 |
-| V6a | `jverify-review` | 7층: jreview 실행 폴더의 finding마다 재현 테스트를 head와 base에서 돌려, head에서만 실패하면 fail, 보여 주지 못한 finding은 사람 확인 | 머지 대기 |
-| V6b | jverify-review | 재현 테스트를 쓰는 단계: 구현하지 않은 서브에이전트가 finding마다 재현 테스트를 쓴다 | 예정 |
+| V6a | `jverify-review` | 7층: jreview 실행 폴더의 finding마다 재현 테스트를 head와 base에서 돌려, head에서만 실패하면 fail, 보여 주지 못한 finding은 사람 확인 | 머지됨 |
+| V6b | `jverify-review` | 재현 테스트를 쓰는 단계: 구현하지 않은 서브에이전트가 finding마다 재현 테스트를 쓰고(`repro.md`), `repros.py`가 답을 검사해 finding마다 한 번만 저장한다 | 머지 대기 |
 | V7 | jverify-acceptance | 수용 기준, 잠금, 항목 상태 | 예정 |
 | V8 | `jverify-run` | grade를 먼저 돌리고 그 추천 목록의 스킬을 같은 커밋에 차례로 돌려 판정 하나(pass, fail, person)를 낸다. 인계 문서와 confirm/waive는 나중에 | 첫 판 머지됨 |
 
 스크립트가 있는 스킬은 결과를 `.git/jverify/<head-sha>/<스킬>/result.json`에 씁니다. 종료 코드는
 0 pass, 1 fail, 2 unknown, 3 오류입니다. 형식은 `plan.md` 4장에 있습니다.
 
-남은 순서는 V6a → V6b → V7입니다. 한 번에 검증하려면 `jverify-run`을 씁니다(종료 코드 0 pass, 1 fail, 2 person, 3 오류). `jverify-intake`와 `jverify-grade`는 Python 3.11 이상이
+남은 순서는 V6b → V7입니다. 한 번에 검증하려면 `jverify-run`을 씁니다(종료 코드 0 pass, 1 fail, 2 person, 3 오류). `jverify-intake`와 `jverify-grade`는 Python 3.11 이상이
 필요합니다(`jverify-tests`, `jverify-static`은 3.9 이상). `python3`가 그보다 오래됐으면 PATH의
 `python3.13`, `python3.12`, `python3.11` 가운데 실제로 3.11 이상인 첫 것으로 스스로 다시 실행하고,
 없으면 3으로 끝납니다.

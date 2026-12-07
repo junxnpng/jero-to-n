@@ -52,7 +52,6 @@ PERSON = {"not-reproduced": "its repro test passes on the head: the claim is not
 TIMED_OUT = '"Output":"panic: test timed out'
 
 
-
 class Invalid(Exception):
     pass
 
@@ -150,6 +149,11 @@ def repro_of(run, finding):
             repro = load_json(path)
         except (Invalid, OSError) as e:
             return None, f"repros/{finding['id']}.json cannot be read: {e}"
+    return check_repro(repro)
+
+
+def check_repro(repro):
+    """(the repro to run, None) or (None, why it is not run)."""
     if not isinstance(repro, dict):
         return None, "the repro is not an object"
     if repro.get("kind") == "cmd":
@@ -253,8 +257,7 @@ def run(repo, base_ref, head_ref, run_dir, opts, folder):
     if head_ref == "HEAD" and git(repo, "status", "--porcelain", "--untracked-files=normal").strip():
         result["notes"].append("uncommitted or untracked files are not checked: commit them and run again")
     os.makedirs(folder, exist_ok=True)
-    log = os.path.join(folder, "review.log")
-    open(log, "w", encoding="utf-8").close()
+    open(log := os.path.join(folder, "review.log"), "w", encoding="utf-8").close()
     run_dir = os.path.abspath(run_dir) if run_dir else find_run(repo, head, base)
     if run_dir is None:
         return unknown(result, f"no jreview run for head {head[:12]} and merge base {base[:12]} in "
@@ -369,11 +372,10 @@ def main(argv=None):
     ap.add_argument("--out")
     try:
         opts = ap.parse_args(argv)
+        if opts.timeout <= 0:
+            ap.error("--timeout must be more than 0")
     except SystemExit as e:
         return 3 if e.code else 0
-    if opts.timeout <= 0:
-        print(f"{SKILL}: --timeout must be more than 0", file=sys.stderr)
-        return 3
     try:
         repo = git(opts.repo, "rev-parse", "--show-toplevel").strip()
         head = git(repo, "rev-parse", "--verify", f"{opts.head}^{{commit}}").strip()
