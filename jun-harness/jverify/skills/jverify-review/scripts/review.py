@@ -40,7 +40,7 @@ MAX_BYTES = 8 * 1024 * 1024
 MAX_CODE = 256 * 1024
 MAX_FINDINGS = 30
 ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$")
-TEST_RE = re.compile(r"^([A-Za-z0-9_./-]+):(Test[A-Za-z0-9_]*)$")
+TEST_RE = re.compile(r"^([A-Za-z0-9_./-]+):(Test(?:[A-Z0-9_][A-Za-z0-9_]*)?)$")   # names go test runs
 SEVERITIES = ("high", "medium", "low")
 PERSON = {"not-reproduced": "its repro test passes on the head: the claim is not shown",
           "on-base-too": "its repro test fails on the base too: not added by this change",
