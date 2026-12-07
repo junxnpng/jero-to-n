@@ -49,8 +49,8 @@ you never write, edit or retell test code, nor pass it your notes on the change.
 2. For each `todo` id, one at a time: `<s> start <run> <id>` prints a prompt; start one
    general-purpose subagent, not in the background, with exactly that output as its prompt.
    Then always `<s> save <run> <id>`: it checks the reply, writes `<run>/repros/<id>.json`
-   and removes the worktree; exit 1 means no repro (the line says why). A finding gets one
-   writer: `start` refuses a second.
+   and removes the worktree; exit 1 means no repro (the line says why). Each runs once per
+   finding: a refusal is final, never ask the subagent again.
 3. `<s> clean <run>` removes any worktree left. Then run `review.py`.
 
 ## Repros

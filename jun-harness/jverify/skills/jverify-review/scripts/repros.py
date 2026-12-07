@@ -12,8 +12,8 @@ writes test code. `start` checks the finding has no repro yet, adds a git worktr
 run's head under <repo>/.jreview/worktrees/, and prints the subagent's whole prompt.
 The subagent writes its reply to <run>/repro-writers/<id>.json. `save` checks that reply
 and writes <run>/repros/<id>.json once (never over one that is there), then removes the
-worktree. A finding gets one writer: `start` refuses a second time. `clean` removes
-every worktree `start` left. review.py runs the repros.
+worktree. A finding gets one writer and one save: `start` and `save` refuse a second
+time. `clean` removes every worktree `start` left. review.py runs the repros.
 
 Exit codes: 0 done (list, start, clean; save: a repro was saved), 1 nothing saved or not
 started (the finding has a repro or was started before, the reply is missing, not valid
@@ -99,13 +99,18 @@ def do_start(run, fid):
         raise Refused(f"{fid} already has a repro; a repro is written once")
     reply = run.reply(fid)
     os.makedirs(os.path.dirname(reply), exist_ok=True)
-    if os.path.lexists(run.started(fid)):     # one writer per finding: never asked again
-        raise Refused(f"a repro writer was started for {fid} already; it is not asked again")
+    try:                                       # one writer per finding: never asked again
+        open(run.started(fid), "x").close()    # taken first, so two starts cannot clash
+    except FileExistsError:
+        raise Refused(f"a repro writer was started for {fid} already; it is not asked again") from None
     tree = run.worktree(fid)
-    remove_worktree(run.repo, tree)
-    os.makedirs(os.path.dirname(tree), exist_ok=True)
-    git(run.repo, "worktree", "add", "--detach", tree, run.head)
-    open(run.started(fid), "x").close()
+    try:
+        remove_worktree(run.repo, tree)
+        os.makedirs(os.path.dirname(tree), exist_ok=True)
+        git(run.repo, "worktree", "add", "--detach", tree, run.head)
+    except BaseException:
+        os.unlink(run.started(fid))            # no writer was asked: it may be started again
+        raise
     print(f"Read the file {os.path.join(SKILL_DIR, 'repro.md')} from its first line to its last and follow it.")
     print(f"claim: {f['path']}:{f['line']}: {f['claim']}")
     print(f"repository: {tree}")
@@ -116,13 +121,20 @@ def do_start(run, fid):
 def do_save(run, fid):
     run.finding(fid)
     try:
-        if run.has_repro(fid):
-            raise Refused(f"{fid} already has a repro; a repro is written once")
-        repro = read_reply(run, fid)
-        write_once(run.saved(fid), repro)
+        if not os.path.lexists(run.started(fid)):
+            raise Refused(f"no repro writer was started for {fid}: run start first")
+        try:                                   # one save per writer: a refusal is final
+            open(run.started(fid)[:-len(".started")] + ".done", "x").close()
+        except FileExistsError:
+            raise Refused(f"the reply for {fid} was saved or refused already") from None
+        repro = read_reply(run, fid)          # start refused a finding with a repro;
+        write_once(run.saved(fid), repro)      # write_once refuses one saved since
         print(f"saved: {run.saved(fid)}  ({repro['test']})")
     finally:
-        remove_worktree(run.repo, run.worktree(fid))
+        try:
+            remove_worktree(run.repo, run.worktree(fid))
+        except (RunError, GitError, OSError) as e:   # never changes what save did
+            print(f"repros: warning: {e}; run clean", file=sys.stderr)
 
 
 def read_reply(run, fid):
@@ -144,9 +156,17 @@ def read_reply(run, fid):
         raise Refused(f"the repro is not valid: {why}")
     if reply.get("expect", "fail") != "fail":
         raise Refused('the repro is not valid: "expect" must be "fail"')
-    kind = git(run.repo, "cat-file", "-t", f"{run.head}:{checked['file']}", ok=(0, 1, 128)).strip()
-    if kind:
-        raise Refused(f"the repro is not valid: {checked['file']} is already in the head")
+    if not os.path.basename(checked["file"]).startswith("repro_"):
+        raise Refused("the repro is not valid: its file name must start with repro_")
+    if not re.search(rf"^func {checked['name']}\(\s*\w+\s+\*testing\.T\s*\)", checked["code"], re.M):
+        raise Refused(f"the repro is not valid: its code has no func {checked['name']}(t *testing.T)")
+    for side, rev in (("head", run.head), ("base", run.base)):
+        if git(run.repo, "cat-file", "-t", f"{rev}:{checked['file']}", ok=(0, 1, 128)).strip():
+            raise Refused(f"the repro is not valid: {checked['file']} is already in the {side}")
+    prefix = "" if checked["folder"] == "." else checked["folder"] + "/"
+    listed = git(run.repo, "ls-tree", "--name-only", run.head, prefix or ".", ok=(0, 128)).splitlines()
+    if not any(n.endswith(".go") for n in listed):
+        raise Refused(f"the repro is not valid: the head has no Go package in {checked['folder']}")
     repro["expect"] = "fail"
     return repro
 
