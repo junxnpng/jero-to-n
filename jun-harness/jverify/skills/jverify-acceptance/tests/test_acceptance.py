@@ -15,10 +15,10 @@ TESTKIT = SKILL.parents[1] / "testkit"
 sys.path.insert(0, str(SKILL / "scripts"))
 sys.path.insert(0, str(TESTKIT))
 
-import accfile  # noqa: E402
-import acceptance  # noqa: E402
-import lock as lock_mod  # noqa: E402
-import repo as repo_mod  # noqa: E402
+import accfile
+import acceptance
+import lock as lock_mod
+import repo as repo_mod
 
 ID = "CACHE-1"
 FILE = f".jverify/acceptance/{ID}.toml"

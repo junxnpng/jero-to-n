@@ -29,7 +29,7 @@ REEXEC = "JVERIFY_REEXEC"           # set while a rerun under a newer Python sta
 PYTHONS = ("python3.13", "python3.12", "python3.11")
 
 try:
-    import tomllib  # noqa: F401
+    import tomllib
     os.environ.pop(REEXEC, None)      # not passed on to what this run starts
 except ModuleNotFoundError:           # Python older than 3.11: rerun under a newer one once
     import shutil
@@ -49,8 +49,8 @@ except ModuleNotFoundError:           # Python older than 3.11: rerun under a ne
           + " on PATH runs it", file=sys.stderr)
     sys.exit(3)                       # an error, never "fail"
 
-import accfile  # noqa: E402
-from gitread import Blobs, GitError, changed_files, git  # noqa: E402
+import accfile
+from gitread import Blobs, GitError, changed_files, git
 
 SKILL = "jverify-acceptance"
 
