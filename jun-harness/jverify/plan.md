@@ -174,6 +174,13 @@ PR 하나가 한 단계다. 머지되면 그 스킬은 바로 쓸 수 있다. V0
     만든 결함이 아니므로 사람 확인이다. base 패키지가 repro 없이도 빌드·테스트되지 않거나
     `--timeout`을 넘기면 비교할 수 없으므로 unknown이다. 명령 repro(`kind: cmd`)는 돌리지 않고 사람 확인으로 넘긴다.
   - 가짜 리뷰어 대신 테스트가 jreview 실행 폴더를 직접 만든다. 스크립트는 리뷰를 하지 않는다.
+  - V6b: `repros.py`의 `start`가 run의 head로 git worktree(`.jreview/worktrees/<run>-repro-<id>`)를
+    만들고 서브에이전트 프롬프트를 그대로 찍는다. 메인 에이전트는 그 출력만 넘기고 테스트 코드를 쓰거나
+    고치지 않는다. 서브에이전트(`repro.md`)는 head에서 결함 때문에 실패하는 Go 테스트를 쓰고 돌려 본 뒤
+    `<run>/repro-writers/<id>.json`에 답을 쓴다. 쓸 수 없으면 `none`과 이유를 쓴다. `save`는 답을
+    review.py와 같은 규칙(`check_repro`)으로 검사하고, head에 없는 파일인지 보고, `repros/<id>.json`을
+    한 번만 쓴다(덮어쓰지 않는다). finding마다 작성자는 하나다: `start`는 두 번째 요청을 거절한다.
+    실패하는 테스트가 나올 때까지 다시 묻는 것을 막기 위해서다.
 
 ### V7a, V7b jverify-acceptance
 
