@@ -73,8 +73,8 @@ jun-harness/jverify/
 
 ## 5. 단계
 
-PR 하나가 한 단계다. 머지되면 그 스킬은 바로 쓸 수 있다. V0~V4는 머지됐다. 남은 순서는
-**V5 → V8 → V6 → V7**이다(8장 #7). 표는 단계 번호 순서로 둔다.
+PR 하나가 한 단계다. 머지되면 그 스킬은 바로 쓸 수 있다. V0~V7a와 V8 첫 판은 머지됐다. 남은 것은
+**V7b**와 V8의 나머지다(8장 #7). 표는 단계 번호 순서로 둔다.
 
 | 단계 | 스킬 | 하는 일 | 머지 뒤 바로 되는 것 |
 |---|---|---|---|
@@ -221,6 +221,127 @@ PR 하나가 한 단계다. 머지되면 그 스킬은 바로 쓸 수 있다. V0
     기존 테스트를 고치면 fail을 낸다. 둘 다 V7b에서 다시 본다.
 - **의존:** V7b는 V3을 쓰고, V5가 있으면 V5도 쓴다. 다른 스킬의 결과 파일이 없는 항목은
   `needs-human`(`layer-not-run`)이 된다.
+- **V7b 설계(2026-12-09, 권고대로 확정):**
+  - 지금 있는 것:
+    - jverify-tests의 `result.json`에는 테스트별 결과가 없다(개수만 있다).
+    - jverify-mutation의 `new_tests`에는 새 테스트마다 base 코드에서의 결과가 있다
+      (`revert`: killed, survived, undecided; `counts`: fails-on-base, bundle, not-counted, undecided).
+      이전의 `bugfix_check`가 하던 일(수용 테스트를 base 코드에 얹어 돌리기)과 같다. 상한은 30개다.
+    - jverify-run은 grade의 `recommended` 순서대로 돌리고, red 목록에서 acceptance가 마지막이다.
+      그래서 acceptance는 같은 실행에서 tests와 mutation이 쓴 결과를 읽을 수 있다.
+    - `[[replaces]]`는 intake, tests, mutation 어디에서도 쓰지 않는다.
+  - **나눈다:** diff가 약 1,000줄을 넘을 것이므로 둘로 나눈다.
+    - **V7b1:** 항목 상태와 버그 수정 확인. acceptance와 tests의 작은 변경이다.
+    - **V7b2:** 이의 제기와 `[[replaces]]`. acceptance, intake, grade, tests, mutation을 고친다.
+      아래에서 다시 V7b2a와 V7b2b로 나눈다.
+  - **V7b1:**
+    - jverify-tests의 `result.json`에 `results: {"head": {<폴더>:<Test>: pass|fail|skip|unstable}}`를
+      더한다. 최상위 테스트만 넣는다. 계약에 필드 하나를 더하는 것이다.
+    - acceptance는 다른 스킬의 결과를 `.git/jverify/<head>/<스킬>/result.json`에서 읽는다
+      (`--out`이 있으면 그 상위 폴더에서 읽는다). 스킬 이름, head, base가 맞을 때만 쓴다. 맞지 않으면
+      그 스킬은 돌지 않은 것으로 본다. 코드는 여전히 돌리지 않는다(git과 결과 파일만 읽는다).
+    - 새 검사 A-1(항목 상태). 항목마다 검사들의 상태를 모아 가장 나쁜 것을 쓴다. 순서는
+      disputed > failed > unverified > needs-human > verified이다. `test` 검사 하나는 아래처럼 정한다.
+
+      | 조건 | 상태 | 사유 |
+      |---|---|---|
+      | `[tests].acceptance` 파일에 그 테스트 함수가 없다 | unverified | not-an-acceptance-test |
+      | jverify-tests 결과가 없다 | needs-human | layer-not-run |
+      | head에서 없거나 skip | unverified | missing-or-skipped |
+      | head에서 fail 또는 unstable | failed | test-failed |
+      | head pass, mutation 결과 없음 | needs-human | layer-not-run |
+      | head pass, `new_tests`에 없음(상한 초과, 새 테스트가 아님) | needs-human | not-checked-on-base |
+      | head pass, base 결과가 유형 규칙에 맞음 | verified | |
+      | head pass, base 결과가 유형 규칙에 어긋남 | 아래 표 | |
+
+    - 유형 규칙(`[change].type`별 base 결과). 이전 설계는 유형을 구분하지 않았다. refactor와 port는
+      동작을 지켜야 하므로 base에서도 통과해야 맞다. 그래서 이번에 나눈다.
+
+      | 유형 | killed(base에서 실패) | survived(base에서 통과) | undecided(base에서 빌드 안 됨) |
+      |---|---|---|---|
+      | bugfix | verified | failed: passes-on-base | needs-human: does-not-build-on-base |
+      | feature | verified | bundle이면 verified, 아니면 unverified | verified(새 API), 메모를 남긴다 |
+      | refactor, port | failed: behaviour-changed | verified | needs-human: does-not-build-on-base |
+
+    - `Fuzz` 테스트, `cmd`, `suite`, `differential` 검사는 아직 돌리는 스킬이 없으므로
+      needs-human(not-run)이다. `human` 항목은 needs-human(그 reason)이다. 검사가 없는 항목은
+      unverified(no-checks)이다.
+    - A-1의 상태는 failed가 있으면 fail, unverified나 disputed가 있으면 unknown, 아니면 pass다.
+      needs-human 항목은 `needs_person`에 하나씩 오른다. `result.json`에 `items`를 더한다(항목마다 n, kind,
+      status, reason, checks).
+    - A-0이 unknown이거나 수용 파일이 없으면 A-1은 돌지 않는다(pass, 항목 없음).
+    - jverify-run은 바꾸지 않는다. acceptance의 status와 `needs_person`으로 판정이 맞게 나온다.
+    - 옮길 출처: `acceptance.item_states`, `_test_check`, `_by_layer4`, 그리고 `test_ids`(수용 테스트
+      파일에서 테스트 함수 이름 찾기).
+  - **V7b1 구현에서 정한 것(2026-12-10):**
+    - 항목 상태는 `scripts/items.py`에 두고, `acceptance.py`가 A-1로 부른다. 다른 스킬의 결과는
+      `--out` 폴더의 상위 폴더(기본 `.git/jverify/<head>/`)에서 읽는다.
+    - mutation 행에서 `undecided`이면서 `built`가 거짓이 아니면(빌드됐지만 결과가 없음) 유형과 상관없이
+      needs-human(`no-result-on-base`)이다. 유형 규칙의 "빌드 안 됨"은 `built: false`일 때만 쓴다.
+    - head에서 `unstable`이면 failed(`test-unstable`)다. `Fuzz` 테스트는 head에서 통과해도 퍼징을 돌린
+      스킬이 없으므로 needs-human(`fuzzing-not-run`)이다.
+    - 수용 파일이 없으면 A-1은 pass(항목 없음)이고, 수용 파일이 틀리거나 둘 이상이면 unknown이다.
+    - jverify-tests의 `results.head`에는 최상위 테스트만 넣고, 재실행에서 결과가 바뀐 테스트와 새 테스트
+      가운데 재실행에서 실패한 것은 `unstable`로 적는다.
+    - 실제 실행(sessiond, 02-fix-validate의 수정): 수용 테스트가 base에서 실패하면 두 항목이 verified,
+      base에서 통과하는 수용 테스트를 넣으면 A-1 fail(`passes-on-base`)이다. 이때 mutation의 M-2도
+      fail이다.
+    - 남은 것(V7b2에서 본다):
+      - refactor와 port의 수용 테스트는 base에서 통과해야 맞다. 그런데 mutation M-2는 이런 새 테스트를
+        `not-counted`로 보고 fail을 낸다.
+      - M-2는 새 테스트를 30개까지만 base에서 돌린다. 그 밖의 수용 테스트는 needs-human
+        (`not-checked-on-base`)이다.
+  - **V7b2 설계(2026-12-10):** 다시 둘로 나눈다. 스킬 다섯을 고치면 diff가 1,000줄을 넘기 때문이다.
+    - **V7b2a 이의 제기** (acceptance만 고친다):
+      - 구현자는 수용 파일을 고칠 수 없다. 그래서 이의는 잠금처럼 work tree 밖인
+        `<git common dir>/jverify/objections/<id>.json`에 적는다.
+      - `objection.py <id> <item> "<이유>"`: 열린 이의를 더한다. 항목 번호가 head의 수용 파일에 없으면 거절한다.
+      - `objection.py --close <id> <item>`: 이의를 닫는다. head의 수용 파일 `[[objections]]`에 그 항목의 결정이
+        있을 때만 닫힌다. 결정은 테스트 작성 쪽이나 사람이 적고 다시 잠근다(`lock.py`). 닫힌 이의는 지우지
+        않고 이력으로 남긴다.
+      - A-1: 열린 이의가 있는 항목은 disputed(사유는 이의의 이유)이고, A-1은 unknown이다. `needs_person`에도
+        오른다. 읽을 수 없는 이의 파일은 unknown이다.
+      - 이전 설계는 이의가 걸린 테스트 파일을 2~5층에서 뺐다. 여기서는 빼지 않는다. 그 테스트가 head에서
+        실패하면 jverify-tests가 fail을 내고, acceptance는 disputed를 낸다. 결정이 나기 전에는 통과시키지
+        않는다는 뜻이다.
+      - `SKILL.md`의 "When it fails"와 `writer.md`(결정을 적고 다시 잠그는 절차)를 고친다.
+      - 구현에서 정한 것(2026-12-10):
+        - 스크립트 이름은 `objection.py`다(`object`는 Python 내장 이름과 겹친다). `--list <id>`도 있다.
+        - 항목 하나에 열린 이의는 하나뿐이다. 닫을 때마다 `[[objections]]` 항목 하나를 쓴다. 같은 항목에
+          두 번째 이의를 닫으려면 두 번째 결정이 있어야 한다.
+        - 닫으려면 그 커밋의 파일이 잠금과 맞아야 한다. 결정을 적으면 수용 파일이 바뀌므로 테스트 작성 쪽이
+          다시 잠가야 한다.
+        - 열린 이의는 검사 결과와 `human` 항목보다 앞선다. 이의가 가리키는 항목이 수용 파일에 없거나 이의
+          파일을 읽을 수 없으면 A-1은 unknown이다. 읽을 수 없는 이의 파일은 덮어쓰지 않는다.
+        - 결정 절차는 `writer.md`에 있다. 프롬프트에 `objection: <item>: <이유>`를 더해 테스트 작성
+          서브에이전트를 다시 부른다.
+        - 실제 실행(sessiond, base에서 통과하는 수용 테스트): 이의를 열면 A-1이 fail에서 unknown(disputed)으로
+          바뀌고, 결정 없이 닫으려 하면 거절된다.
+    - **V7b2b `[[replaces]]`와 수용 파일을 다른 스킬이 알게 하기** (intake, tests, mutation, grade):
+      - 공유 모듈 `accread.py`를 intake, tests, mutation에 같은 사본으로 둔다(`test_skills.py`의 `SHARED`에
+        더한다). 변경이 더한 수용 파일이 정확히 하나이고 읽히면 `type`, `[tests].acceptance`의 파일,
+        `[[replaces]]`의 (file, test, action)을 준다. 아니면 아무것도 주지 않는다. 형식 검사는 acceptance의
+        A-0이 한다.
+      - tests와 mutation은 Python 3.9에서도 돈다. `tomllib`이 없으면 수용 파일을 읽지 않고 메모만 남긴다.
+        이때는 지금처럼 동작한다(fail은 fail로 남는다). 거짓 통과는 생기지 않는다.
+      - 완화는 fail을 `needs_person`으로 옮기는 것뿐이다. 사유에 "jverify-acceptance의 I-7이 잠금과 맞는지
+        본다"고 적는다. 잠금이 없거나 다르면 acceptance가 unknown이나 fail을 내므로 전체 판정은 통과하지
+        않는다.
+        - intake I-1: `[[replaces]]`에 오른 파일의 변경과 삭제
+        - tests T-set: `action = "delete"`인 항목의 테스트가 head에서 사라진 것. `test`가 없는 항목은 base의
+          그 파일에 있던 테스트 함수 전부다.
+        - mutation M-0, M-4: "head 코드 + base 테스트" 트리에서 `[[replaces]]`의 파일은 head의 것을 쓴다
+          (지운 것은 뺀다).
+      - mutation M-2: `[tests].acceptance` 파일의 테스트는 base에서 돌린 결과만 `new_tests`에 적고 판정하지
+        않는다. 유형에 따른 판정은 acceptance의 A-1이 한다. 그래서 refactor와 port의 수용 테스트가 M-2에서
+        fail이 되지 않는다. 이 테스트들은 30개 상한에 넣지 않고 모두 돌린다.
+      - grade: `.jverify/acceptance/*.toml`을 더하기만 한 파일은 민감 경로로 세지 않는다. 대신 등급을 최소
+        yellow로 올리고 `recommended`에 jverify-acceptance를 더한다. 그래야 다른 스킬이 `[[replaces]]`를
+        믿어도 acceptance가 꼭 돈다. base의 수용 파일을 고치거나 지운 변경과 `.jverify/` 아래 다른 파일은
+        그대로 red다.
+      - mutation.py(398줄)와 tests.py(400줄)는 한도에 닿아 있다. 더하는 코드는 `accread.py`에 두고,
+        모자라면 M-2를 `mutants.py`로 옮긴다.
+    - 순서: V7b2a → V7b2b. 서로 기대지 않는다.
 
 ### V8 jverify-run (조립)
 
