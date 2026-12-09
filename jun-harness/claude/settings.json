@@ -169,6 +169,7 @@
     ]
   },
   "crossSessionInbound": "accept",
+  "agentPushNotifEnabled": true,
   "cleanupPeriodDays": 180,
   "tui": "fullscreen",
   "theme": "dark-ansi",
