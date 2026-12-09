@@ -77,8 +77,8 @@ git add -A && git commit && git push
   each one was made from, so every sync says when the relay changed a kept file since
   (compare, carry over, `--keep` again) and when both are equal again (delete its line: the
   fix reached the source). Keep the list short: send each change to the source repo too.
-- Local folders: a folder under `jun-harness/` named in `harness-local.list` (now `jreview`
-  and `jverify`: specs and plans of tools not built yet) is this repo's own. It is not built
+- Local folders: a folder under `jun-harness/` named in `harness-local.list` (now `jverify`;
+  `jreview` until it moved to `skill/` and `harness/jreview/`) is this repo's own. It is not built
   into `dist/` and a sync neither writes nor deletes it, committed or not. Any other new
   folder under `jun-harness/` still stops the build.
 - Not mirrored: `mac-harness/` (this repo's own layer; see jflow below), `link.sh` and `tools/`. This repo keeps its own versions, which also run on
@@ -165,3 +165,65 @@ tests/test_build_link.sh    # merge.py + link.sh
 tests/test_setup.sh         # setup.sh + sync-from-vault.sh
 shellcheck -x -S style setup.sh sync-from-vault.sh link.sh tests/*.sh
 ```
+
+## New layout (being migrated)
+
+The repository is moving to a layout by feature (`harness/restructure/docs/spec.md`). The
+new folders and scripts exist next to the old ones; this machine still runs on `setup.sh`
+and the old `dist/` until the switch (restructure pull request 3). Nothing below is used for
+`~/.claude` yet.
+
+- `harness/<feature>/`: one harness feature. Installed parts: `agents/`, `hooks/`, `rules/`,
+  `files/` (placed at `~/.claude/<path>`), a `settings.json` fragment, an `AGENTS.md`
+  fragment. Not installed: `docs/`, `tests/`, `README.md`. `harness/core` holds the global
+  settings (copied from `jun-harness/`, without the jflow parts). `harness/jflow` holds jflow
+  (copied from `jun-harness/claude/`; per-machine config in `harness/jflow/README.md`).
+- `skill/<name>/`: one skill, linked as a whole. The four `making-slides` sub-skills are
+  siblings now and find the parent's scripts at its installed path.
+- jreview was moved, not copied (pull request 2): its five skills are `skill/jreview*`, its
+  documents and tests `harness/jreview/` (`harness/jreview/README.md`). It has no old-layout
+  copy and no own `install.sh` any more: install it with `scripts/install.sh`, or link
+  `~/.claude/skills/<name>` to `skill/<name>` by hand until the switch.
+- Every feature has a two-line `feature.toml`: `description` and `requires`.
+- `upstream/`: B's outbox towards A (`upstream/README.md` gives the form).
+
+### Install
+
+A machine names its features in `~/.config/jero-to-n/features.list`
+(`cp scripts/features.list.example ~/.config/jero-to-n/features.list`, then edit).
+`scripts/install.sh` builds `dist/` from the list (links into the feature folders plus the
+merged `settings.json` and the joined `AGENTS.md`, with `CLAUDE.md` a link to it) and links
+the config folder to it, one link per entry. The dry run is the default. Try it on a test
+home:
+
+```
+T=$(mktemp -d)
+scripts/install.sh --list scripts/features.list.example --dist "$T/dist" --link "$T/h/.claude"
+scripts/install.sh --apply --list scripts/features.list.example --dist "$T/dist" --link "$T/h/.claude"
+scripts/install.sh --check --list scripts/features.list.example --dist "$T/dist" --link "$T/h/.claude"
+```
+
+`--prune` removes the links of features that left the list (only links the script made,
+recorded in `dist/LINKS`). Values that differ per machine (such as `model`) are not decided
+by the install: pass a JSON file with `--machine-settings FILE`; it is merged last, over the
+fragments. There is no built-in path; without the option, or with a FILE that does not
+exist, nothing is merged.
+
+### Sync
+
+- A to B: A writes the changed feature folders, `outbox.list` (a hash per file) and
+  `CHANGES.md` into the vault folder C. `scripts/receive.sh --from C` shows what would be
+  added, changed or deleted; `--apply` writes it into the work tree (nothing is committed),
+  then run `scripts/install.sh --apply`. A feature changed on both sides stops the run;
+  `--take <f>` or `--keep <f>` decides it.
+- B to A: `scripts/offer.sh <kind>/<name>` puts a copy and a change note into `upstream/`;
+  A reads it with git. `scripts/offer.sh --clear <kind>/<name>` removes the entry once A has
+  taken it; `scripts/offer.sh --check` fails while a note says TODO or a copy is stale.
+- Known gap: when B deletes a feature, nothing tells A. There is no delete note in
+  `upstream/`.
+
+### Tests
+
+`scripts/test.sh` runs everything: shellcheck, the secret scan, `tests/test_tools.py`, the
+install, receive and offer tests, the migration test, the old tests, and each feature's
+`tests/run.sh`. `scripts/test.sh --only scripts` skips the feature tests.

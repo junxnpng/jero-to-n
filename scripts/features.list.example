@@ -1,0 +1,29 @@
+# Features installed on this machine by scripts/install.sh.
+# Copy to ~/.config/jero-to-n/features.list (or pass --list FILE) and remove what this machine
+# does not need. One feature per line: harness/<name> or skill/<name>. Lines starting with #
+# are comments.
+#
+# Order: the list order decides the order of the merged settings.json arrays (hooks run in
+# that order) and of the joined AGENTS.md. Keep harness/core first. "requires" in a
+# feature.toml is only checked for presence; it does not order anything.
+#
+# Per-machine settings values (such as model) do not belong here: pass them with
+# scripts/install.sh --machine-settings FILE.
+harness/core
+harness/jflow
+harness/jreview
+skill/making-slides
+skill/outlining-talks
+skill/drawing-diagrams
+skill/building-decks
+skill/reviewing-slides
+skill/unslop
+skill/tdd
+skill/correct
+skill/technical-writing
+skill/spec-interview
+skill/jreview
+skill/jreview-find
+skill/jreview-intent
+skill/jreview-sources
+skill/jreview-verify
