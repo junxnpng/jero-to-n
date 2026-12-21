@@ -114,6 +114,9 @@ def export(args, j):
                   f"commit back failed. Do not push it; reset the vault to {before[:12]} by hand.",
                   file=sys.stderr)
             return 1
+        if old is not None and not tracked:  # the reset removed the untracked file --replace overwrote
+            with open(dest, "wb") as handle:
+                handle.write(old)
         print(f"publish failed: {published}; the commit {vault_commit[:12]} was taken back. Do not push.",
               file=sys.stderr)
         return 1

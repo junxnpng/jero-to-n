@@ -179,13 +179,18 @@ class NodeTest(unittest.TestCase):
     def test_odd_file_names(self):
         self.add("job.added", nodes=["gpu1"], sudo=False)
         (self.repo / " lead.txt").write_text("a\n")
-        (self.repo / os.fsdecode(b"bad\xff.txt")).write_text("b\n")
+        try:
+            (self.repo / os.fsdecode(b"bad\xff.txt")).write_text("b\n")
+            bad = True
+        except OSError:  # macOS takes no file name that is not UTF-8
+            bad = False
         self.git(self.repo, "add", "-A")
         self.git(self.repo, "commit", "--quiet", "-m", "odd")
         result = self.jflow("node", "gpu1", "--", "true", cwd=self.job)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((self.remote / "j1/tree/ lead.txt").exists())
-        self.assertTrue(os.path.exists(os.path.join(os.fsencode(self.remote), b"j1/tree/bad\xff.txt")))
+        if bad:
+            self.assertTrue(os.path.exists(os.path.join(os.fsencode(self.remote), b"j1/tree/bad\xff.txt")))
         self.assertEqual(self.jflow("node", "gpu1", "--", "true", cwd=self.job).returncode, 0)
 
     def test_nested_repository_is_not_copied(self):
