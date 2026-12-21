@@ -521,6 +521,14 @@ class VaultTest(JflowTest):
         self.assertEqual(self.export("a.md", "--replace").returncode, 0)
         self.assertEqual(self.git(self.vault, "rev-list", "--count", f"{start}..HEAD"), "1")
 
+    def test_a_failed_publish_puts_an_untracked_file_back(self):
+        self.approve(self.pin)
+        (self.vault / "loose.md").write_text("mine\n")
+        self.config({"repo": str(self.vault), "branch": "main", "publish": "exit 3"})
+        self.assertEqual(self.export("loose.md", "--replace").returncode, 1)
+        self.assertEqual((self.vault / "loose.md").read_text(), "mine\n")
+        self.assertEqual(self.git(self.vault, "status", "--porcelain"), "?? loose.md")
+
     def test_refuses_links_folders_and_ignored_paths(self):
         self.approve(self.pin)
         outside = self.tmp / "outside"
