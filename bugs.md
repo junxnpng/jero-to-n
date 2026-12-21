@@ -10,10 +10,9 @@
 
 | # | 문제 | 재현 | 영향 | 고칠 방향 |
 |---|---|---|---|---|
-| B1 | `guard_git_push`가 `--config-env=<이름>=<변수>`처럼 `=`로 붙여 쓴 옵션을 보지 못한다. 띄어 쓴 `--config-env <이름>=<변수>`와 `-c <이름>=<값>`만 잡는다 (`harness/hooks/guard_git_push.py`의 옵션 검사, `option in ("-c", "--config-env")`) | 내 저장소가 origin인 폴더에서 `git --config-env=remote.origin.url=X push origin main`을 훅에 넣으면 exit 0. 띄어 쓰면 exit 2 | 원격 주소를 명령 안에서 바꿔치기해도 훅이 설정에 적힌 원래 주소로 "내 저장소"라고 판단한다. 남의 저장소로 가는 push가 이 형태에서는 훅을 지난다. auto 모드의 판정 모델이 한 겹 더 있다 | `--config-env=`로 시작하는 옵션도 같은 검사에 넣고, 재현 테스트를 추가한다 |
-| B2 | 파이프로 넘긴 Python은 훅이 읽지 않는다. `python3 -c '...'`와 here-document 안의 코드는 읽는다 | `echo 'import subprocess;subprocess.run(["git","push","<남의 주소>","main"])' \| python3`을 훅에 넣으면 exit 0. 같은 코드를 `python3 -c`로 주면 exit 2 | Python을 거쳐 push하는 명령이 이 형태에서는 훅을 지난다. 다른 인터프리터와 스크립트 파일도 같은 종류의 한계다 | 훅으로 다 막을 수 없는 종류다. 파이프 뒤에 인터프리터가 오고 앞쪽 글에 `push`가 있으면 건너뛰는 정도만 넣을지, 한계로 문서에 적고 둘지 정한다 |
+| B2 | 파이프로 넘긴 Python 코드는 `echo`, `printf`로 넘긴 것만 훅이 읽는다. `cat 파일 | python3`, 다른 인터프리터(`node`, `ruby` 등)와 그들이 읽는 스크립트 파일 안의 push는 읽지 않는다 | `cat x.py | python3`(x.py 안에 `git push <남의 주소>`)를 훅에 넣으면 exit 0 | 그 형태로 남의 저장소에 push하면 훅을 지난다. auto 모드의 판정 모델이 한 겹 더 있다 | 읽을 수 있는 파일이면 그 내용을 본다. 인터프리터는 하나씩 더할지 정해야 한다 |
 
-두 항목은 jflow의 `research` 과제(8단계의 실제 실행)에서 리뷰 세션이 찾았고, 훅에 직접 넣어 재현했다
+B1(고침)과 B2는 jflow의 `research` 과제(8단계의 실제 실행)에서 리뷰 세션이 찾았고, 훅에 직접 넣어 재현했다
 (2026-12-20).
 
 ## jflow
@@ -22,6 +21,7 @@
 |---|---|---|---|---|
 | B3 | chief가 `session.started`를 세션을 띄운 뒤 10~20초 늦게 적는다. 두 세션을 함께 띄우면 둘 다 띄운 뒤에 적는다 | 테스트 ledger에서 `session.started`와 그 세션의 첫 기록 시각을 비교 | ledger만 보면 세션이 실제보다 늦게 시작한 것으로 보인다. `--stats`의 단계별 시간은 `step.started`로 재서 영향이 없다 | 그대로 둔다. 시간을 `session.started`로 재지 않는다 |
 | B4 | work 세션을 깨우는 데 25~45초가 든다 (멈추고, 프로세스가 끝나길 기다리고, 다시 엶) | 테스트 ledger의 `review.done`과 `session.woken` 사이 | 수정 라운드마다 그만큼 늦어진다 | Claude Code에 살아 있는 백그라운드 세션에 메시지를 넣는 방법이 생기면 바꾼다 |
+| B11 | `jflow.py`가 500줄 한도에 정확히 닿아 있다 | `wc -l harness/jflow/jflow.py` | 다음에 `jflow.py`에 무엇을 더하면 한도를 넘는다 | 더할 때 `submit` 또는 `check-exit`를 도움 파일로 옮긴다 |
 
 ## 고친 것 (참고)
 
@@ -38,3 +38,9 @@
 | 9 뒤 | B8: push 훅이 github.com만 생각했다. 다른 호스트의 `/api/v3`로 가는 `curl` 쓰기가 통과했고, `gh repo sync <호스트>/<내 계정>/<이름>`은 막혔다 | 호스트와 무관하게 판단. 재현 테스트 추가 |
 | 9 뒤 | 브랜치 이름이 긴 일은 push에서야 거부됐다 (브랜치 이름 길이를 제한하는 호스트) | 정책 `max_branch_length`(25). chief가 등록할 때 묻고 `jflow clone`이 거부함 |
 | 9 뒤 | chief가 저장소 밖에서 호스트 없이 `gh`를 불러 github.com으로 갔다 | 카드의 대상을 `<host>/<owner>/<name>`으로 쓰고 `gh api`에 `--hostname`을 붙임 |
+| 10~12 뒤 | B1: `guard_git_push`가 `--config-env=<이름>=<변수>`처럼 붙여 쓴 옵션을 보지 못했다 | 붙여 쓴 형태도 원격 설정 변경으로 보고 건너뜀. 재현 테스트 추가 |
+| 10~12 뒤 | B2 일부: `echo`, `printf`로 파이프해 넘긴 Python 코드를 읽지 않았다 | 셸과 같은 방식으로 읽음. 재현 테스트 추가 (나머지는 B2에 남김) |
+| 10~12 뒤 | B10: `jflow node`의 tar가 앞 복사에서 남은 링크를 따라 일 폴더 밖에 쓸 수 있었다 | 파일이 든 폴더도 함께 보내, tar가 남은 링크를 폴더로 바꿈. 재현 테스트 추가 |
+| 10~12 뒤 | 역할 세션이 스스로 `nodes.allowed` 줄을 써서 node와 sudo를 허락받을 수 있었다 | `jflow node`가 chief와 사용자가 쓴 줄만 봄 |
+| 10~12 뒤 | vault의 publish가 실패해도 커밋이 남아 다음 push에 섞였다 | 그 커밋을 되돌림 (`git reset --keep`, 막히면 손으로 하라고 알림) |
+| 10~12 뒤 | vault에 `--replace`로 덮어쓴 추적 안 된 파일이, 커밋이 실패하면 지워졌다 | 덮어쓰기 전 내용을 되돌려 놓음 |

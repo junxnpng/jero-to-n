@@ -8,11 +8,12 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+HOOKS = {"claude": "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/", "codex": "${CODEX_HOME:-$HOME/.codex}/hooks/"}
 PASSING_TEST = "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_ok(self):\n        pass\n"
 
 
 def entry(script, tool="claude", matcher="Bash", **extra):
-    command = f'python3 "$HOME/.{tool}/hooks/{script}"'
+    command = f'python3 "{HOOKS[tool]}{script}"'
     return {"matcher": matcher, "hooks": [{"type": "command", "command": command, "timeout": 10, **extra}]}
 
 
@@ -80,6 +81,8 @@ class DeployTest(unittest.TestCase):
         run = self.deploy()
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertIn("Preview only", run.stdout)
+        self.assertIn("jflow-{plan,test,work,review}.config.toml", run.stdout)
+        self.assertFalse((self.repo / "codex/jflow-work.config.toml").exists())
         self.assertEqual(self.home_names(), [".claude"])
         self.assertFalse((self.home / ".claude").is_symlink())
         self.assertFalse((self.repo / "codex/hooks.json").exists())
@@ -108,6 +111,11 @@ class DeployTest(unittest.TestCase):
         agents = (self.repo / "AGENTS.md").read_text()
         self.assertEqual((self.home / ".claude/CLAUDE.md").read_text(), agents)
         self.assertEqual((self.home / ".codex/AGENTS.md").read_text(), agents)
+        for role in ("plan", "test", "work", "review"):
+            profile = (self.home / f".codex/jflow-{role}.config.toml").read_text()
+            self.assertIn("developer_instructions = " + "'" * 3, profile)
+            self.assertIn("You run in Codex", profile)
+        self.assertFalse((self.home / ".codex/jflow-chief.config.toml").exists())
         for path in (".claude/skills", ".agents/skills"):
             self.assertEqual((self.home / path).resolve(), self.repo / "skills")
         for path in (".claude/hooks", ".codex/hooks"):
@@ -206,7 +214,7 @@ class DeployTest(unittest.TestCase):
         self.assert_rejected("claude/error.py: not in harness/hooks-list.md")
 
     def test_command_must_call_a_managed_script(self):
-        for command in ("echo hi", 'python3 "$HOME/.claude/hooks/../x.py"', None):
+        for command in ("echo hi", 'python3 "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/../x.py"', None):
             self.settings({"Stop": [{"hooks": [{"type": "command", "command": command}]}]})
             self.assert_rejected("must call exactly one script")
 

@@ -227,7 +227,7 @@ Remote Control 자동 연결과 휴대폰 알림, Ubuntu.
   | `vault` | 승인된 결과 파일을 ai-vault에 넣고 커밋과 push를 한다. 웹 게시를 겸한다 | `research` |
   | `pr` | 작업 브랜치를 fork에 push하고 PR을 연다 | `code` |
 
-  `vault`의 구현은 미룬다. ai-vault를 회사 기계에서 확인해야 한다.
+  `vault`는 12단계에서 만들었다 (제안, 확인 전).
 - 유형에는 카드를 두지 않는다. 흐름 카드 안의 줄로 적고, 작업 방법이 길면 스킬을 가리킨다.
 - `pr` 출구: 작업 리뷰가 승인되면 chief가 work 세션을 깨우고, work 세션이 push와 PR 열기를 끝까지 한다.
 
@@ -485,9 +485,9 @@ Remote Control 자동 연결과 휴대폰 알림, Ubuntu.
   | 7 (만듦) | PR 이후: CI 고리, `feedback`, `rebase` | CI가 있는 연습용 저장소 |
   | 8 (만듦) | `research` 흐름: `research.md`, `export` | 실제 실행. 출구 `file` |
   | 9 (만듦) | `status --stats` | 앞 단계에서 쌓인 ledger |
-  | 10 | nodes | 회사에서 |
-  | 11 | Codex 흐름: 역할 카드의 Codex용 빌드 | Codex로 실제 실행 |
-  | 12 | `vault` 출구 | 회사에서 |
+  | 10 (만듦, 확인 전) | nodes | 회사에서 |
+  | 11 (만듦, 확인 전) | Codex 흐름: 역할 카드의 Codex용 빌드 | Codex로 실제 실행 |
+  | 12 (만듦, 확인 전) | `vault` 출구 | 회사에서 |
 
 ### 3단계에서 정해진 세부 (2026-12-20)
 
@@ -625,6 +625,81 @@ Remote Control 자동 연결과 휴대폰 알림, Ubuntu.
   출구까지 5/8 (나머지 셋은 일부러 넣은 질문, 취소, rebase). 일 하나의 중앙값 6.7분.
 - 찾았지만 고치지 않은 문제는 `bugs.md`에 모은다 (push 훅의 빈틈 둘, jflow의 작은 문제 셋).
 
+### 10단계에서 만든 것 (2026-12-21, 사용자가 아직 확인하지 않음)
+
+아래는 내 제안으로 만든 것이다. 사용자가 PR에서 확인하기 전에는 정해진 것이 아니다.
+
+- 기계 목록은 chief 홈 폴더의 `nodes.json`이다 (`repos.json` 옆, 커밋하지 않음):
+  `{"<이름>": {"ssh": "<ssh 대상>", "root": "<그 기계의 일 폴더 위치>", "about": "<무엇이 있는지>"}}`.
+  `root`의 기본값은 `/tmp/jflow-work`다.
+- 등록할 때 chief가 쓸 node와 sudo를 묻고 `job.added`에 `nodes`(이름 목록), `sudo`(참/거짓)를 적는다.
+  도중에 사용자가 더 허락하면 `nodes.allowed{nodes, sudo}`를 적는다. 모든 역할 세션의 첫 메시지에
+  "Nodes: ..." 또는 "No node" 줄이 들어간다.
+- 세션은 node에 직접 ssh하지 않고 `jflow node <이름> -- '<명령>'`만 쓴다 (`harness/jflow/jflow_node.py`).
+  명령 앞의 `--`는 꼭 있어야 한다. 하는 일: 일의 허락 확인(이름, 명령 안의 sudo, su, doas, pkexec. 글자를 숨긴
+  명령은 못 잡으므로 실수를 막는 장치일 뿐이고, 실제 한계는 auto 모드 규칙과 node의 sudo 설정이다), `repo/`의 작업 트리(git이 추적하는 파일과 무시하지 않는
+  새 파일)를 tar로 `<root>/<일>/tree`에 복사, 거기서 명령 실행, 종료 값을 그대로 돌려줌. ssh는
+  `BatchMode`라 암호를 기다리지 않는다. `jflow node`만 치면 허락된 node 목록이 나온다.
+- node에서는 아무것도 지우지 않는다. 전에 복사했지만 이번에 복사하지 않는 파일은 남겨 두고 이름만
+  알린다 (`out/node-<이름>-files.txt`에 복사한 목록을 둔다). 플랜의 검증 명령도 이 명령으로 node에서 돈다.
+- 훅: `guard_rm`과 `guard_git_push`가 `jflow.py node <이름> -- <명령>`을 `ssh <이름> <명령>`과 똑같이
+  읽는다. 이것이 없으면 `jflow node`를 거친 원격 삭제나 push를 훅이 보지 못한다. `python3 -u`, `-I`,
+  `-m jflow` 같은 다른 표기도 읽고, 이름 뒤의 모든 단어를 명령으로 본다 (`--`가 뒤에 있어도).
+- 하위 모듈과 저장소 안의 다른 저장소는 복사하지 않는다.
+- 만든 뒤 별도 리뷰에서 나온 것을 고쳤다: 뒤쪽 `--`나 다른 python 표기로 훅을 피하는 길, `--timeout`
+  위치, UTF-8이 아닌 파일 이름, 복사 중 ssh 실패의 종료 값, node에서 `cd`가 실패하면 홈 폴더에서 명령이
+  도는 것.
+- node 파일 삭제 규칙은 바꾸지 않았다 (아래 "정하지 않은 것"). 그래서 node에서 지금 통과하는 삭제는
+  `/tmp` 같은 임시 폴더 안의 절대 경로뿐이다. `root`를 `/tmp` 밖에 두면 그 안의 삭제도 건너뛴다.
+- 확인: 자동 테스트만 했다 (가짜 ssh로 원격 명령을 이 기계에서 돌림, 테스트 127개 통과). 실제 node와
+  실제 세션에서는 돌리지 않았다 (`to-check.md`의 N6, N7).
+
+### 11단계에서 만든 것 (2026-12-21, 사용자가 아직 확인하지 않음)
+
+아래는 내 제안으로 만든 것이다. 사용자가 PR에서 확인하기 전에는 정해진 것이 아니다.
+
+- 빌드: `scripts/build_codex_agents.py`가 역할 카드 4장(plan, test, work, review)을 Codex 프로필
+  `codex/jflow-<역할>.config.toml`로 만든다. 카드 본문을 `developer_instructions`에 넣고
+  `sandbox_mode = "workspace-write"`를 둔다. 앞에 "Codex에서 돈다, '턴을 끝내라'는 답을 끝내라는 뜻,
+  `claude`와 `codex`를 실행하지 마라"는 몇 줄을 붙인다. chief는 Claude로 남으므로 만들지 않는다.
+  `deploy.sh --apply`가 만들고 커밋하지 않는다 (`hooks.json`과 같음). 미리 보기는 확인만 한다.
+- 쓰는 법: `codex exec -p jflow-<역할>`이 `$CODEX_HOME/jflow-<역할>.config.toml`을 사용자 설정 위에 얹는다
+  (Codex 0.178.0의 `--profile`). 카드의 `tools` 줄(리뷰는 편집 금지)은 Codex로 옮길 수 없어 글로만 남는다.
+- chief 카드: 등록할 때 `engine`(`claude` 기본, `codex`)을 정하고 `job.added`에 적는다. 사용자가 원할
+  때만 `codex`를 쓰고, 아직 실제로 돌려 보지 않았다고 먼저 말한다. "Codex sessions" 절에 시작, 깨우기,
+  끝난 뒤의 명령을 적었다. 시작과 기다림은 백그라운드 Bash 하나다 (`codex exec`가 끝나면 턴이 끝난 것).
+  ledger를 쓰도록 `--add-dir <chief 홈>`을 준다. 깨우기는 `codex exec ... resume <thread id>`다.
+  멈춤은 `stall_minutes`의 4배 동안 끝나지 않으면 `timeout`으로 끊고, 그 사이 진행이 있었으면 깨우고 없었으면
+  다시 시작한다. 살아 있는 세션은 `-C <일 폴더>`가 든 `codex exec` 프로세스로 찾는다 (chief가 바뀌어도 보임).
+  일 폴더가 git 저장소가 아니므로 `--skip-git-repo-check`를 준다. 별도 리뷰에서 이것이 빠져 Codex 일이
+  시작조차 못 하는 것을 찾아 고쳤다.
+- 정책: `codex` 칸(역할별 노력 수준, 모델은 기본값), `max_live_sessions`에 `codex: 3`.
+- 확인: 자동 테스트와, 빈 시험용 `CODEX_HOME`에서 `codex exec --strict-config -p jflow-<역할>`이 네 프로필을
+  모두 받아들이는 것(설정 오류 없이 로그인 단계에서 멈춤)까지 봤다. 로그인한 Codex로 일을 돌리지는
+  않았다 (`to-check.md`의 X1~X6).
+
+### 12단계에서 만든 것 (2026-12-21, 사용자가 아직 확인하지 않음)
+
+아래는 내 제안으로 만든 것이다. 사용자가 PR에서 확인하기 전에는 정해진 것이 아니다.
+
+- vault는 chief 홈 폴더의 `vault.json`이다 (커밋하지 않음): `{"repo": "<vault 작업 사본>", "branch": "<브랜치>",
+  "publish": "<커밋 뒤 작업 사본에서 돌릴 명령, 없으면 빈 값>"}`. 변환과 색인을 무엇으로 할지는 정하지
+  않았으므로 `publish`에 맡겼다. 기계마다 이 파일에 적는다.
+- `jflow export --vault <vault 안의 경로>`: 영수증과 출구 등록(`vault`)을 확인하고, vault가 그 브랜치에
+  있고 추적하는 파일에 변경이 없는지 본 뒤, 파일을 복사해 그 파일만 커밋하고 `publish`를 돌린다.
+  `exported`에 `vault_commit`, `published`(`none`, `pass`, `fail (exit N)`)를 적는다. publish가 실패하면
+  종료 값 1이고 커밋은 남는다. vault 밖이나 `.git` 안의 경로는 거부한다.
+- push는 스크립트가 하지 않는다. 스크립트가 출력한 push 명령을 work 세션이 실행한다. 그래야 push 훅과
+  auto 모드가 그 push를 본다. 원격이 앞서 있으면 `pull --rebase` 뒤 한 번 더. push가 되면 work가
+  `vault.pushed{commit}`을 적고, chief는 그 줄을 보고 일을 닫는다. 통계도 vault 일은 이 줄로 출구를 센다.
+- 커밋이 실패하면(사용자의 git 훅, 서명) 파일을 되돌려 vault를 원래대로 둔다. 심볼릭 링크를 거치는 경로,
+  폴더, git이 무시하는 경로는 거부한다. publish가 실패하면 push하지 않는다.
+- 별도 리뷰에서 위의 빈틈(링크를 따라 vault 밖에 쓰기, 실패한 커밋이 vault를 더럽혀 다시 못 하는 것,
+  rebase 뒤 커밋 기록, 통계)을 찾아 고쳤다. publish를 rebase 뒤에 다시 돌리지는 않는다 (V1과 함께 볼 것).
+- publish가 만든 파일(예: HTML)은 커밋하지 않는다. 추적하지 않는 파일은 다음 내보내기를 막지 않는다.
+  publish가 추적하는 파일을 바꾸면 다음 내보내기가 거부된다 (V1).
+- 확인: 자동 테스트만 했다 (임시 vault 저장소, 테스트 139개 통과). 실제 vault에서는 돌리지 않았다.
+
 ### 회사 Ubuntu에서 확인한 것 (2026-12-20)
 
 `to-check.md`의 U1, U5~U12를 회사 기계에서 확인한 결과다. 회사 저장소는 이 저장소를 그대로 복사해 쓰고
@@ -663,12 +738,49 @@ Remote Control 자동 연결과 휴대폰 알림, Ubuntu.
 - 확인하지 못한 것: 고친 카드로 회사 호스트에서 실제 일을 돌리는 것, `gh` 2.18.0 이상에서의 실제 동작
   (`to-check.md`의 U13, U14).
 
+### 10~12단계를 실제로 돌려 본 결과 (2026-12-21)
+
+시험용 설정 폴더(`CLAUDE_CONFIG_DIR`, `CODEX_HOME`)와 연습용 저장소에서 chief가 일 세 개를 끝까지 돌렸다.
+
+| 일 | 결과 | 확인한 것 |
+|---|---|---|
+| node가 필요한 code 일 (Claude) | 닫힘. 테스트 명령이 다른 기계에서 돌고 통과 | N6: ssh 키 접속(`BatchMode`), 복사, 출력과 종료 값, 같은 일의 두 번째 복사. N7: 실제 세션에서 `jflow node` 안의 임시 폴더 밖 삭제를 훅이 건너뜀, 허락 없는 sudo는 `jflow`가 거부, auto 모드는 `jflow node`를 막지 않음 |
+| `engine: codex`인 code 일, 출구 `pr` | PR이 열림 | X1, X6 일부: 샌드박스 안에서 `git push`, `gh pr create`. X5: `thread.started`의 `thread_id`, `--add-dir`로 ledger 쓰기, `resume` 앞의 `-p`. X2: 따로 한 시험에서 같은 thread를 세 번 이어 가도 앞의 내용을 기억 |
+| research 일, 출구 `vault` | 닫힘. vault 브랜치에 커밋과 push | V2: 내 계정의 GitHub 저장소로 가는 push는 훅을 지남. publish 명령이 실행됨 |
+
+찾아서 고친 것:
+
+| 문제 | 고친 것 |
+|---|---|
+| 훅 명령이 `$HOME/.claude/hooks`, `$HOME/.codex/hooks`를 불러, 시험용 설정 폴더에서는 배포된 훅(또는 없는 파일)을 불렀다 | `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks`, `${CODEX_HOME:-$HOME/.codex}/hooks` (상태 줄과 같은 방식) |
+| jflow가 만든 새 일 폴더에서 `claude --bg`가 "Workspace not trusted"로 거부된다 | `work_root`를 한 번 신뢰하면 그 아래 일 폴더에도 적용된다. README와 chief 카드에 적음 |
+| chief 카드의 `pgrep`이 Codex 세션 하나를 셋(셸, `timeout`, `codex exec`)으로 센다 | `codex exec`(경로가 붙어도 됨)로 시작하는 줄만 센다. npm 설치에서 앞에 서는 `node` 실행기도 빠진다 |
+| vault의 원격이 이 디스크의 폴더면 push 훅이 건너뛴다 (내 계정인지 알 수 없음) | 훅은 그대로. vault는 내 계정의 GitHub 저장소여야 한다고 chief 카드에 적음 |
+| Claude Code의 스킬 동기화가 `skills/synced/`를 만든다 | `.gitignore`에 더함 |
+
+- X6: Codex의 `workspace-write` 샌드박스는 기본으로 네트워크를 막는다(`git ls-remote`, ssh 모두 실패).
+  실제 일의 push와 PR 열기는 됐는데, 승인 검토 에이전트가 샌드박스 밖 실행을 허락한 것으로 보인다.
+  사용자가 열기로 정해(2026-12-21) 역할 프로필에 `[sandbox_workspace_write] network_access = true`를
+  넣었고, 그 프로필에서 샌드박스 안의 `git ls-remote`가 됐다. ssh(N4)는 아직.
+- N3: 시험한 node에서 암호 없는 `sudo -n true`가 된다. sudo가 필요한 일도 사람 없이 돌 수 있다
+  (허락은 여전히 등록 때 사용자가 준다).
+- X4: `-s read-only`는 `--add-dir` 폴더까지 막는다. 사용자가 정한 방법(2026-12-21): Codex 리뷰는
+  읽기 전용으로 돌고, 리뷰 파일 전체를 마지막 답으로 내며 끝에 `jflow-review: {...}` 한 줄을 붙인다.
+  chief가 그 답을 `out/review-*.md`로 쓰고 `review.done`(`via: "chief"`)을 적는다. 끝난 일 하나로
+  시험해 읽기 전용 리뷰가 테스트를 다시 돌리고 형식대로 답하는 것을 확인했다.
+- `gh` 2.4.0에서는 카드의 `gh pr view --json headRefOid`, `gh pr checks --watch`가 안 된다(이미 알던 것).
+  시험한 chief는 `gh api`로 대신 확인했다.
+
 ### 정하지 않은 것
 
-- node에서 파일 지우기: `guard_rm`이 ssh 안의 삭제 명령을 건너뛴다. node의 작업 폴더 아래만 통과시킬지.
+- node에서 파일 지우기: `guard_rm`이 ssh(와 `jflow node`) 안의 삭제 명령을 건너뛴다. 임시 폴더 안의
+  절대 경로만 통과한다. node의 일 폴더(`<root>/<일>`) 아래를 통과시킬지. 10단계는 이것을 바꾸지 않고
+  만들었다.
 - `vault` 출구의 모양: 내 계정 저장소의 main에 바로 커밋하고, md를 HTML로 바꾸고 색인을 돌려야 웹에 보인다는
-  것까지 확인했다. 변환과 색인을 누가 어떤 명령으로 하는지는 정하지 않았다.
-- 역할 카드를 Codex용 `.toml`로 만드는 빌드 방법. Claude의 도구 제한은 Codex로 옮길 수 없다.
+  것까지 확인했다. 변환과 색인을 누가 어떤 명령으로 하는지는 정하지 않았다. 12단계는 이것을 `vault.json`의
+  `publish` 명령으로 비워 두고 만들었다 (V1).
+- 역할 카드를 Codex용으로 만드는 방법: 11단계에서 프로필(`-p`)로 만들었다 (제안, 확인 전). Codex 리뷰
+  세션은 읽기 전용(`-s read-only`)으로 돌고 리뷰 파일은 chief가 쓴다 (정함, 2026-12-21, X4).
 
 ## 4. main에서 가져올 스킬과 훅
 

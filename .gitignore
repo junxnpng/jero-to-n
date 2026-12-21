@@ -16,5 +16,6 @@
 
 # Written by the Claude Code skill sync
 /skills/.trash/
+/skills/synced/
 
 __pycache__/

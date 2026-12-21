@@ -160,6 +160,9 @@ class Checker(Reader):
                 options.append(f"--git-dir={value}")
             elif option in ("-c", "--config-env") and re.match(r"(remote|url|alias|branch|push)\.", value, re.I):
                 self.changed = True
+            elif option.startswith("--config-env=") and \
+                    re.match(r"--config-env=(remote|url|alias|branch|push)\.", option, re.I):
+                self.changed = True
             args = args[2:] if option in GIT_VALUE_OPTIONS else args[1:]
         if not args:
             return

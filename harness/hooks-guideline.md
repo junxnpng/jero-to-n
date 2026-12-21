@@ -19,7 +19,7 @@ One script in `harness/hooks/` serves both tools and must give the same result i
            "hooks": [
              {
                "type": "command",
-               "command": "python3 \"$HOME/.claude/hooks/<name>.py\"",
+               "command": "python3 \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/<name>.py\"",
                "timeout": 10
              }
            ]
@@ -65,4 +65,4 @@ other checks do. Write the reason in `hooks-list.md`.
 | Codex only | `harness/hooks/codex/` | `harness/codex-hooks.json` | yes |
 
 `harness/codex-hooks.json` has the same shape (`{"hooks": {...}}`) and calls
-`$HOME/.codex/hooks/codex/<name>.py`.
+`${CODEX_HOME:-$HOME/.codex}/hooks/codex/<name>.py`.

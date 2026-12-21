@@ -35,15 +35,25 @@ class CardsTest(unittest.TestCase):
         self.assertEqual(fields["tools"], "Read, Grep, Glob, Bash, Write")
 
     def test_cards_use_the_ledger_words_of_the_script(self):
-        script = "".join((JFLOW / name).read_text(encoding="utf-8") for name in ("jflow.py", "jflow_folder.py"))
+        script = "".join((JFLOW / name).read_text(encoding="utf-8") for name in ("jflow.py", "jflow_folder.py", "jflow_node.py"))
         chief = (AGENTS / "jflow-chief.md").read_text(encoding="utf-8")
         for kind in ("job.added", "submit.reset", "submit.blocked", "review.done", "job.closed",
-                     "tests.locked", "test.skipped", "plan.returned", "job.stopped", "exported"):
+                     "tests.locked", "test.skipped", "plan.returned", "job.stopped", "exported", "nodes.allowed"):
             with self.subTest(kind):
                 self.assertIn(f'"{kind}"', script)
                 self.assertIn(kind, chief)
         for card in ("plan", "test", "work", "review"):
             self.assertIn('"job":"<job>"', (AGENTS / f"jflow-{card}.md").read_text(encoding="utf-8"))
+
+    def test_nodes_go_through_jflow_node(self):
+        chief = (AGENTS / "jflow-chief.md").read_text(encoding="utf-8")
+        self.assertIn("nodes.json", chief)
+        self.assertIn("sudo (true or false)", chief)
+        for card in ("plan", "test", "work"):
+            with self.subTest(card):
+                self.assertIn('/jflow/jflow.py" node <node> --', (AGENTS / f"jflow-{card}.md").read_text(encoding="utf-8"))
+        for card in ("test", "work"):
+            self.assertIn("Never ssh to a node yourself", (AGENTS / f"jflow-{card}.md").read_text(encoding="utf-8"))
 
     def test_flow_card(self):
         fields, body = front_matter(JFLOW / "flows/code.md")
@@ -56,7 +66,7 @@ class CardsTest(unittest.TestCase):
 
     def test_research_flow_card(self):
         fields, body = front_matter(JFLOW / "flows/research.md")
-        self.assertEqual((fields["name"], fields["pin"], fields["exits"]), ("research", "hash", "none, file"))
+        self.assertEqual((fields["name"], fields["pin"], fields["exits"]), ("research", "hash", "none, file, vault"))
         self.assertNotIn("test", fields["steps"])
         for section in ("plan", "work", "review", "report"):
             self.assertIn(f"\n## {section}\n", body)
@@ -66,6 +76,11 @@ class CardsTest(unittest.TestCase):
     def test_policy(self):
         policy = json.loads((JFLOW / "policy.json").read_text(encoding="utf-8"))
         self.assertEqual(set(policy["roles"]), {"plan", "test", "work", "review"})
+        self.assertEqual(set(policy["codex"]), set(policy["roles"]))
+        self.assertIn("codex", policy["max_live_sessions"])
+        chief = (AGENTS / "jflow-chief.md").read_text(encoding="utf-8")
+        self.assertIn("## Codex sessions", chief)
+        self.assertIn("codex exec --json --skip-git-repo-check -C <work_root>/<job> -p jflow-<role> --add-dir <home>", chief)
         for key in ("stall_minutes", "max_review_rounds", "max_restarts", "ci_wait_minutes", "max_ci_fixes",
                     "max_branch_length"):
             self.assertIsInstance(policy[key], int)

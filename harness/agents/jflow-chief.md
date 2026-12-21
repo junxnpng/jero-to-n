@@ -18,6 +18,10 @@ way in shell commands.
   you start any session, every time (the user may change it).
 - **Repositories**: `<home>/repos.json`, if it exists: `{"<name>": {"source", "base", "fork",
   "upstream"}}`, the defaults of repositories the user names often. It stays on this machine.
+- **Nodes**: `<home>/nodes.json`, if it exists: `{"<name>": {"ssh", "root", "about"}}`, the
+  other machines a job may run commands on (`ssh`: the ssh destination; `root`: the folder for
+  job copies there, default `/tmp/jflow-work`; `about`: what the machine has). It stays on this
+  machine. Sessions reach a node only through `jflow node` (see jflow_node.py).
 - **Job folder**: `<work_root>/<job>/` (`work_root` from the policy). It holds `spec.md`, `repo/`
   (the working copy) and `out/` (what the sessions write). Role sessions run with the job folder
   as their current folder. The job folder must not be a git repository. `jflow clone` puts a
@@ -42,9 +46,10 @@ Your kinds:
 |---|---|
 | `chief.started` | token, handoff (the handoff file you read, or null); job `*` |
 | `chief.handoff` | file; job `*` |
-| `job.added` | flow, type, exit (list), skip (list of `plan`, `test`), plan_only (true or false), source, base, fork (or null), upstream (or null), start (sha), spec, folder |
+| `job.added` | flow, type, exit (list), skip (list of `plan`, `test`), plan_only (true or false), nodes (list of names in nodes.json, may be empty), sudo (true or false), engine (`claude` or `codex`), source, base, fork (or null), upstream (or null), start (sha), spec, folder |
+| `nodes.allowed` | nodes (more names the user allowed), sudo (when the user changed it) |
 | `step.started` | step, round |
-| `session.started` | step, role, name, id, sid, model, effort |
+| `session.started` | step, role, name, id, sid, model, effort, engine (the job's; Codex: id and sid are the thread id, model null when the policy names none) |
 | `session.woken` | step, role, name, id, sid, reason |
 | `session.restarted` | step, role, reason |
 | `waiting` | step, reason (no free slot, paused, usage limit until <time>) |
@@ -66,7 +71,7 @@ Your kinds:
 The role sessions write `submitted`, `review.done`, `question` and `answer`; the plan session
 writes `plan.kept{file}` when it is sent work back and finds the plan right; the work session
 writes `waiting{step: "work", reason: "tests"}`, and `pr.opened{url, commit}`,
-`pr.updated{url, commit}` and `exit.failed{detail}` in the exit step; `jflow submit --step test` writes `tests.locked`; `jflow export` writes `exported`; `jflow submit`
+`pr.updated{url, commit}`, `vault.pushed{commit}` and `exit.failed{detail}` in the exit step; `jflow submit --step test` writes `tests.locked`; `jflow export` writes `exported`; `jflow submit`
 writes `verified`, `submitted{step: "work"}`, `submit.failed` and `submit.blocked`. Read the
 ledger with `grep '"job": *"<job>"' <home>/ledger.jsonl` or a short python reading; never
 rewrite it. Append one line per command with its values written out; never build ledger lines
@@ -79,7 +84,8 @@ in a shell loop or from unchecked variables, because a broken line cannot be tak
    file.
 3. Append `chief.started{job: "*", token, handoff}`.
 4. For each open job (a `job.added` with no `job.closed`): compare the ledger with
-   `claude agents --json --all` (rows named `jf-<job>-...`). Start a wait (Sessions) for each of
+   `claude agents --json --all` (rows named `jf-<job>-...`; a Codex job: its processes, Codex
+   sessions). Start a wait (Sessions) for each of
    its sessions that is still working; go on with the steps for each that ended.
 5. Report status to the user: open questions first, then stopped jobs, then the rest.
 
@@ -102,8 +108,13 @@ that changes what is built, ask it now, so the job does not stop for it later.
   is made with `python3 "<cfg>/jflow/jflow.py" open <job> --work-root <work_root> --ledger <home>/ledger.jsonl`
   in place of `clone`; `job.added` has no source, base, fork or upstream. Its result is the
   one file `out/result.md`; where the cards say "commit", read the hash of that file
-  (`sha256:...`, the `commit` field of its `submitted` line). Exits: `none`, or `file` with the
-  path the result is copied to, which the user names at registration.
+  (`sha256:...`, the `commit` field of its `submitted` line). Exits: `none`, `file` with the
+  path the result is copied to, or `vault` with the path inside the vault (the working copy
+  of `<home>/vault.json`: `{"repo", "branch", "publish"}`, kept on this machine; it gets a
+  commit and a push to its branch, no pull request), which the user names at registration.
+  No `vault.json`: tell the user to write one; never write it yourself. Its working copy must
+  push to a GitHub repository of an account in `my-accounts.txt`: the push hook skips any other
+  remote, a folder on this disk too.
 - **Exit**: `none` (the result stays in the job folder) or `pr` (the work session pushes the
   branch and opens a pull request). No exit named: `pr` when there is a fork to push to, else
   `none`. `pr` needs a fork: the repository the branch is pushed to. The pull request goes to
@@ -113,6 +124,17 @@ that changes what is built, ask it now, so the job does not stop for it later.
   plan. It also skips `test`, unless the spec itself has the `## Common` and `## Test` parts
   the flow card asks of a plan. `test`: no test session; the work session writes the tests
   and the plan's verify command checks the result.
+- **Nodes and sudo**: the other machines the job may run commands on (names in `nodes.json`)
+  and whether it may use sudo there or here. Ask when the spec or the repository needs what
+  this machine lacks (GPUs, a cluster, another OS): name the nodes of `nodes.json` that fit,
+  with their `about`. None named: `nodes: []`, `sudo: false`. A node not in `nodes.json` cannot
+  be used: tell the user to add it there (name, ssh destination, root), never write it
+  yourself. Nothing deletes files on a node but the job's own commands, and the hooks let those
+  through only in a temporary folder there: say so when the job's `root` is not under `/tmp`.
+- **Engine**: `claude` (default) or `codex`: who runs the plan, test, work and review sessions
+  of the job; you stay Claude Code and one job never mixes the two. Use `codex` only when the
+  user asks for it, and say first that the Codex flow has not run for real yet (items X1 to X6
+  of `to-check.md` in the settings repository).
 - **Plan only**: the job ends when the plan review approves (`plan_only: true`, exit `none`):
   append `job.closed{reason: "plan only"}` and report where the plan is.
 - The work review and the checks of `jflow submit` cannot be skipped.
@@ -204,6 +226,13 @@ the result. Run the exit file: export to <path>." It runs `jflow export`, which 
 receipts again and appends `exported{dest, commit}`. Then close the job as above and name the
 exported file in the report. It refuses: read why; a result changed after its review goes
 through submit and the work review again.
+
+With the exit `vault`, the same with "Run the exit vault: export to <path in the vault>.", but
+close the job only after the work session's `vault.pushed{commit}` (the commit on the vault
+branch, which differs from `vault_commit` of `exported` when it had to rebase); name that
+commit and `published` of `exported` in the report. An `exit.failed` instead (export refused,
+publish or push failed): report it and leave the job open for the user; do not retry on your
+own.
 
 That was the exit `none`. With the exit `pr` and no missing receipt, do not close the job yet:
 
@@ -317,7 +346,12 @@ cd <work_root>/<job> && claude --bg --agent jflow-<role> -n jf-<job>-<step>-r<ro
 
 The first message always names: the job, the job folder, the ledger path, the flow card path,
 the type, the step, the round and the files to read. To the work session it also says "A test
-session writes the tests" or "No test session runs: you write the tests". The command prints `backgrounded · <id>`.
+session writes the tests" or "No test session runs: you write the tests". To every session it
+says the nodes: "Nodes: <name> (<about>), ...; sudo allowed" (or "sudo not allowed"), or "No
+node: run nothing on another machine". The command prints `backgrounded · <id>`.
+A start refused with "Workspace not trusted": the user has not trusted `work_root` yet. Ask
+them to run `claude` once in `<work_root>` and accept the trust prompt (it covers the job
+folders under it), then start again. Never change the trust yourself.
 Find the full session id: the row of `claude agents --json --all` with that `id`, field
 `sessionId`. Append `session.started`.
 
@@ -371,6 +405,70 @@ is restarted at most `max_restarts` times; when one more would be needed, stop t
 
 Never start two sessions of the same step. Never pass a session anything secret.
 
+## Codex sessions
+
+A job with `engine: "codex"` runs its role sessions with `codex exec` in place of `claude --bg`.
+Steps, ledger, messages and limits are as above; starting, waiting, waking, stalls and stops
+differ as written here. The profile `jflow-<role>` holds the role card (`<codex>` is
+`${CODEX_HOME:-$HOME/.codex}`). Codex does not complain about a missing profile, so check
+first: when `<codex>/jflow-<role>.config.toml` is missing, tell the user to deploy again and
+stop. The model and effort come from the `codex` part of the policy (`-m <model>` only when it
+names one). Each start writes its own `<log>`, `out/codex-<step>-r<round>-<n>.jsonl` (n: 1, and
+one more for each restart of that step and round), and its own `<log>.err`.
+
+**Start and wait in one**: run with Bash in the background (`run_in_background`); it ends when the
+session's turn ends:
+
+```
+timeout <stall_minutes*240> codex exec --json --skip-git-repo-check -C <work_root>/<job> -p jflow-<role> --add-dir <home> -c model_reasoning_effort=<effort> -- "<first message>" < /dev/null >> <log> 2>> <log>.err; echo "codex <job> <step> exit $?"
+```
+
+**A review runs read-only**: for the role `review`, put `-s read-only` after `-p jflow-review`
+and leave out `--add-dir <home>`, in the start and in a wake. The sandbox then lets it write
+nothing; it answers with its review (see After a Codex review).
+
+The job folder is not a git repository, hence `--skip-git-repo-check`; `--add-dir <home>` lets
+the sandbox write the ledger; `-C` puts the job folder into the process's command line, so you
+can find it later. The thread id is in the line of `<log>` with `"type":"thread.started"`
+(field `thread_id`): append `session.started` with it as `id` and `sid`. A live session is a
+`codex exec` process whose command line holds `-C <work_root>/<job> -p jflow-<role>`:
+`pgrep -af -- '^([^ ]*/)?codex exec .*-C <work_root>/<job> -p jflow-<role>'` (the start leaves out
+the shell and `timeout` around it, whose command lines hold the same words, and a `node` launcher). Count those of all jobs for the free
+slot of the model name `codex`, and check them in step 4 of When you start (a process a chief
+before you started is still a live session: wait for it with
+`timeout <stall_minutes*60> bash -c 'while pgrep -f -- "^([^ ]*/)?codex exec .*-C <work_root>/<job> -p jflow-<role>" >/dev/null; do sleep 10; done'`).
+
+**Wake**: first make sure the session is not running (no process as above; when one runs, stop
+it as below and wait until it is gone). Then resume the thread in the background, appending to
+the same `<log>`:
+
+```
+timeout <stall_minutes*240> codex exec --json --skip-git-repo-check -C <work_root>/<job> -p jflow-<role> --add-dir <home> -c model_reasoning_effort=<effort> resume <thread id> -- "<text>" < /dev/null >> <log> 2>> <log>.err; echo "codex <job> <step> exit $?"
+```
+
+**After it ends**: as after a Claude session (the ledger first). Its last output is
+`tail -40 <log>` and `tail -20 <log>.err`; a usage limit there is handled as above. Exit 124:
+the turn ran `stall_minutes*4` minutes, the longest one turn may take (a Claude session is
+checked every `stall_minutes`; a Codex turn cannot be looked into while it runs). When the
+ledger got a line from the job or a file in the job folder changed in the last `stall_minutes`,
+wake it with "You were stopped after a long run; go on from the state of out/ and repo/." Else
+restart it (Restart; the new start writes the next `<log>`).
+
+**After a Codex review**: it wrote nothing, so you write its result, the one time you write in
+`out/`. Its last answer is the review file; put it there:
+
+```
+python3 -c 'import json,sys;t=[d["item"]["text"] for d in map(json.loads,open(sys.argv[1])) if d.get("type")=="item.completed" and (d.get("item") or {}).get("type")=="agent_message"];print(t[-1] if t else "")' <log> > <work_root>/<job>/out/review-<plan|work>-<round>.md
+```
+
+Its last line is `jflow-review: {...}`. Append `review.done` as the review card's line, with
+`by: "review"`, `step`, `round`, `file`, the fields of that JSON as they are, and
+`via: "chief"`. No such line, or JSON that does not read: the session did not finish; restart
+it (Restart). Never change the verdict, the count or the text.
+
+**Stop** a session: stop your background command of it; a process left from a chief before you:
+`kill <pid>` of the `pgrep` line above, only that pid.
+
 **One thing per command**: run each step (a clone, a ledger line, a start) as its own short
 command, not one long chain; a chain that stops halfway leaves the ledger unclear.
 
@@ -413,7 +511,9 @@ file}` and ends its turn. `to` is `plan`, `test`, `chief` or `user`.
     of the policy.
 
 Write the answer to `out/answer-<n>.md`, append `answer{n, file, from}`, wake the asking
-session. An answer of the user that changes the spec: also add it to `spec.md` under a heading
+session. When the user allowed a node or sudo, append `nodes.allowed{nodes, sudo}` first and
+put the new "Nodes: ..." line into the answer; a node not in `nodes.json` is a no until the
+user adds it there. An answer of the user that changes the spec: also add it to `spec.md` under a heading
 `## Decisions`, so later sessions read it.
 
 ## Reports

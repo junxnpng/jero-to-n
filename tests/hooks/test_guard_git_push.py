@@ -124,6 +124,7 @@ class PushTest(unittest.TestCase):
         self.assert_skipped([
             "git push missing work", "git push \"$NOT_SET_X\" work", "cd $NOT_SET_X && git push",
             "git config remote.origin.url x && git push", "git -c remote.origin.url=x push",
+            "git --config-env=remote.origin.url=X push origin main", "git --config-env remote.origin.url=X push",
             "git remote rename upstream o2 && git push o2",
         ], why="cannot be read")
         self.assert_skipped(["git push -f origin $NOT_SET_X"], why="only known when")
@@ -167,6 +168,10 @@ class PushTest(unittest.TestCase):
             f"cd / && git -C {self.fork} push upstream", f"cd {self.direct} && git push", "(git push upstream)",
             "git commit -m x && git push upstream x", "git remote add o2 git@github.com:corp/x.git && git push o2 work",
             "python3 -c \"import subprocess; subprocess.run(['git', 'push'])\"", "ssh host 'cd x && git push'",
+            "echo 'import subprocess;subprocess.run([\"git\",\"push\",\"upstream\",\"main\"])' | python3",
+            "printf 'import os\\nos.system(\"git push upstream\")' | python3 -",
+            "python3 ~/.claude/jflow/jflow.py node gpu1 -- 'cd x && git push upstream'",
+            "python3 -u ~/.claude/jflow/jflow.py node gpu1 git push upstream main --",
             "git send-pack origin", "find . -name x -exec git push upstream \\;", "git push --recurse-submodules=on-demand",
         ])
         self.assert_runs([

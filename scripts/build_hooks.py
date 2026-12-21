@@ -12,6 +12,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+# The hooks folder of each tool: the test config folder when one is set, else the deployed one.
+HOOKS = {"claude": "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/", "codex": "${CODEX_HOME:-$HOME/.codex}/hooks/"}
+
 COMMON_EVENTS = {
     "SessionStart", "SessionEnd", "UserPromptSubmit", "PreToolUse", "PermissionRequest",
     "PostToolUse", "Stop", "Interrupt", "SubagentStart", "SubagentStop", "PreCompact",
@@ -49,7 +52,7 @@ class Checker:
     def script_of(self, where, handler, tool):
         """Return the script path under harness/hooks/ that a handler calls, or None."""
         command = handler.get("command")
-        prefix = f"$HOME/.{tool}/hooks/"
+        prefix = HOOKS[tool]
         found = re.findall(re.escape(prefix) + r"([\w./-]+)", command) if isinstance(command, str) else []
         if len(found) != 1 or ".." in found[0].split("/"):
             self.error(f"{where}: the command must call exactly one script in {prefix}")
@@ -129,7 +132,7 @@ def build(checker):
             checker.error(f"{script}: register Codex-only hooks in harness/codex-hooks.json")
         elif not script.startswith("claude/"):
             checker.check_common(event, group, handler, script)
-            command = handler["command"].replace("$HOME/.claude/hooks/", "$HOME/.codex/hooks/")
+            command = handler["command"].replace(HOOKS["claude"], HOOKS["codex"])
             add(result, event, group, dict(handler, command=command))
 
     name = "harness/codex-hooks.json"
