@@ -64,6 +64,18 @@ or both. Leave it out otherwise.
 
 and end your turn.
 
+## In Codex
+
+In a Codex session chief starts you read-only: you can write no file and no ledger line, so do
+not try. Give the review file above, whole, as your final answer, and end it with one more line:
+
+```
+jflow-review: {"verdict":"<approve|changes>","high":<number of High points>,"commit":"<full sha>","targets":["work"]}
+```
+
+(`commit` and `targets` as for the ledger line above; leave out what it leaves out). Chief
+writes the file and the `review.done` line from your answer.
+
 ## Limits
 
 Write only your review file. Never edit `repo/`, never commit, push or open a PR, never run

@@ -42,10 +42,7 @@
 
 | # | 확인할 것 | 방법 | 정해지는 것 |
 |---|---|---|---|
-| X1 | Codex 샌드박스 안에서 실제 GitHub push와 `gh pr create`가 되는가 | 내 계정의 시험용 저장소에서 | work 역할을 Codex로 열 수 있는지 |
-| X2 | `codex exec resume`으로 수정 라운드를 여러 번 이어 갈 수 있는가 | 같은 thread를 세 번 이상 이어 감 | plan, work 역할을 Codex로 열 수 있는지 |
 | X3 | 긴 작업과 사용량 한도에서의 동작 | 한도에 닿는 작업을 돌려 출력 확인 | chief 카드의 Codex 절 |
-| X4 | Codex의 리뷰 세션을 읽기 전용으로 좁힐 수 있는가 | 문서상 하위 에이전트는 부모의 샌드박스를 물려받음. `codex exec`에 `-s read-only`를 주고 ledger 쓰기가 되는지 확인 | Codex 리뷰어의 격리 방법 |
 
 ## nodes (다른 기계에서 명령 실행)를 쓰기 전에
 
@@ -53,9 +50,14 @@
 |---|---|---|---|
 | N1 | 허락한 적 없는 sudo가 거부되고, 사용자가 허락한 뒤에는 같은 작업에서 통과하는가 (`autoMode.soft_deny`) | 테스트 홈의 실제 세션에서 허락 전과 후에 `sudo -n true`를 시켜 봄 | sudo를 판정 모델에 맡겨도 되는지, 훅으로 바꿀지 |
 | N2 | chief가 첫 메시지에 적은 허락을 역할 세션의 판정이 인정하는가. ssh로 다른 기계에서 명령을 돌리는 것 자체는 막히지 않는가 | 백그라운드 세션에 허락을 적은 메시지와 적지 않은 메시지로 `ssh <host> sudo -n true`를 시켜 봄 | 허락을 전하는 방법, `autoMode.allow`에 문장을 넣을지 |
-| N3 | node에서 암호 없이 sudo가 되는가 | node에서 `sudo -n true` | sudo가 필요한 일을 사람 없이 돌릴 수 있는지 |
-| N4 | Codex 샌드박스(네트워크 막힘)에서 ssh가 되는가 | Codex 세션에 ssh 명령을 시켜 봄 | Codex 흐름에서 nodes를 쓸 수 있는지 |
+| N4 | Codex 일에서 `jflow node`(ssh)가 되는가. 프로필에 `network_access = true`를 넣은 뒤 샌드박스 안의 `git ls-remote`는 됐다(2026-12-21). ssh는 아직 안 해 봄 | `engine: codex`로 node가 필요한 일을 하나 돌림 | Codex 일에 node를 허락할지 |
 | N5 | Claude 샌드박스를 켜면 ssh가 막히는가 | 샌드박스 설정을 정할 때 함께 확인 | 샌드박스의 네트워크 허용 목록 |
+
+## vault 출구를 쓰기 전에
+
+| # | 확인할 것 | 방법 | 정해지는 것 |
+|---|---|---|---|
+| V1 | 실제 vault의 `publish` 명령: md를 HTML로 바꾸고 색인을 돌리는 명령이 무엇인지, 그 결과 파일(HTML, 색인)을 커밋하는지 무시하는지 | `publish` 명령이 커밋 뒤에 실행되는 것은 2026-12-21에 확인. vault 저장소의 README와 `.gitignore`를 보고, 연습용 파일 하나로 `jflow export --vault`를 돌려 웹에 보이는지 봄 | `vault.json`의 `publish`, 결과 파일을 커밋에 넣을지 |
 
 ## 그 밖에
 
