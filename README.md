@@ -16,7 +16,7 @@ model, the agent tool or its API changes.
 
 | Spec | What it holds |
 |---|---|
-| [jflow](docs/specs/jflow.md) | Roles, steps, records, gates and the session API. A draft, not agreed yet |
+| [jflow](docs/specs/jflow.md) | Roles, steps, verification, records, the API and what a new tool must pass. A draft, not agreed yet |
 
 Earlier work is on other branches:
 
