@@ -69,8 +69,6 @@ class CloneTest(JflowTest):
         marker = json.loads((repo / ".git/jflow.json").read_text())
         self.assertEqual(marker, {"job": "j1", "ledger": str(self.ledger), "branch": "jflow/j1", "base": "origin/main"})
         self.assertEqual(self.lines(), [])  # clone writes no ledger line
-        settings = json.loads((repo.parent / ".claude/settings.json").read_text())
-        self.assertEqual(settings, {"worktree": {"bgIsolation": "none"}})
         self.assertEqual(self.git(repo, "status", "--porcelain"), "")
 
     def test_fork_and_upstream(self):

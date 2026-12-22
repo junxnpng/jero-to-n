@@ -23,8 +23,7 @@ scripts/deploy.sh --apply  # do it
 | `~/.codex` | `codex/` |
 | `~/.agents/skills` | `skills/` |
 
-It also generates `codex/hooks.json` from the hooks in `harness/settings.json`, the Codex profiles
-of the jflow role cards (`codex/jflow-<role>.config.toml`), and puts the values
+It also generates `codex/hooks.json` from the hooks in `harness/settings.json` and puts the values
 of `harness/codex.toml` into `codex/config.toml`. Codex writes the rest of that file itself, so it
 is not committed and other entries in it are left as they are.
 
@@ -49,14 +48,18 @@ To undo, delete the three links and rename the backups to their old names.
 | Hooks | `harness/hooks/`; read `harness/hooks-guideline.md` first |
 | Claude Code output style | `harness/output-styles/brief.md` |
 | Claude Code status line | `harness/statusline/` |
-| jflow role cards (Claude Code, and the Codex profiles `codex/jflow-*.config.toml` that `deploy.sh --apply` builds from them) | `harness/agents/jflow-*.md` |
-| jflow script, flow cards and default policy | `harness/jflow/` |
+| jflow role cards (any agent tool) | `harness/agents/jflow-*.md` |
+| jflow contract, script, flow cards and default policy | `harness/jflow/` (start with `SPEC.md`) |
+| How jflow runs one agent tool (command, resume, read-only review, models, slots) | `harness/jflow/engines/<tool>.json` |
 
 `claude/` and `codex/` only connect these files to the names each program reads.
 
-Before the first jflow job, run `claude` once in the jflow `work_root` (`~/jflow-work` by default)
-and accept the trust prompt: background sessions refuse a folder that is not trusted, and jflow
-makes a new job folder under it for each job.
+jflow is not tied to one agent tool. `harness/jflow/SPEC.md` is the contract: the roles, the
+ledger, and the commands sessions use. Each tool has an engine file in `harness/jflow/engines/`
+(`claude.json` and `codex.json` now); a job uses the one named by `engine` in its registration,
+else the policy's. Start chief in any tool in the jflow home folder: with Claude Code,
+`claude --agent jflow-chief`; in another tool, ask it to read `harness/agents/jflow-chief.md` and
+act as chief. To add a tool, follow "Adding a tool" in `SPEC.md`.
 
 After changing a hook registration, run `scripts/deploy.sh --apply` again and trust the hook with
 `/hooks` in Codex. Other edits apply to new sessions without a deploy.
@@ -71,7 +74,9 @@ Because the home folders are links, the programs write chats, caches and the Cod
 ## Test
 
 ```sh
-python3 -m unittest tests/test_deploy.py tests/test_merge_codex_config.py tests/test_build_codex_agents.py \
+python3 -m unittest tests/test_deploy.py tests/test_merge_codex_config.py \
   tests/jflow/test_jflow.py tests/jflow/test_jflow_node.py tests/jflow/test_cards.py \
-  tests/hooks/test_guard_git_push.py tests/hooks/test_guard_rm.py tests/hooks/test_report_skipped.py
+  tests/jflow/test_ledger.py tests/jflow/test_session.py tests/jflow/test_acceptance.py \
+  tests/hooks/test_guard_git_push.py tests/hooks/test_guard_rm.py tests/hooks/test_report_skipped.py \
+  tests/hooks/test_plain_entry.py
 ```

@@ -1,19 +1,17 @@
 #!/usr/bin/env python3
-"""jflow: the checks of the jflow work flow. It decides no next step and manages no session.
+"""jflow: the checks of the jflow work flow, for any agent tool. It decides no next step.
 
   jflow clone JOB --source SRC --base B --work-root DIR --ledger FILE [--fork URL] [--upstream URL]
       Make the working copy <work-root>/<JOB>/repo on branch jflow/<JOB>. origin becomes the fork;
       without a fork its push address is DISABLED. upstream is added to fetch from. Writes the marker
-      .git/jflow.json (job, ledger, branch, base), a .claude/settings.json in the job folder that lets
-      background sessions edit this copy, and prints one JSON line. Refuses a folder that
+      .git/jflow.json (job, ledger, branch, base) and prints one JSON line. Refuses a folder that
       exists and a branch name longer than max_branch_length of the policy (policy.json beside the
       ledger, else the one beside this file; 0: no limit). When git fails (a fork that cannot be
       fetched), the half-made folder stays for a look.
   jflow open JOB --work-root DIR --ledger FILE
       A job without a repository (the research flow): make <work-root>/<JOB>/out and the marker
       <work-root>/<JOB>/jflow.json. Its result is the one file out/result.md, pinned by its hash.
-  jflow export DEST [--replace] [--vault]
-      The exit `file` (or with --vault `vault`) of such a job; see jflow_folder.py.
+  jflow export DEST [--replace] [--vault]: the exit `file` (`vault`) of such a job; jflow_folder.py.
   jflow submit --step test --cmd CMD FILE...
       The test session: record the hash of each test file and the command that runs them.
   jflow submit [--cmd CMD] [--timeout SECONDS]
@@ -25,11 +23,14 @@
       verified record and the work review approval of the commit (default: the tip of the job's
       branch) and the job was registered with that exit; exit 1 and the list of what is missing
       otherwise. A folder that is no jflow working copy passes.
-  jflow node [--timeout SECONDS] [NODE -- CMD...]
-      Run a command of the job on another machine it may use; see jflow_node.py.
+  jflow node [--timeout SECONDS] [NODE -- CMD...]: run a command on another machine; jflow_node.py.
   jflow status [JOB] [--ledger FILE] [--stats]
       Step, review rounds, submit failures and the missing receipts of each job. --stats: the numbers
       of all jobs (reviews first), from jflow_stats.py.
+  jflow say KIND key=value key:=json ...  /  jflow check --ledger FILE
+      Write one checked ledger line (the only way sessions write it) / check a ledger; jflow_ledger.py.
+  jflow session start|wait|wake|stop|list|last ...
+      Role sessions of the engine (agent tool) of the job, from engines/<engine>.json; jflow_session.py.
 
 submit and status find the job from the marker of the repository in the current folder or ./repo.
 Exit codes of submit: 0 submitted, 1 a check failed, 2 usage, 3 refused after LIMIT failures in a
@@ -189,8 +190,11 @@ def pin(folder, marker):
     return "sha256:" + hashlib.sha256(data).hexdigest() if data.strip() else None
 
 
-def helper(args):  # open, export: jflow_folder.py; node: jflow_node.py (beside this file)
-    module = __import__("jflow_node" if args.command == "node" else "jflow_folder")
+HELPERS = {"node": "jflow_node", "say": "jflow_ledger", "check": "jflow_ledger", "session": "jflow_session"}
+
+
+def helper(args):  # the commands that live in the files beside this one; the rest is jflow_folder.py
+    module = __import__(HELPERS.get(args.command, "jflow_folder"))
     return getattr(module, {"open": "open_job"}.get(args.command, args.command))(args, sys.modules[__name__])
 
 
@@ -240,13 +244,6 @@ def clone(args):
               "branch": branch, "base": base}
     with open(os.path.join(git(folder, "rev-parse", "--absolute-git-dir"), MARKER), "w", encoding="utf-8") as handle:
         json.dump(marker, handle)
-    # Claude Code refuses file edits of a background session in a shared checkout. This copy belongs to
-    # one job, so the guard is switched off for sessions that start in the job folder, outside repo/.
-    settings = os.path.join(os.path.dirname(folder), ".claude", "settings.json")
-    if not os.path.exists(settings):
-        os.makedirs(os.path.dirname(settings), exist_ok=True)
-        with open(settings, "w", encoding="utf-8") as handle:
-            json.dump({"worktree": {"bgIsolation": "none"}}, handle)
     print(json.dumps({**marker, "folder": folder, "start": git(folder, "rev-parse", "HEAD")}))
     return 0
 
@@ -484,6 +481,8 @@ def main(argv=None):
     p.add_argument("--timeout", type=int)
     p.add_argument("rest", nargs="*")  # anything before the `--`: refused
     p.set_defaults(run=helper, cmd=[])
+    for name in ("jflow_ledger", "jflow_session"):  # say, check; session (beside this file)
+        __import__(name).register(commands, helper)
     p = commands.add_parser("status", help="where each job stands")
     p.add_argument("job", nargs="?")
     p.add_argument("--ledger")

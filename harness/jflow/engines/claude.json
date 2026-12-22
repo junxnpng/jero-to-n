@@ -1,0 +1,16 @@
+{
+  "about": "Claude Code. One `claude -p` process per turn; a wake resumes the conversation by its session id. No read-only mode: a review writes its own file and line, and jflow say refuses its line when repo/ changed. Permissions come from the user's settings (no dialog in -p). env_drop: variables of a chief that runs in Claude Code, which a new session must not inherit. Not yet run through a whole job with jflow session (to-check J1): editing and committing depend on the permission mode of the user's settings.",
+  "start": ["claude", "-p", "--output-format", "stream-json", "--verbose",
+            ["--model", "{model}"], ["--effort", "{effort}"], "--", "{message}"],
+  "resume": ["claude", "-p", "--output-format", "stream-json", "--verbose", "--resume", "{session_id}",
+             ["--model", "{model}"], ["--effort", "{effort}"], "--", "{message}"],
+  "session_id": "\"session_id\":\\s*\"([0-9a-f-]{36})\"",
+  "env_drop": ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT"],
+  "roles": {
+    "plan": {"model": "fable", "effort": "medium"},
+    "test": {"model": "opus", "effort": "medium"},
+    "work": {"model": "opus", "effort": "medium"},
+    "review": {"model": "fable", "effort": "medium"}
+  },
+  "max_live": 6
+}
