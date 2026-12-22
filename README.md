@@ -12,6 +12,7 @@ This repository holds the design only, no code yet. The design is meant to stay 
 model, the agent tool or its API changes.
 
 `docs/specs/` has one file per part, added one at a time.
+[docs/README.md](docs/README.md) says how to write one.
 
 | Spec | What it holds |
 |---|---|

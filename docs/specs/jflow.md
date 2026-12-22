@@ -1,8 +1,12 @@
+---
+name: jflow
+description: The roles, steps, records, gates and session API that take a job to a reviewed result. Read before changing how jobs run or adding an agent tool.
+status: draft
+---
+
 # jflow
 
 [한국어](jflow.ko.md)
-
-**Status: draft (2026-12-22). Nothing here is agreed yet.**
 
 jflow takes a job from a request to a reviewed result with separate agent sessions. This page is the
 part of it that does not change when the model, the agent tool or its API
@@ -74,13 +78,13 @@ The chief uses these four calls and no command of an agent tool.
 A session gets its role as a card to read, and answers by writing files and records. Supporting a
 new tool means implementing these four calls for it, and nothing above this section changes.
 
-## What this does not promise
+## Limits
 
 The records and gates hold with any model, because code checks them. How well the chief follows
 its card, and how good the result is, depend on the model. Before a new model is used, the same
 practice job is run with it.
 
-## Not decided yet
+## Open questions
 
 | Question | In this draft | The other choice |
 |---|---|---|
