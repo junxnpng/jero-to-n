@@ -1,10 +1,11 @@
-# jflow contract
+# jflow
 
-[한국어](SPEC.ko.md)
+[한국어](jflow.ko.md)
 
 **Status: draft (2026-12-22). Nothing here is agreed yet.**
 
-This page is the part of jflow that does not change when the model, the agent tool or its API
+jflow takes a job from a request to a reviewed result with separate agent sessions. This page is the
+part of it that does not change when the model, the agent tool or its API
 changes. It names no company and no tool. Anything that is not needed to keep these five
 sections true is an extension and is described elsewhere.
 
@@ -78,3 +79,10 @@ new tool means implementing these four calls for it, and nothing above this sect
 The records and gates hold with any model, because code checks them. How well the chief follows
 its card, and how good the result is, depend on the model. Before a new model is used, the same
 practice job is run with it.
+
+## Not decided yet
+
+| Question | In this draft | The other choice |
+|---|---|---|
+| Does a separate session write the tests? | Yes, for code jobs, so that work does not pass its own tests | No test role. Lighter, but work writes and passes its own tests |
+| What happens when work reaches a limit? | The job stops and waits for the user | The job goes back to the plan once, then stops. It can recover unattended, but needs more records and rules |

@@ -1,16 +1,21 @@
-# jflow
+# jero-to-n
 
 [한국어](README.ko.md)
+
+The design of a personal harness for coding agents, written so that it holds with any model and any
+agent tool. Its first part is jflow.
 
 jflow takes a job (a code change or a piece of research) from a request to a reviewed result.
 Separate agent sessions plan it, do it and review it, and every result is recorded in one ledger.
 
-This repository holds the concept only, no code yet. The concept is meant to stay the same when the
+This repository holds the design only, no code yet. The design is meant to stay the same when the
 model, the agent tool or its API changes.
 
-| Document | What it holds |
+`docs/specs/` has one file per part, added one at a time.
+
+| Spec | What it holds |
 |---|---|
-| [docs/SPEC.md](docs/SPEC.md) | The contract: roles, steps, records, gates and the session API. A draft, not agreed yet |
+| [jflow](docs/specs/jflow.md) | Roles, steps, records, gates and the session API. A draft, not agreed yet |
 
 Earlier work is on other branches:
 
