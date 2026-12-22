@@ -48,10 +48,17 @@ scripts/deploy.sh --apply  # 실제로 적용한다
 | 훅 | `harness/hooks/`. 먼저 `harness/hooks-guideline.md`를 읽는다 |
 | Claude Code 출력 스타일 | `harness/output-styles/brief.md` |
 | Claude Code 상태 줄 | `harness/statusline/` |
-| jflow 역할 카드 (Claude Code, 그리고 `deploy.sh --apply`가 이것으로 만드는 Codex 프로필 `codex/jflow-*.config.toml`) | `harness/agents/jflow-*.md` |
-| jflow 스크립트, 흐름 카드, 기본 정책 | `harness/jflow/` |
+| jflow 역할 카드 (어느 에이전트 도구든) | `harness/agents/jflow-*.md` |
+| jflow 계약, 스크립트, 흐름 카드, 기본 정책 | `harness/jflow/` (`SPEC.md`부터 읽는다) |
+| jflow가 에이전트 도구 하나를 돌리는 방법 (명령, 이어 하기, 읽기 전용 리뷰, 모델, 동시 개수) | `harness/jflow/engines/<도구>.json` |
 
 `claude/`와 `codex/`는 이 파일들을 각 프로그램이 읽는 이름으로 연결할 뿐이다.
+
+jflow는 한 에이전트 도구에 묶여 있지 않다. `harness/jflow/SPEC.md`가 계약이다: 역할, ledger, 세션이 쓰는
+명령. 도구마다 `harness/jflow/engines/`에 engine 파일이 하나 있다 (지금은 `claude.json`, `codex.json`).
+일은 등록할 때 적은 `engine`의 파일을 쓰고, 없으면 정책의 것을 쓴다. chief는 jflow 홈 폴더에서 어느
+도구로든 시작한다: Claude Code는 `claude --agent jflow-chief`, 다른 도구는 `harness/agents/jflow-chief.md`를
+읽고 chief로 일하라고 한다. 도구를 더하려면 `SPEC.md`의 "Adding a tool"을 따른다.
 
 훅 등록을 바꾸면 `scripts/deploy.sh --apply`를 다시 돌리고, Codex에서 `/hooks`로 승인한다. 나머지는 다시
 배포하지 않아도 새 세션부터 적용된다.
@@ -66,7 +73,9 @@ scripts/deploy.sh --apply  # 실제로 적용한다
 ## 시험
 
 ```sh
-python3 -m unittest tests/test_deploy.py tests/test_merge_codex_config.py tests/test_build_codex_agents.py \
+python3 -m unittest tests/test_deploy.py tests/test_merge_codex_config.py \
   tests/jflow/test_jflow.py tests/jflow/test_jflow_node.py tests/jflow/test_cards.py \
-  tests/hooks/test_guard_git_push.py tests/hooks/test_guard_rm.py tests/hooks/test_report_skipped.py
+  tests/jflow/test_ledger.py tests/jflow/test_session.py tests/jflow/test_acceptance.py \
+  tests/hooks/test_guard_git_push.py tests/hooks/test_guard_rm.py tests/hooks/test_report_skipped.py \
+  tests/hooks/test_plain_entry.py
 ```

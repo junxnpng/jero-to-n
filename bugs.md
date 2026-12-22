@@ -20,8 +20,10 @@ B1(고침)과 B2는 jflow의 `research` 과제(8단계의 실제 실행)에서 �
 | # | 문제 | 재현 | 영향 | 고칠 방향 |
 |---|---|---|---|---|
 | B3 | chief가 `session.started`를 세션을 띄운 뒤 10~20초 늦게 적는다. 두 세션을 함께 띄우면 둘 다 띄운 뒤에 적는다 | 테스트 ledger에서 `session.started`와 그 세션의 첫 기록 시각을 비교 | ledger만 보면 세션이 실제보다 늦게 시작한 것으로 보인다. `--stats`의 단계별 시간은 `step.started`로 재서 영향이 없다 | 그대로 둔다. 시간을 `session.started`로 재지 않는다 |
-| B4 | work 세션을 깨우는 데 25~45초가 든다 (멈추고, 프로세스가 끝나길 기다리고, 다시 엶) | 테스트 ledger의 `review.done`과 `session.woken` 사이 | 수정 라운드마다 그만큼 늦어진다 | Claude Code에 살아 있는 백그라운드 세션에 메시지를 넣는 방법이 생기면 바꾼다 |
-| B11 | `jflow.py`가 500줄 한도에 정확히 닿아 있다 | `wc -l harness/jflow/jflow.py` | 다음에 `jflow.py`에 무엇을 더하면 한도를 넘는다 | 더할 때 `submit` 또는 `check-exit`를 도움 파일로 옮긴다 |
+| B4 | work 세션을 깨우는 데 25~45초가 든다 (멈추고, 프로세스가 끝나길 기다리고, 다시 엶) | 테스트 ledger의 `review.done`과 `session.woken` 사이 | 수정 라운드마다 그만큼 늦어진다 | `jflow session`(차례마다 프로세스 하나, 끝난 세션을 이어 함)으로 바뀌면서 멈추고 기다리는 부분은 없어졌다. 실제 실행에서 시간을 재 보고 지운다 (to-check J1) |
+| B11 | `jflow.py`가 500줄 한도에 닿아 있다 (499줄) | `wc -l harness/jflow/jflow.py` | 다음에 `jflow.py`에 무엇을 더하면 한도를 넘는다 | 더할 때 `submit` 또는 `check-exit`를 도움 파일로 옮긴다. 새 명령은 `jflow_ledger.py`, `jflow_session.py`처럼 도움 파일에 둔다 |
+| B12 | 라운드를 1부터 다시 셀 때(플랜으로 돌아간 뒤 등), 쓸 수 있는 리뷰(`claude` 엔진)는 카드대로 `out/review-<x>-1.md`에 써서 앞 리뷰 파일을 덮어쓴다. 읽기 전용 리뷰는 jflow가 다른 이름으로 남긴다 | 플랜으로 돌아간 일에서 work 리뷰 1라운드를 다시 돌림 | `out/returned.md`가 가리키는 앞 리뷰 파일이 바뀐다 | chief가 다시 셀 때 리뷰 파일 이름을 첫 메시지에 적어 주거나, 라운드를 이어서 센다 |
+| B13 | `jflow session stop`은 세션의 첫 프로세스(`_child`)가 살아 있을 때만 그룹을 멈춘다. 도구가 남긴 백그라운드 자식은 첫 프로세스가 끝난 뒤에는 남는다 | 백그라운드 명령을 남기고 끝나는 가짜 도구로 stop | 남은 프로세스가 `max_live`에 세지지 않고 돈다 | 기록한 pid가 이 세션의 것이었는지 확인할 방법(그룹 id와 시작 시각)을 두고 그룹을 멈춘다 |
 
 ## 고친 것 (참고)
 

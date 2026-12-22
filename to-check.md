@@ -42,7 +42,19 @@
 
 | # | 확인할 것 | 방법 | 정해지는 것 |
 |---|---|---|---|
-| X3 | 긴 작업과 사용량 한도에서의 동작 | 한도에 닿는 작업을 돌려 출력 확인 | chief 카드의 Codex 절 |
+| X8 | `codex exec ... resume <id>`에서 `resume` 앞에 둔 `-s workspace-write`, `-C`, `--add-dir`, `-c`가 이어 한 차례에도 적용되는가 (`codex exec resume --help`에는 `-s`, `-C`, `-o`가 없다. 앞의 시험에서 `resume` 앞의 `-p`는 됐다) | 시험 저장소에서 `engines/codex.json`으로 세션을 시작하고 깨운 뒤, 두 번째 차례에서 파일 쓰기와 네트워크가 되는지 봄 | `codex.json`의 `resume`을 둘지, 깨우기를 늘 새 세션으로 할지 |
+| X9 | Codex의 `workspace-write` 샌드박스가 일 폴더 아래 `repo/.git`에 쓰게 하는가 (커밋), `--add-dir {home}`으로 ledger에 쓸 수 있는가 | 위 실행에서 work 세션의 커밋과 `jflow say` | `codex.json`의 샌드박스 옵션 |
+| X10 | Codex 읽기 전용 리뷰의 `-o` 답이 `jflow-review` 줄로 끝나는가, `jflow session wait`이 그것을 리뷰 파일과 `review.done`으로 남기는가 | 위 실행의 plan-review와 work-review | 리뷰 카드의 "When you run read-only" |
+| X3 | 긴 작업과 사용량 한도에서의 동작 | 한도에 닿는 작업을 돌려 출력 확인 | chief 카드의 Sessions 절 (사용량 한도) |
+
+## 엔진을 바꾼 jflow를 처음 돌릴 때 (2026-12-22 설계)
+
+| # | 확인할 것 | 방법 | 정해지는 것 |
+|---|---|---|---|
+| J1 | `claude -p`로 띄운 역할 세션이 일 폴더에 `.claude/settings.json` 없이 `repo/` 안의 파일을 고치고 커밋하는가 (예전의 `worktree.bgIsolation: none`은 `claude --bg`용이었다). 권한 창이 뜨지 않고 멈추지 않는가 | 시험 저장소로 `engine: claude` 일을 하나 끝까지 돌림 (출구 `none`) | `claude.json`에 `--permission-mode`를 넣을지 |
+| J2 | Claude Code가 아닌 도구에서 chief를 띄워 카드를 읽게 하면 끝까지 도는가 (`jflow session` 명령, background 대기) | Codex 대화형 세션에서 chief 카드를 읽게 하고 연습 일 하나 | chief 카드의 Sessions 절 |
+| J3 | 역할 세션이 `jflow say`를 잘못 쓸 때 (따옴표, `:=`) 거절 메시지를 보고 스스로 고치는가 | 위 실행의 세션 로그 | 카드의 예시 문장 |
+| J4 | Claude Code나 Codex가 아닌 도구에 PATH 래퍼(`git`, `gh`, `rm`)로 guard를 붙이는 방법이 실제로 막는가 | 그런 도구가 생기면 래퍼를 만들어 push를 시켜 봄 | `SPEC.md`의 Guards 절 |
 
 ## nodes (다른 기계에서 명령 실행)를 쓰기 전에
 

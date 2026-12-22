@@ -665,9 +665,21 @@ def record(guard, session, cwd, skips):
 
 
 def main(guard, check):
-    """Run a PreToolUse guard. check(tool, tool_input, cwd) returns the (what, why) pairs to skip."""
+    """Run a PreToolUse guard. check(tool, tool_input, cwd) returns the (what, why) pairs to skip.
+
+    Input: the hook JSON of Claude Code or Codex on stdin, or, for any other agent tool, the plain
+    entry `--command CMD [--cwd DIR]`. Either way: exit 0 to run it, exit 2 and the reason on
+    stderr to skip it."""
+    argv = sys.argv[1:]
     try:
-        data = json.loads(sys.stdin.read())
+        if argv:
+            if argv[0] != "--command" or len(argv) not in (2, 4) or (len(argv) == 4 and argv[2] != "--cwd"):
+                print(f"usage: {guard}.py --command CMD [--cwd DIR]", file=sys.stderr)
+                return 2
+            data = {"tool_name": "Bash", "tool_input": {"command": argv[1]},
+                    "cwd": os.path.abspath(argv[3]) if len(argv) == 4 else os.getcwd()}
+        else:
+            data = json.loads(sys.stdin.read())
         tool, inputs = data.get("tool_name"), data.get("tool_input") or {}
         cwd = data.get("cwd") or os.getcwd()
     except (ValueError, AttributeError):

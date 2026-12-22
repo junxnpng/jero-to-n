@@ -1,0 +1,20 @@
+{
+  "about": "Codex CLI. One `codex exec` process per turn; a wake resumes the thread by its id. The sandbox may write the job folder and the ledger's folder (--add-dir), with network on (push, pull requests, ssh to nodes). A review runs read-only (-s read-only) and its last answer goes to the answer file (-o); jflow session wait writes the review file and review.done from it. No model: the Codex default. Not yet run through a whole job with jflow session (to-check X8-X10); its sandbox cannot write outside the job folder and the chief home, so the file and vault exits fail on it.",
+  "start": ["codex", "exec", "--json", "--skip-git-repo-check", "-C", "{job_folder}", "-s", "workspace-write",
+            "-c", "sandbox_workspace_write.network_access=true", "--add-dir", "{home}",
+            ["-m", "{model}"], ["-c", "model_reasoning_effort={effort}"], "--", "{message}"],
+  "resume": ["codex", "exec", "--json", "--skip-git-repo-check", "-C", "{job_folder}", "-s", "workspace-write",
+             "-c", "sandbox_workspace_write.network_access=true", "--add-dir", "{home}",
+             ["-m", "{model}"], ["-c", "model_reasoning_effort={effort}"], "resume", "{session_id}", "--", "{message}"],
+  "readonly_start": ["codex", "exec", "--json", "--skip-git-repo-check", "-C", "{job_folder}", "-s", "read-only",
+                     "-o", "{answer_file}", ["-m", "{model}"], ["-c", "model_reasoning_effort={effort}"],
+                     "--", "{message}"],
+  "session_id": "\"thread_id\":\\s*\"([^\"]+)\"",
+  "roles": {
+    "plan": {"effort": "medium"},
+    "test": {"effort": "medium"},
+    "work": {"effort": "medium"},
+    "review": {"effort": "medium"}
+  },
+  "max_live": 3
+}
