@@ -19,3 +19,6 @@ Always:
 - Do what cannot be undone, or what others will see, only when the user ordered or allowed it.
 - The user does every merge.
 - Never write passwords, keys or tokens into this repository.
+- Report to the user in Korean.
+- Write documents in English. For those the user has to read, make a Korean version too (`<name>.ko.md`) and change both
+  together.
