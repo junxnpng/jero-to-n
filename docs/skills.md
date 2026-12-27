@@ -21,7 +21,7 @@ documents say what to keep to; a skill says how to do something.
 | Work: slides | `making-slides` | It leads the other four (`outlining-talks`, `drawing-diagrams`, `building-decks`, `reviewing-slides`) |
 | Work: bugs | `tdd` | A bug for which a failing test is easy to write first |
 | Verifying: the builder | `jverify-run` | A committed Go change. For other languages follow [verification](verification.md) |
-| Verifying: a fresh session | `jreview` | A code change of normal or high risk |
+| Review: a new agent | `jreview` | A code change of normal or high risk |
 | Learning | `correct` | The same mistake repeats |
 
 `jreview-*` and the other `jverify-*` skills are parts that those two call. They are rarely chosen directly.
@@ -44,7 +44,7 @@ Do not make one for what the model does well unasked. A rule that always holds g
 
 | To do | Reason |
 |---|---|
-| Make `final-check` | Verification by a fresh session for any language and kind of work. `jreview` looks at code diffs only |
+| Make `final-check` | Review by a new agent for any language and kind of work. `jreview` looks at code diffs only |
 | Make `experiment` | So that the baseline, conditions, repeats, raw output and environment are never left out |
 | Bring `jverify-basics` in line with `verification` | The same rules are in two places |
 

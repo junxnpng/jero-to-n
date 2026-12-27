@@ -10,13 +10,15 @@
 |---|---|
 | 일을 시작할 때 | [docs/workflow](docs/workflow.ko.md) |
 | 완료 기준을 정할 때, 끝났다고 말하기 전 | [docs/verification](docs/verification.ko.md) |
+| 무엇으로 확인할지 고를 때 | [docs/verification-methods](docs/verification-methods.ko.md) |
 | 스킬을 고르거나 더하거나 정리할 때 | [docs/skills](docs/skills.ko.md) |
 | 기계를 쓰거나 실험을 돌릴 때 | [personal/environment](personal/environment.md) |
 | `docs/`의 문서를 고칠 때 | [docs/README](docs/README.ko.md) |
 
 언제나:
 
-- 한 에이전트가 계획하고 만든다. 내보내기 전에 새 세션이 결과를 검증한다.
+- 한 에이전트가 계획하고, 만들고, 테스트한다. 내보내기 전에 그 맥락이 없는 새 에이전트가 결과를 리뷰한다.
+  위험이 낮은 일만 리뷰를 생략할 수 있고, 생략했다고 보고한다.
 - 근거가 없는 완료 기준은 "확인 안 함"이지 통과가 아니다.
 - 되돌릴 수 없거나 남에게 보이는 일은 사용자가 시켰거나 허락했을 때만 한다.
 - 머지는 언제나 사용자가 한다.

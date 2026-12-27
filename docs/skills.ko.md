@@ -20,8 +20,8 @@ status: draft
 | 진행: 글 | `writing-doc` | 영어 기술 문서. `technical-writing`과 `unslop`을 스스로 부른다 |
 | 진행: 발표 자료 | `making-slides` | 나머지 넷(`outlining-talks`, `drawing-diagrams`, `building-decks`, `reviewing-slides`)을 이끈다 |
 | 진행: 버그 | `tdd` | 실패하는 테스트를 먼저 쓰기 쉬운 버그 |
-| 검증: 만든 세션 | `jverify-run` | 커밋한 Go 변경. 다른 언어는 [verification](verification.ko.md)을 따른다 |
-| 검증: 새 세션 | `jreview` | 위험이 보통 이상인 코드 변경 |
+| 검증: 만든 에이전트 | `jverify-run` | 커밋한 Go 변경. 다른 언어는 [verification](verification.ko.md)을 따른다 |
+| 리뷰: 새 에이전트 | `jreview` | 위험이 보통 이상인 코드 변경 |
 | 배우기 | `correct` | 같은 실수가 되풀이된다 |
 
 `jreview-*`와 나머지 `jverify-*`는 위의 둘이 부르는 부품이다. 직접 고를 일은 드물다.
@@ -44,7 +44,7 @@ status: draft
 
 | 할 일 | 이유 |
 |---|---|
-| `final-check`를 만든다 | 새 세션 검증을 언어와 일의 종류에 상관없이 한다. `jreview`는 코드 diff만 본다 |
+| `final-check`를 만든다 | 새 에이전트의 리뷰를 언어와 일의 종류에 상관없이 한다. `jreview`는 코드 diff만 본다 |
 | `experiment`를 만든다 | 기준선, 조건, 반복, 원본 출력, 환경 기록을 빠뜨리지 않는다 |
 | `jverify-basics`를 `verification`에 맞춘다 | 같은 규칙이 두 곳에 있다 |
 

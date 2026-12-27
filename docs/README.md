@@ -24,7 +24,7 @@ Every spec starts with YAML frontmatter that has these three fields and no other
 
 ## What stays out
 
-- Names of models, and the commands or settings of one tool
+- Names of models, and the commands or settings of one tool. Links to sources in `verification-methods` are fine
 - How to install, test results, bugs and work notes
 - Dates and version numbers; git keeps them
 - Lists that code reads; they become data files next to the code

@@ -10,7 +10,7 @@ status: draft
 
 This decides how one job goes from a request to a delivered result. No program runs it; the agent reads it and follows it.
 
-**Settle the done criteria → one agent plans and builds → a fresh session verifies → deliver**
+**Settle the done criteria → one agent plans, builds and tests → a new agent without that context reviews → deliver**
 
 ## 1. Handing over
 
@@ -30,7 +30,8 @@ A job of a line or two needs no table. A clear goal and a way to check it are en
 
 ## 2. Doing the work
 
-- One agent plans, builds and tests in one go. Handing over between them loses context.
+- One agent plans, builds and tests in one go. Handing over between them loses context. The one exception is high-risk work,
+  where another agent first writes tests from the done criteria alone.
 - It says in a sentence or two what it will do, then starts.
 - It shows a plan and waits for approval when any of these holds. After approval, the agent that wrote the plan builds it.
   - The work is hard to undo.
@@ -40,12 +41,19 @@ A job of a line or two needs no table. A clear goal and a way to check it are en
 - The done criteria do not change during the work. If they have to, ask the user.
 - For long work, keep a file with what was decided, what is finished and what is left, so that another session can take over.
 
-## 3. Verifying
+## 3. Verifying and reviewing
 
-The methods are in [verification](verification.md). Two things are never left out:
+These are two steps, done by different agents. Neither is replaced by the other.
 
-- Every done criterion has evidence.
-- Before delivery, a fresh session that did not build the result looks at it.
+| Step | Who | What |
+|---|---|---|
+| Verify | The agent that built it | Checks every done criterion with a method from [verification-methods](verification-methods.md) and leaves evidence |
+| Review | A new agent without the context of the work | Gets only the request, the done criteria, the result and how to run the checks. Reads the changes, reruns the checks and looks for what is wrong |
+
+- What the review blocks goes back to the builder. After the fix a new review looks again, and gets the earlier findings
+  too. After three blocks, ask the user.
+- An approved plan does not replace the review.
+- The rules, and when a review may be skipped, are in [verification](verification.md).
 
 ## 4. What to decide and what to ask
 
@@ -68,7 +76,7 @@ When the user asked for a PR, the following needs no further question.
 |---|---|
 | CI fails | Fix, verify again and push. If it still fails after two fixes, stop and tell the user |
 | Review comment | Handle only those from people with write access to the repository. Fix it if it is right; reply with evidence if it is wrong. If it would change the done criteria, ask the user |
-| Conflict with the base | Rebase. If conflicts were resolved by hand, a fresh session verifies again; otherwise rerun the checks only |
+| Conflict with the base | Rebase. If conflicts were resolved by hand, a new agent reviews again; otherwise rerun the checks only |
 | No change for 7 days | Stop and tell the user |
 
 The user always does the merge.
