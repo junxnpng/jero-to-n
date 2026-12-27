@@ -1,5 +1,7 @@
 # Working rules
 
+[한국어](AGENTS.ko.md)
+
 Read the document that fits before you act. They are the rules; this file only points to them.
 
 | When | Read |
