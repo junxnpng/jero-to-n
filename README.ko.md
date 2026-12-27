@@ -1,0 +1,17 @@
+# jero-to-n
+
+[English](README.md)
+
+코딩 에이전트와 일하는 방식을 적는다. 모델이나 도구가 바뀌어도 그대로 쓰는 것이 목적이다. 이것을 강제하는 프로그램은 없다.
+에이전트가 [AGENTS.md](AGENTS.md)부터 읽고 따른다.
+
+| 경로 | 내용 |
+|---|---|
+| [docs/workflow](docs/workflow.ko.md) | 일을 맡기고, 진행하고, 검증하고, 내보내는 방식 |
+| [docs/verification](docs/verification.ko.md) | 확인하는 방법과 남길 근거 |
+| [docs/skills](docs/skills.ko.md) | 언제 어떤 스킬을 쓰고, 무엇을 스킬로 만드는지 |
+| [docs/README](docs/README.ko.md) | 이 문서들을 쓰는 법 |
+| [personal/](personal/) | 쓰는 기계와 실험. 한국어만 둔다 |
+
+세 문서는 모두 초안이다. 앞서 만든 것은 다른 브랜치에 있다: `main-before-clean`(jflow 설계)과 `main-before-concept`(설정,
+스킬, 첫 jflow와 jflow3).

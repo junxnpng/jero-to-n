@@ -1,0 +1,17 @@
+# jero-to-n
+
+[한국어](README.ko.md)
+
+How I work with coding agents, written so that it stays the same when the model or the tool changes. There is no program
+that enforces it: agents read the documents and follow them, starting from [AGENTS.md](AGENTS.md).
+
+| Path | Content |
+|---|---|
+| [docs/workflow.md](docs/workflow.md) | How a job is handed over, done, verified and delivered |
+| [docs/verification.md](docs/verification.md) | How to check work, and the evidence to leave |
+| [docs/skills.md](docs/skills.md) | Which skill to use when, and what becomes a skill |
+| [docs/README.md](docs/README.md) | How to write these documents |
+| [personal/](personal/) | My machines and experiments. Korean only |
+
+All three documents are drafts. Earlier work is on other branches: `main-before-clean` (the jflow designs) and
+`main-before-concept` (settings, skills, the first jflow and jflow3).
