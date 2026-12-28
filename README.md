@@ -14,7 +14,7 @@ that enforces it: agents read the documents and follow them, starting from [AGEN
 | [docs/history.md](docs/history.md) | The log of requests, decisions and results: what to add and when |
 | [docs/skills.md](docs/skills.md) | Which skill to use when, and what becomes a skill |
 | [docs/README.md](docs/README.md) | How to write these documents |
-| [personal/](personal/) | My machines and experiments. Korean only |
+| [personal/](personal/) | My machines, experiments and the tool settings I want. Korean only |
 
 All six documents are drafts. Earlier work is on other branches: `main-before-clean` (the jflow designs) and
 `main-before-concept` (settings, skills, the first jflow and jflow3).

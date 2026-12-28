@@ -14,7 +14,7 @@
 | [docs/history](docs/history.ko.md) | 요청, 결정, 결과의 기록. 언제 무엇을 덧붙이는지 |
 | [docs/skills](docs/skills.ko.md) | 언제 어떤 스킬을 쓰고, 무엇을 스킬로 만드는지 |
 | [docs/README](docs/README.ko.md) | 이 문서들을 쓰는 법 |
-| [personal/](personal/) | 쓰는 기계와 실험. 한국어만 둔다 |
+| [personal/](personal/) | 쓰는 기계, 실험, 원하는 도구 설정. 한국어만 둔다 |
 
 여섯 문서는 모두 초안이다. 앞서 만든 것은 다른 브랜치에 있다: `main-before-clean`(jflow 설계)과 `main-before-concept`(설정,
 스킬, 첫 jflow와 jflow3).
