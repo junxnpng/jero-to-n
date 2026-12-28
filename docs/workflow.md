@@ -14,6 +14,7 @@ This decides how one job goes from a request to a delivered result. No program r
 fix and review again until nothing blocks → deliver, with or without a PR**
 
 At every exchange with the user and whenever a step ends, add one line to the log as [history](history.md) says.
+When the user runs several jobs through one session, [chief](chief.md) says how that session hands them out.
 
 ## 1. Handing over
 

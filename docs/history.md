@@ -34,7 +34,7 @@ unfinished, look up why something was decided, and find the original conversatio
 | Job | Start date and a short name, such as `1228-login-bug`. It stays the same until the job ends, also in another session. `-` when the exchange belongs to no job |
 | Step | One of the steps in section 3 |
 | What happened | One or two sentences. For an exchange: what the user said → what the agent did. Name the documents, links, PRs, commits and files that were asked for or used. No `\|` and no line break |
-| Source | Tool, session id and machine, such as `claude:87d1a681@mac-mini`. If the session id cannot be known, `unknown` and the project folder: `codex:unknown:my-app@mac-mini` |
+| Source | Tool, session id and machine, such as `claude:87d1a681@mac-mini`. If the session id cannot be known, `unknown` and the project folder: `codex:unknown:my-app@mac-mini`. When a [chief](chief.md) writes about another agent's work, that agent comes after `>`: `claude:87d1a681>claude:c41f09be@mac-mini` |
 
 ## 3. When to add a line
 
@@ -54,6 +54,7 @@ one.
 | `fixed` | The findings of that review, a CI failure or PR comments are handled | What was fixed, and what was not and why |
 | `pr-open` | The PR is open | The link |
 | `waiting` | The work stopped, or waits for the user. While the fields are being filled in, `asked` already says so; use `note` | What it waits for |
+| `chief` | A new chief started. The job is `-` | That it started, and how many unfinished jobs it took over |
 | `note` | Anything else: a question, an opinion, a decision along the way, a document that was asked for | What the user said, with the reason if they gave one → what the agent did |
 | `done` | The whole job is finished: the PR was merged, or, for a job without a PR, the answer or file was delivered | The result in one sentence. If a PR was left out on purpose, say so. For a request finished in the same reply, no `asked` is needed: request → result, after the lines of any steps it had |
 | `dropped` | The user stopped the job, or it was split into several jobs | The reason |

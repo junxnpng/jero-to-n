@@ -9,6 +9,7 @@
 | 때 | 읽을 것 |
 |---|---|
 | 일을 시작할 때 | [docs/workflow](docs/workflow.ko.md) |
+| 사용자가 이 세션을 chief로 시작했을 때. 다른 에이전트가 띄운 세션은 읽지 않는다 | [docs/chief](docs/chief.ko.md) |
 | 완료 기준을 정할 때, 끝났다고 말하기 전 | [docs/verification](docs/verification.ko.md) |
 | 무엇으로 확인할지 고를 때 | [docs/verification-methods](docs/verification-methods.ko.md) |
 | 메시지를 받았을 때, 일의 한 단계가 끝났을 때, 마무리 안 된 일을 뽑을 때 | [docs/history](docs/history.ko.md) |

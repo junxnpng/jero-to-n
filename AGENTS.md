@@ -7,6 +7,7 @@ Read the document that fits before you act. They are the rules; this file only p
 | When | Read |
 |---|---|
 | Starting a job | [docs/workflow.md](docs/workflow.md) |
+| The user started this session as the chief. Never when another agent started it | [docs/chief.md](docs/chief.md) |
 | Setting done criteria, or before calling work done | [docs/verification.md](docs/verification.md) |
 | Choosing how to check something | [docs/verification-methods.md](docs/verification-methods.md) |
 | A message arrives, a step ends, or listing what is unfinished | [docs/history.md](docs/history.md) |
