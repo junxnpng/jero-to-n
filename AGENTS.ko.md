@@ -15,7 +15,7 @@
 | 메시지를 받았을 때, 일의 한 단계가 끝났을 때, 마무리 안 된 일을 뽑을 때 | [docs/history](docs/history.ko.md) |
 | 스킬을 고르거나 더하거나 정리할 때 | [docs/skills](docs/skills.ko.md) |
 | 기계를 쓰거나 실험을 돌릴 때 | [personal/environment](personal/environment.md) |
-| 도구나 기계를 설정할 때 | [personal/settings](personal/settings.md) |
+| 도구나 기계를 설정할 때 | [docs/settings](docs/settings.ko.md) |
 | `docs/`의 문서를 고칠 때 | [docs/README](docs/README.ko.md) |
 
 언제나:

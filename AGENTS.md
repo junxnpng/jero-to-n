@@ -13,7 +13,7 @@ Read the document that fits before you act. They are the rules; this file only p
 | A message arrives, a step ends, or listing what is unfinished | [docs/history.md](docs/history.md) |
 | Choosing, adding or cleaning up skills | [docs/skills.md](docs/skills.md) |
 | Using a machine or running an experiment | [personal/environment.md](personal/environment.md) |
-| Setting up a tool or a machine | [personal/settings.md](personal/settings.md) |
+| Setting up a tool or a machine | [docs/settings.md](docs/settings.md) |
 | Changing a document in `docs/` | [docs/README.md](docs/README.md) |
 
 Always:
