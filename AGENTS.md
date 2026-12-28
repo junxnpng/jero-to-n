@@ -19,8 +19,8 @@ Always:
 - One agent plans, builds and tests. A new agent without that context, on a higher model, reviews the result
   before delivery. Only low-risk work may skip the review, and the report says so.
 - At every exchange with the user, and when a step of a job ends, add one line to the history log. It is `history/log.md` in
-  the local clone of this repository, on the Mac mini `~/jero-to-n-from-0-base/history/log.md`. Use that file from every
-  project. Never commit it.
+  this repository, next to this file. If this file was reached through a link, follow the link to find the repository. Use
+  that file from every project. Never commit it.
 - A done criterion without evidence is "not checked", never a pass.
 - Do what cannot be undone, or what others will see, only when the user ordered or allowed it.
 - One PR has one commit. Work that needs several commits is planned as several PRs from the start.

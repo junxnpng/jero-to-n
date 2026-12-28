@@ -14,7 +14,7 @@ unfinished, look up why something was decided, and find the original conversatio
 ## 1. The file
 
 - There is one file for all projects and tools on a machine: `history/log.md` in the local clone of this repository.
-  [AGENTS.md](../AGENTS.md) gives the full path. Work in another project or another clone writes to that same file.
+  [AGENTS.md](../AGENTS.md) says how to find it. Work in another project or another clone writes to that same file.
 - Git ignores it. Never commit or push it: it also holds work from other projects.
 - Never write passwords, keys or tokens in it.
 - Only add lines at the end. Never change or remove an earlier line; if one was wrong, add a new line that says so.
