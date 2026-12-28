@@ -34,7 +34,8 @@ These must be settled before the start.
 | Exit | One of: an answer, a file, a PR, a direct push to the base branch |
 | Allowed | sudo, writing to outside systems, new dependencies and so on. Limits on time or cost go here too |
 
-A job of a line or two needs no table and no confirmation. A clear goal and a way to check it are enough.
+A job of a line or two needs no table and no confirmation. A clear goal and a way to check it are enough. Without
+an agreed exit, change the files and stop there: no commit, push or PR.
 
 ## 2. Doing the work
 
@@ -53,7 +54,7 @@ A job of a line or two needs no table and no confirmation. A clear goal and a wa
 - The agent decides whether to use subagents for research or parallel work.
 - The done criteria do not change during the work. If they have to, ask the user.
 - For long work, keep a file with what was decided, what is finished and what is left, so that another session can
-  take over.
+  take over. Put its path into a `note` of the [history](history.md) log.
 
 ## 3. Verifying and reviewing
 
@@ -81,7 +82,7 @@ These are two steps, done by different agents. Neither is replaced by the other.
 
 - What is never allowed, and what needs permission, is in [guards](guards.md).
 - An order is permission for that job only.
-- Ask right away only during working hours. Otherwise collect the questions and continue with what needs no answer.
+- Ask right away only during working hours, 10:00 to 18:00. Otherwise collect the questions and continue with what needs no answer.
 
 ## 5. Pull requests
 

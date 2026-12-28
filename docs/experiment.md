@@ -36,7 +36,7 @@ long test. The ordinary tests of a code change follow [verification](verificatio
   matter, and the raw output. The report says where they are.
 - Report every run that was made, also the failed ones, not only the best.
 - Do not delete or overwrite raw output. A new run writes to a new place.
-- Stop the processes this job started and remove its temporary files.
+- Stop the processes this job started, remove its temporary files, and put back the system settings it changed.
 
 ## Limits
 

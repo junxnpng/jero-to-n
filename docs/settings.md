@@ -16,6 +16,7 @@ This decides the values that every coding tool should have, in words. It does no
 |---|---|---|
 | Automatic compaction | At 30%, about 120,000 tokens used | Counts what is used, not what is left. Tools take the percentage of different things, so match the token count |
 | Keeping conversations | 180 days | How long the source in the [history](history.md) log can still be opened |
+| Permissions | Writing is free in the job's working copy, the temporary folder and this repository's `history/log.md`. Writing anywhere else asks first. No mode that skips every question | [guards](guards.md) is only text; this is what really stops an agent |
 
 ## 2. Applying them
 

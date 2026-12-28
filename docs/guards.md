@@ -47,8 +47,11 @@ is where this is settled before the start. The one exception is `sudo`, as descr
     the user adds a line: `<YYYY-MM-DD> | <machine> | sudo | <source, as in the history log>`. Create the file if it is
     missing. Never commit it, because machine names can be private.
   - Only the user's own answer adds a line. When the user takes it back, the same agent removes the line.
-  - It covers installing programs the job needs. It does not cover restarting the machine, formatting a disk, or changing
-    drivers, the kernel, user accounts or the network: ask for these every time.
+  - It covers installing programs the job needs, and changing system settings the job needs, such as a kernel parameter or
+    the CPU mode for a benchmark. First write the old value into a `note` of the log, and put it back as soon
+    as the run is over.
+  - It does not cover removing programs, restarting the machine, formatting a disk,
+    installing or replacing drivers or the kernel, or changing user accounts or the network: ask for these every time.
   - Report what was changed with it and how to undo that. If it wants a password, the user types it.
 - An order for a PR covers pushing the job's own branch, opening the PR, and the follow-up in [git](git.md).
 - Material that belongs to a company stays where that company's work is. It does not go into a personal repository.
