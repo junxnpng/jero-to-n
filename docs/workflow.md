@@ -10,12 +10,19 @@ status: draft
 
 This decides how one job goes from a request to a delivered result. No program runs it; the agent reads it and follows it.
 
-**Settle the done criteria → one agent plans, builds and tests → a new agent without that context reviews → deliver**
+**Fill in the fields and get them confirmed → one agent plans, builds and tests → a new agent without that context reviews →
+fix and review again until nothing blocks → deliver, with or without a PR**
+
+At every exchange with the user and whenever a step ends, add one line to the log as [history](history.md) says.
 
 ## 1. Handing over
 
-These must be settled before the start. The agent fills them in from the conversation and the code first, then asks about
-the empty or unclear ones only, all at once.
+These must be settled before the start.
+
+1. The agent fills in the fields from the request, the conversation and the code.
+2. It shows all of them, marks the empty or unclear ones, and asks the user to fill those in, all at once.
+3. It checks the answers, shows the final version and asks for confirmation.
+4. After the confirmation it goes on to the review without asking again, except where sections 2 to 4 say to ask.
 
 | Field | What to write |
 |---|---|
@@ -26,7 +33,7 @@ the empty or unclear ones only, all at once.
 | Exit | One of: an answer, a file, a PR |
 | Allowed | sudo, writing to outside systems, new dependencies and so on. Limits on time or cost go here too |
 
-A job of a line or two needs no table. A clear goal and a way to check it are enough.
+A job of a line or two needs no table and no confirmation. A clear goal and a way to check it are enough.
 
 ## 2. Doing the work
 
@@ -37,6 +44,8 @@ A job of a line or two needs no table. A clear goal and a way to check it are en
   - The work is hard to undo.
   - There are several directions and the user has to choose.
   - The work has to be split into several PRs.
+- One PR has one commit. If the work looks like several commits, plan it as several PRs from the start. Each PR is a job of
+  its own, with its own done criteria, review and log lines.
 - The agent decides whether to use subagents for research or parallel work.
 - The done criteria do not change during the work. If they have to, ask the user.
 - For long work, keep a file with what was decided, what is finished and what is left, so that another session can take over.
@@ -48,7 +57,7 @@ These are two steps, done by different agents. Neither is replaced by the other.
 | Step | Who | What |
 |---|---|---|
 | Verify | The agent that built it | Checks every done criterion with a method from [verification-methods](verification-methods.md) and leaves evidence |
-| Review | A new agent without the context of the work | Gets only the request, the done criteria, the result and how to run the checks. Reads the changes, reruns the checks and looks for what is wrong |
+| Review | A new agent without the context of the work, on a higher model than the builder's | Gets only the request, the done criteria, the result and how to run the checks. Reads the changes, reruns the checks and looks for what is wrong |
 
 - What the review blocks goes back to the builder. After the fix a new review looks again, and gets the earlier findings
   too. After three blocks, ask the user.
@@ -68,7 +77,10 @@ These are two steps, done by different agents. Neither is replaced by the other.
 - An order is permission for that job only.
 - Ask right away only during working hours. Otherwise collect the questions and continue with what needs no answer.
 
-## 5. After the PR is open
+## 5. Pull requests
+
+A PR has exactly one commit. Later fixes go into that commit, so updating the PR branch needs a force push; that is allowed
+for the job's own PR branch only. The job is finished when the PR is merged, not when it is opened.
 
 When the user asked for a PR, the following needs no further question.
 
@@ -83,8 +95,8 @@ The user always does the merge.
 
 ## 6. Briefing
 
-When the user calls for it, in this order: questions that need an answer, stopped jobs, decisions the agent made, things for
-the user to check, finished jobs.
+When the user calls for it, from the [history](history.md) log, in this order: questions that need an answer, stopped jobs,
+decisions the agent made, things for the user to check, finished jobs.
 
 ## 7. Learning
 

@@ -10,9 +10,10 @@ that enforces it: agents read the documents and follow them, starting from [AGEN
 | [docs/workflow.md](docs/workflow.md) | How a job is handed over, done, verified and delivered |
 | [docs/verification.md](docs/verification.md) | When and how much to check, the review, and the report |
 | [docs/verification-methods.md](docs/verification-methods.md) | The catalog of ways to verify, with sources |
+| [docs/history.md](docs/history.md) | The log of requests, decisions and results: what to add and when |
 | [docs/skills.md](docs/skills.md) | Which skill to use when, and what becomes a skill |
 | [docs/README.md](docs/README.md) | How to write these documents |
 | [personal/](personal/) | My machines and experiments. Korean only |
 
-All four documents are drafts. Earlier work is on other branches: `main-before-clean` (the jflow designs) and
+All five documents are drafts. Earlier work is on other branches: `main-before-clean` (the jflow designs) and
 `main-before-concept` (settings, skills, the first jflow and jflow3).

@@ -9,16 +9,21 @@ Read the document that fits before you act. They are the rules; this file only p
 | Starting a job | [docs/workflow.md](docs/workflow.md) |
 | Setting done criteria, or before calling work done | [docs/verification.md](docs/verification.md) |
 | Choosing how to check something | [docs/verification-methods.md](docs/verification-methods.md) |
+| A message arrives, a step ends, or listing what is unfinished | [docs/history.md](docs/history.md) |
 | Choosing, adding or cleaning up skills | [docs/skills.md](docs/skills.md) |
 | Using a machine or running an experiment | [personal/environment.md](personal/environment.md) |
 | Changing a document in `docs/` | [docs/README.md](docs/README.md) |
 
 Always:
 
-- One agent plans, builds and tests. A new agent without that context reviews the result before delivery.
-  Only low-risk work may skip the review, and the report says so.
+- One agent plans, builds and tests. A new agent without that context, on a higher model, reviews the result
+  before delivery. Only low-risk work may skip the review, and the report says so.
+- At every exchange with the user, and when a step of a job ends, add one line to the history log. It is `history/log.md` in
+  the local clone of this repository, on the Mac mini `~/jero-to-n-from-0-base/history/log.md`. Use that file from every
+  project. Never commit it.
 - A done criterion without evidence is "not checked", never a pass.
 - Do what cannot be undone, or what others will see, only when the user ordered or allowed it.
+- One PR has one commit. Work that needs several commits is planned as several PRs from the start.
 - The user does every merge.
 - Never write passwords, keys or tokens into this repository.
 - Report to the user in Korean.
