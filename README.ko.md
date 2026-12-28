@@ -15,7 +15,7 @@
 | [docs/skills](docs/skills.ko.md) | 언제 어떤 스킬을 쓰고, 무엇을 스킬로 만드는지 |
 | [docs/settings](docs/settings.ko.md) | 모든 도구에 공통으로 두고 싶은 설정 |
 | [docs/README](docs/README.ko.md) | 이 문서들을 쓰는 법 |
-| [personal/](personal/) | 쓰는 기계, 실험, 도구마다 설정을 적는 법. 한국어만 둔다 |
+| [personal/](personal/) | 쓰는 기계와 실험. 한국어만 둔다 |
 
 일곱 문서는 모두 초안이다. 앞서 만든 것은 다른 브랜치에 있다: `main-before-clean`(jflow 설계)과 `main-before-concept`(설정,
 스킬, 첫 jflow와 jflow3).

@@ -21,9 +21,8 @@ This decides the values that every coding tool should have, in words. It does no
 
 - When setting up a tool or a machine, compare its settings with this table and show the user what differs.
 - Change a settings file only when the user allows it, and make a backup first.
-- How each tool writes these values, and what is applied on which machine, is in
-  [personal/settings.md](../personal/settings.md). Tools change, so check the tool's own documentation before using it.
-- If a tool cannot express a value, use the closest one and write that down there.
+- Look up how the tool writes a value, and in which unit, in its own current documentation.
+- If a tool cannot express a value, use the closest one and tell the user.
 
 ## Limits
 
