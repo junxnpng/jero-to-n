@@ -17,7 +17,8 @@
 | git 저장소를 바꾸거나 PR을 열 때 | [docs/git](docs/git.ko.md) |
 | 작업이나 리뷰에 쓸 모델을 고를 때 | [personal/models](personal/models.md) |
 | 스킬을 고르거나 더하거나 정리할 때 | [docs/skills](docs/skills.ko.md) |
-| 기계를 쓰거나 실험을 돌릴 때 | [personal/environment](personal/environment.md) |
+| 오래 걸리는 테스트나 실험을 돌릴 때 | [docs/experiment](docs/experiment.ko.md) |
+| 쓸 기계를 고를 때 | [personal/environment](personal/environment.md) |
 | 도구나 기계를 설정할 때 | [docs/settings](docs/settings.ko.md) |
 | `docs/`의 문서를 고칠 때 | [docs/README](docs/README.ko.md) |
 

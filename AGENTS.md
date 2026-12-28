@@ -15,7 +15,8 @@ Read the document that fits before you act. They are the rules; this file only p
 | Changing a git repository, or opening a PR | [docs/git.md](docs/git.md) |
 | Choosing a model for work or review | [personal/models.md](personal/models.md) |
 | Choosing, adding or cleaning up skills | [docs/skills.md](docs/skills.md) |
-| Using a machine or running an experiment | [personal/environment.md](personal/environment.md) |
+| Running a test that takes time or an experiment | [docs/experiment.md](docs/experiment.md) |
+| Choosing a machine | [personal/environment.md](personal/environment.md) |
 | Setting up a tool or a machine | [docs/settings.md](docs/settings.md) |
 | Changing a document in `docs/` | [docs/README.md](docs/README.md) |
 
