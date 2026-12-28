@@ -35,7 +35,7 @@ change; that is in [workflow](workflow.md).
 ## 3. Running a job
 
 1. **Hand over.** After the user confirmed the fields, start one worker in the background. Give it the fields, the place to
-   work, what is allowed, and [workflow](workflow.md). Never give it passwords, keys or tokens.
+   work, what is allowed, [workflow](workflow.md), [guards](guards.md) and, for a repository, [git](git.md). Never give it passwords, keys or tokens.
 2. **Place.** Jobs in the same repository each get their own working copy and branch.
 3. **Plan.** If the workflow asks for an approved plan, the worker stops after the plan; the chief shows it to the user and
    brings back the answer.
@@ -44,7 +44,10 @@ change; that is in [workflow](workflow.md).
    [verification](verification.md) lists, with the earlier findings from the second round on, and nothing more.
 6. **Fix.** The findings go to the same worker, because it knows the work. After three blocks, ask the user.
 7. **Deliver.** If the exit is a PR, check that the commit is the one the review passed, then have the worker push it and
-   open the PR. Do not ask again: the user agreed to it with the fields. Otherwise give the user the answer or the file.
+   open the PR. Do not ask again: the user agreed to it with the fields. For a
+   direct push, make the same check and have the worker push as [git](git.md) says. After a rebase, check again before the
+   next push. Otherwise give the user the answer or
+   the file.
 8. **Close.** Stop the agents of a finished job. For a PR that is after the merge.
 
 - **What the worker is told.** The [workflow](workflow.md) is written for an agent that talks to the user, so the first message
@@ -62,7 +65,7 @@ change; that is in [workflow](workflow.md).
 - **Never run two agents on the same step of a job.** If the tool cannot run agents in the background, do the jobs one after
   another.
 - **After the PR is open,** the chief watches it, and the same worker makes the fixes that section 5 of
-  [workflow](workflow.md) asks for.
+  [git](git.md) asks for.
 
 ## 4. Questions
 

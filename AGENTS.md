@@ -11,6 +11,9 @@ Read the document that fits before you act. They are the rules; this file only p
 | Setting done criteria, or before calling work done | [docs/verification.md](docs/verification.md) |
 | Choosing how to check something | [docs/verification-methods.md](docs/verification-methods.md) |
 | A message arrives, a step ends, or listing what is unfinished | [docs/history.md](docs/history.md) |
+| Committing, or acting on anything outside the job's own files | [docs/guards.md](docs/guards.md) |
+| Changing a git repository, or opening a PR | [docs/git.md](docs/git.md) |
+| Choosing a model for work or review | [personal/models.md](personal/models.md) |
 | Choosing, adding or cleaning up skills | [docs/skills.md](docs/skills.md) |
 | Using a machine or running an experiment | [personal/environment.md](personal/environment.md) |
 | Setting up a tool or a machine | [docs/settings.md](docs/settings.md) |

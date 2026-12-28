@@ -72,8 +72,9 @@ builder's assumptions.
 - **It does:** rerun the checks itself, open the evidence for each criterion, and see whether the tests really check the
   criteria. It reads every change, not only the parts it was pointed to. It does not edit the
   result.
-- **Model:** a higher model than the builder's; another vendor's is fine. If the builder already used the highest model
-  available, a new agent on the same model reviews, and the report says so.
+- **Model:** a higher model than the builder's; another vendor's is fine. The order is in
+  [personal/models.md](../personal/models.md). If there is no higher model, a new agent on the
+  same level reviews: another vendor's if one is available, otherwise the same model. The report says so.
 - **Four things can block:** an unmet criterion, a new defect, a change nobody asked for, a check that cannot be trusted.
   Other opinions are only noted.
 - Each finding has a location and a way to reproduce it or evidence. The builder checks whether a finding is right,

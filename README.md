@@ -11,11 +11,13 @@ that enforces it: agents read the documents and follow them, starting from [AGEN
 | [docs/chief.md](docs/chief.md) | How one session hands out several jobs and reports |
 | [docs/verification.md](docs/verification.md) | When and how much to check, the review, and the report |
 | [docs/verification-methods.md](docs/verification-methods.md) | The catalog of ways to verify, with sources |
+| [docs/guards.md](docs/guards.md) | What is never allowed, and what needs permission |
+| [docs/git.md](docs/git.md) | Branches, commits and PRs, up to the merge |
 | [docs/history.md](docs/history.md) | The log of requests, decisions and results: what to add and when |
 | [docs/skills.md](docs/skills.md) | Which skill to use when, and what becomes a skill |
 | [docs/settings.md](docs/settings.md) | The settings every tool should share |
 | [docs/README.md](docs/README.md) | How to write these documents |
-| [personal/](personal/) | My machines and experiments. Korean only |
+| [personal/](personal/) | My machines, experiments and models. Korean only |
 
-All seven documents are drafts. Earlier work is on other branches: `main-before-clean` (the jflow designs) and
+All nine documents are drafts. Earlier work is on other branches: `main-before-clean` (the jflow designs) and
 `main-before-concept` (settings, skills, the first jflow and jflow3).

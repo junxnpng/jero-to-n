@@ -56,7 +56,7 @@ one.
 | `waiting` | The work stopped, or waits for the user. While the fields are being filled in, `asked` already says so; use `note` | What it waits for |
 | `chief` | A new chief started. The job is `-` | That it started, and how many unfinished jobs it took over |
 | `note` | Anything else: a question, an opinion, a decision along the way, a document that was asked for | What the user said, with the reason if they gave one → what the agent did |
-| `done` | The whole job is finished: the PR was merged, or, for a job without a PR, the answer or file was delivered | The result in one sentence. If a PR was left out on purpose, say so. For a request finished in the same reply, no `asked` is needed: request → result, after the lines of any steps it had |
+| `done` | The whole job is finished: the PR was merged, or, for a job without a PR, the answer or file was delivered or the direct push is in | The result in one sentence. If a PR was left out on purpose, say so. For a request finished in the same reply, no `asked` is needed: request → result, after the lines of any steps it had |
 | `dropped` | The user stopped the job, or it was split into several jobs | The reason |
 
 - A discussion or research is a job too, when it has a conclusion worth finding again. `done` holds the conclusion and its

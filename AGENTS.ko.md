@@ -13,6 +13,9 @@
 | 완료 기준을 정할 때, 끝났다고 말하기 전 | [docs/verification](docs/verification.ko.md) |
 | 무엇으로 확인할지 고를 때 | [docs/verification-methods](docs/verification-methods.ko.md) |
 | 메시지를 받았을 때, 일의 한 단계가 끝났을 때, 마무리 안 된 일을 뽑을 때 | [docs/history](docs/history.ko.md) |
+| 커밋할 때, 일의 파일 바깥에 손댈 때 | [docs/guards](docs/guards.ko.md) |
+| git 저장소를 바꾸거나 PR을 열 때 | [docs/git](docs/git.ko.md) |
+| 작업이나 리뷰에 쓸 모델을 고를 때 | [personal/models](personal/models.md) |
 | 스킬을 고르거나 더하거나 정리할 때 | [docs/skills](docs/skills.ko.md) |
 | 기계를 쓰거나 실험을 돌릴 때 | [personal/environment](personal/environment.md) |
 | 도구나 기계를 설정할 때 | [docs/settings](docs/settings.ko.md) |
