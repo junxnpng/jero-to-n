@@ -13,7 +13,7 @@ reviewers and subagents.
 
 ## 1. Never
 
-The user does these personally, or nobody does. The last row says what the user can order.
+The user does these personally, or nobody does.
 
 | Subject | Never |
 |---|---|
@@ -21,7 +21,7 @@ The user does these personally, or nobody does. The last row says what the user 
 | Git | Merge or close a PR. Force push to a base branch. Delete a remote branch |
 | Files | Delete a system folder, a home folder, or anything through a path that was not checked first |
 | Processes | Stop processes by a name pattern |
-| Safety | Switch off or loosen a tool's permissions, sandbox, hooks or checks on its own initiative; the user decides that, and changes it or orders the exact change. Delete or weaken a test to get a pass |
+| Safety | Get around a tool's permissions, sandbox, hooks or checks. Delete or weaken a test to get a pass |
 
 ## 2. Only when the user allowed it for this job
 
@@ -31,13 +31,14 @@ is where this is settled before the start.
 | Subject | Needs permission |
 |---|---|
 | Machine | `sudo`, installing or removing programs, changing system settings or a tool's global settings |
+| Safety | Changing a tool's permissions, sandbox, hooks or checks: only the exact change the user ordered |
 | Other machines | Connecting to one. Say which machine, and whether `sudo` is allowed there |
 | Git | Pushing to a base branch |
 | What others see | Opening a PR or an issue, commenting, sending a message or mail, publishing a page |
 | Data going out | Sending the user's files, or their name, mail address or project details, to an outside service. Secrets are never sent, with or without permission |
 | Files | Deleting or overwriting files that were there before the job and are not part of it |
 | Processes | Stopping what this job did not start |
-| Cost | Anything that costs money, or a new dependency |
+| Cost | Anything that costs money, or a new dependency. Installing what the repository already declares, inside the working copy, needs no permission |
 
 - An order for a PR covers pushing the job's own branch, opening the PR, and the follow-up in [git](git.md).
 - Material that belongs to a company stays where that company's work is. It does not go into a personal repository.

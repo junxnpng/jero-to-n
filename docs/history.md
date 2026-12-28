@@ -38,8 +38,8 @@ unfinished, look up why something was decided, and find the original conversatio
 
 ## 3. When to add a line
 
-- **Every exchange:** one line for each message of the user. Add `asked` and `agreed` before the work starts, and every other
-  line just before the reply ends. Leave none out, not even a request for a link or a document.
+- **Every exchange:** one line for each message of the user. Add `asked` and `agreed` before the work starts, and
+  every other line just before the reply ends. Leave none out, not even a request for a link or a document.
 - **Every finished step:** while the agent works on its own, one line when a step ends, before the next one starts.
 
 When an exchange is also a step, one line with the step's name is enough. When no step clearly fits, use `note`; do not force
@@ -59,11 +59,12 @@ one.
 | `done` | The whole job is finished: the PR was merged, or, for a job without a PR, the answer or file was delivered or the direct push is in | The result in one sentence. If a PR was left out on purpose, say so. For a request finished in the same reply, no `asked` is needed: request → result, after the lines of any steps it had |
 | `dropped` | The user stopped the job, or it was split into several jobs | The reason |
 
-- A discussion or research is a job too, when it has a conclusion worth finding again. `done` holds the conclusion and its
-  reason. A quick question or a request for a link is a `note`, with job `-` when it belongs to no job.
-- One job has at most one PR. Work that needs two PRs is two jobs; each gets its own name and lines, such as
-  `1228-login-api` and `1228-login-ui`. If the split comes after `asked`, end the first name with `dropped`, name the new jobs
-  in it, and in the same reply add an `asked` or `agreed` line for every new job.
+- A discussion or research is a job too, when it has a conclusion worth finding again. `done` holds the conclusion and
+  its reason. A quick question or a request for a link is a `note`, with job `-` when it belongs to no job.
+- One job has at most one PR; a PR that replaces a closed one belongs to the same job. Work that needs two PRs is two
+  jobs; each gets its own name and lines, such as `1228-login-api` and `1228-login-ui`. If the split comes after
+  `asked`, end the first name with `dropped`, name the new jobs in it, and in the same reply add an `asked` or
+  `agreed` line for every new job.
 - While a job is unfinished, a follow-up on it is not a new job. A small one is a `note`, never `done`.
 - After a job is finished, more work on it is a new job when its PR was merged; the first line names the old job. A job
   without a PR keeps its name and gets a new `asked` or `agreed`.

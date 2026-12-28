@@ -67,8 +67,9 @@ When in doubt, go one level up.
 The agent that built the result does not review it. A new agent starts without the conversation, so it does not inherit the
 builder's assumptions.
 
-- **It gets:** the request and done criteria, the result, and how to run the checks. It does not get the builder's
-  explanation, plan discussion or confidence.
+- **It gets:** the request and done criteria, the result, and how to run the checks. From the second
+  round on it also gets the earlier findings and the builder's written answer to each. It never gets the builder's
+  explanation of the work, plan discussion or confidence.
 - **It does:** rerun the checks itself, open the evidence for each criterion, and see whether the tests really check the
   criteria. It reads every change, not only the parts it was pointed to. It does not edit the
   result.
@@ -79,8 +80,21 @@ builder's assumptions.
   Other opinions are only noted.
 - Each finding has a location and a way to reproduce it or evidence. The builder checks whether a finding is right,
   fixes it if so, and answers with evidence if not.
-- When it blocks, the builder fixes the result and a new review looks at it, with the
-  earlier findings. After three blocks, stop and ask the user.
+- The reviewer answers in this form. `blocked` when there is at least one blocking finding, otherwise `pass`.
+
+  ```markdown
+  Verdict: pass | blocked
+
+  Blocking: ("none" when it passes)
+  - <file:line or section>: <problem, with evidence>. <proposed fix>
+
+  Notes:
+  - <what does not block>
+  ```
+
+- The builder writes down for each blocking finding how it was fixed, or why not. The next review settles it.
+- When it blocks, the builder fixes the result and a new review looks at it, with the earlier findings and these
+  answers. After three blocks, stop and ask the user.
 
 Do not review every intermediate step. Look at the finished result once, properly.
 

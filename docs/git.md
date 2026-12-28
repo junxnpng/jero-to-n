@@ -14,11 +14,11 @@ This decides how a job that changes a repository gets from its base branch to a 
 
 ## 1. Before the work
 
-- If the work looks like several commits, plan it as several PRs from the start. Each is a job of its own, with its own done
-  criteria, review and log lines.
+- If the work looks like several commits, plan it as several PRs from the start. Each is a job of its own, with its
+  own done criteria, review and log lines.
 - Cut the PRs so that each can be merged alone. If one needs another, start it after the other is merged.
-- Fetch first, then branch from the newest base: `upstream/<base>` when the repository has an `upstream` remote, otherwise
-  `origin/<base>`.
+- Fetch first, then branch from the newest base: the remote of the original repository when `origin` is a fork (usually
+  `upstream/<base>`), otherwise `origin/<base>`.
 - Give each job its own branch and working copy. Do not work in a copy where the user has uncommitted changes.
 - Name the branch the way the repository does; without a custom there, use the job's name.
 
@@ -31,8 +31,9 @@ This decides how a job that changes a repository gets from its base branch to a 
 
 ## 3. The push
 
-- The first push comes after the review passed, with exactly the commit that it passed. When [verification](verification.md)
-  lets a low-risk job skip the review, it comes after the checks. Later pushes follow section 5.
+- The first push comes after the review passed, with exactly the commit that it passed. When
+  [verification](verification.md) lets a low-risk job skip the review, it comes after the checks. Later pushes follow
+  section 5.
 - Push only the job's own branch: to the user's fork when there is one, otherwise to `origin`. Never to the original
   repository of a fork.
 - After an amend or a rebase the branch needs a force push. Use the kind that refuses when someone else pushed in between
@@ -40,10 +41,11 @@ This decides how a job that changes a repository gets from its base branch to a 
 
 **When the user ordered a direct push to the base branch** instead of a PR:
 
-- Work on the job's own branch as usual, with one commit on the newest base. Then push that commit to the base branch of the
-  repository the user named; without a name, to `origin`.
-- Push normally, never with force. If the push is refused because the base moved, fetch, rebase, rerun the checks and push
-  again. If conflicts were resolved by hand, a new agent reviews again before the push.
+- Work on the job's own branch as usual, with one commit on the newest base. Then push that commit to the base branch
+  of the repository the user named; without a name, to `origin`, unless that is a fork: then ask which one is meant.
+  An ordered direct push is the one exception to not pushing to the original repository.
+- Push normally, never with force. If the push is refused because the base moved, fetch, rebase, rerun the checks and
+  push again. If conflicts were resolved by hand, a new agent reviews again before the push.
 - There is no PR. The job is finished when the push is in the remote branch; then clean up as in section 6.
 
 ## 4. Opening the PR
@@ -51,11 +53,11 @@ This decides how a job that changes a repository gets from its base branch to a 
 Open it when the exit agreed in [workflow](workflow.md) is a PR; do not ask again. If the exit is an answer or a
 file, stop after the review and say that no PR was opened.
 
-- **Target:** the base branch of the repository the work started from. With a fork, that is the original repository, and the
-  branch comes from the fork.
+- **Target:** the base branch of the repository the work started from. With a fork, that is the original repository,
+  and the branch comes from the fork.
 - **Title:** what changes, in one line, in the style of the repository.
-- **Body:** what and why, how it was tested with the results, what was not checked, and what the reader should look at first.
-  Use the repository's template if it has one.
+- **Body:** what and why, how it was tested with the results, what was not checked, and what the reader should look at
+  first. Use the repository's template if it has one.
 - Write it in English, unless the repository uses another language.
 - Leave out what only the user needs: local paths, machine names, the history log, talk between agents.
 
@@ -76,8 +78,8 @@ A fix that changes how the code behaves goes through a review again before the p
 ## 6. The end
 
 - The user merges. A job with a PR is finished at the merge, not when the PR is opened.
-- After the merge, remove the job's working copy and local branch, once nothing in them is uncommitted. The remote branch is
-  left to the user.
+- After the merge, remove the job's working copy and local branch, once nothing in them is uncommitted. The remote
+  branch is left to the user.
 
 ## Limits
 

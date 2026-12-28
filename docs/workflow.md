@@ -38,18 +38,22 @@ A job of a line or two needs no table and no confirmation. A clear goal and a wa
 
 ## 2. Doing the work
 
-- One agent plans, builds and tests in one go. Handing over between them loses context. The one exception is high-risk work,
-  where another agent first writes tests from the done criteria alone.
+- One agent plans, builds and tests in one go. Handing over between them loses context. The one exception is high-risk
+  work, where another agent first writes tests from the done criteria alone.
 - It says in a sentence or two what it will do, then starts.
-- It shows a plan and waits for approval when any of these holds. After approval, the agent that wrote the plan builds it.
+- It shows a plan and waits for approval when any of these holds. After approval, the agent that wrote the plan builds
+  it.
   - The work is hard to undo.
   - There are several directions and the user has to choose.
   - The work has to be split into several PRs.
-- One PR has one commit. If the work looks like several commits, plan it as several PRs from the start. Each PR is a job of
-  its own. The rest is in [git](git.md).
+- A plan says what changes in which file, which tests (if any) are added or changed and how to run them, the risks,
+  and how each done criterion is checked. Short and concrete.
+- One PR has one commit. If the work looks like several commits, plan it as several PRs from the start. Each PR is a
+  job of its own. The rest is in [git](git.md).
 - The agent decides whether to use subagents for research or parallel work.
 - The done criteria do not change during the work. If they have to, ask the user.
-- For long work, keep a file with what was decided, what is finished and what is left, so that another session can take over.
+- For long work, keep a file with what was decided, what is finished and what is left, so that another session can
+  take over.
 
 ## 3. Verifying and reviewing
 
@@ -58,10 +62,10 @@ These are two steps, done by different agents. Neither is replaced by the other.
 | Step | Who | What |
 |---|---|---|
 | Verify | The agent that built it | Checks every done criterion with a method from [verification-methods](verification-methods.md) and leaves evidence |
-| Review | A new agent without the context of the work, on a higher model than the builder's | Gets only the request, the done criteria, the result and how to run the checks. Reads the changes, reruns the checks and looks for what is wrong |
+| Review | A new agent without the context of the work, on a higher model than the builder's | In the first round gets only the request, the done criteria, the result and how to run the checks. Reads the changes, reruns the checks and looks for what is wrong |
 
-- What the review blocks goes back to the builder. After the fix a new review looks again, and gets the earlier findings
-  too. After three blocks, ask the user.
+- What the review blocks goes back to the builder. After the fix a new review looks again, and also gets the earlier
+  findings and the builder's answers to them. After three blocks, ask the user.
 - An approved plan does not replace the review.
 - The rules, and when a review may be skipped, are in [verification](verification.md).
 
