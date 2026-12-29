@@ -40,14 +40,6 @@ Do not make one for what the model does well unasked. A rule that always holds g
 - Point to the rules in other documents instead of repeating them.
 - When a new model comes out, see whether the result is the same with the skill off. If it is, delete the skill.
 
-## 4. To add and clean up
-
-| To do | Reason |
-|---|---|
-| Make `final-check` | Review by a new agent for any language and kind of work. `jreview` looks at code diffs only |
-| Make `experiment` | So that the baseline, conditions, repeats, raw output and environment are never left out |
-| Bring `jverify-basics` in line with `verification` | The same rules are in two places |
-
 ## Limits
 
 - Nothing guarantees that a model picks the right skill by itself. When one must be used, name it.

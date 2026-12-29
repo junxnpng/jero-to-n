@@ -49,8 +49,8 @@ an agreed exit, change the files and stop there: no commit, push or PR.
   - The work has to be split into several PRs.
 - A plan says what changes in which file, which tests (if any) are added or changed and how to run them, the risks,
   and how each done criterion is checked. Short and concrete.
-- One PR has one commit. If the work looks like several commits, plan it as several PRs from the start. Each PR is a
-  job of its own. The rest is in [git](git.md).
+- If the work looks like several commits, plan it as several PRs from the start. Each PR is a job of its own. Branches,
+  commits and PRs are in [git](git.md).
 - The agent decides whether to use subagents for research or parallel work.
 - The done criteria do not change during the work. If they have to, ask the user.
 - For long work, keep a file with what was decided, what is finished and what is left, so that another session can
@@ -65,10 +65,8 @@ These are two steps, done by different agents. Neither is replaced by the other.
 | Verify | The agent that built it | Checks every done criterion with a method from [verification-methods](verification-methods.md) and leaves evidence |
 | Review | A new agent without the context of the work, on a higher model than the builder's | In the first round gets only the request, the done criteria, the result and how to run the checks. Reads the changes, reruns the checks and looks for what is wrong |
 
-- What the review blocks goes back to the builder. After the fix a new review looks again, and also gets the earlier
-  findings and the builder's answers to them. After three blocks, ask the user.
 - An approved plan does not replace the review.
-- The rules, and when a review may be skipped, are in [verification](verification.md).
+- The rules, what happens when a review blocks, and when it may be skipped are in [verification](verification.md).
 
 ## 4. What to decide and what to ask
 
@@ -84,17 +82,12 @@ These are two steps, done by different agents. Neither is replaced by the other.
 - An order is permission for that job only.
 - Ask right away only during working hours, 10:00 to 18:00. Otherwise collect the questions and continue with what needs no answer.
 
-## 5. Pull requests
-
-Branches, the commit, opening a PR and what to do after it is open are in [git](git.md). A job with a PR is finished when
-the user merges it, not when it is opened.
-
-## 6. Briefing
+## 5. Briefing
 
 When the user calls for it, from the [history](history.md) log, in this order: questions that need an answer, stopped jobs,
 decisions the agent made, things for the user to check, finished jobs.
 
-## 7. Learning
+## 6. Learning
 
 When a mistake repeats, or the user says a similar thing twice, write it down and raise it in the briefing. The user and the
 agent decide whether it becomes a rule in a document, a skill, or a hook that blocks. Hooks are only for what keeps being
