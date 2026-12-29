@@ -37,8 +37,9 @@ change; that is in [workflow](workflow.md).
 1. **Hand over.** After the user confirmed the fields, start one worker in the background. Give it the fields, the
    place to work, what is allowed, the tests if another agent wrote them, [workflow](workflow.md), [guards](guards.md)
    and, for a repository, [git](git.md). Never give it passwords, keys or tokens.
-2. **Place.** Jobs in the same repository each get their own working copy and branch. As soon as the worker runs, add a
-   `note` with the working copy and the worker's id, so that another chief can find them.
+2. **Place.** Section 1 of [git](git.md) says which jobs get their own working copy and branch. Jobs that change the
+   same copy in place run one after another. As soon as the worker runs, add a `note` with the working copy and the
+   worker's id, so that another chief can find them.
 3. **Plan.** If the workflow asks for an approved plan, the worker stops after the plan; the chief shows it to the
    user and brings back the answer.
 4. **Build.** The worker reports what it made and the evidence for every done criterion. A report without evidence
@@ -57,11 +58,13 @@ change; that is in [workflow](workflow.md).
 - **What the worker is told.** The [workflow](workflow.md) is written for an agent that talks to the user, so the
   first message also says:
   - You work for the chief. Do not talk to the user, and send questions to the chief.
-  - Plan, build, verify and commit locally. Then report with the evidence and stop. If the plan needs approval, stop
+  - Plan, build and verify. Commit locally only when the exit is a PR or a direct push, or when the user ordered a commit.
+    Then report with the evidence and stop. If the plan needs approval, stop
     after the plan.
   - Do not start a review, push, or open a PR until the chief says so. After any rebase, rerun the checks and report
     before pushing again; say whether conflicts were resolved by hand.
-  - Do not write the history log.
+  - Do not write the history log. Where a document tells you to add a line, send its content to the chief. If the line has to
+    come before an action, wait until the chief says it is written.
 - **The reviewer** is told the same about the user and the log. If the worker already ran on the highest model, or the
   work is low-risk, the exceptions in [verification](verification.md) apply.
 - **High-risk work:** another agent writes the tests from the done criteria before the worker is started.
@@ -86,7 +89,7 @@ change; that is in [workflow](workflow.md).
 | What happened | What to do |
 |---|---|
 | It ended with a result or a question | Go on with the next step |
-| It hit a usage limit | Add `waiting` with the time it ends, and wake the worker after that |
+| It hit a usage limit, also when it is a reviewer | Stop it and start a new one on another model for the same step, as in the last row. A new reviewer still follows [verification](verification.md). If no other model can do it, add `waiting` with the time the limit ends, and wake the agent after that |
 | It showed no sign of work for 30 minutes | Look at its last output. If it is working, wait; if it is stuck, start over as below |
 | It is gone or broken | Start a new worker for the same step. It reads the log and the files and goes on from there. After three times, ask the user |
 

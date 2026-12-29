@@ -14,9 +14,11 @@ This decides the values that every coding tool should have, in words. It does no
 
 | Setting | Wanted value | Basis |
 |---|---|---|
-| Automatic compaction | At 30%, about 120,000 tokens used | Counts what is used, not what is left. Tools take the percentage of different things, so match the token count |
+| Automatic compaction | When 40% of the context window is used | Counts what is used, not what is left. If a tool counts from something else, convert it |
 | Keeping conversations | 180 days | How long the source in the [history](history.md) log can still be opened |
-| Permissions | Writing is free in the job's working copy, the temporary folder and this repository's `history/log.md`. Writing anywhere else asks first. No mode that skips every question | [guards](guards.md) is only text; this is what really stops an agent |
+| Permissions | Writing is free in the job's working copy, the temporary folder and this repository's `history/log.md`. Everything else goes through the tool's automatic check, which asks or refuses when it is risky; a tool without such a check asks first. No mode that skips every check | [guards](guards.md) is only text; this is what really stops an agent |
+| Blocked outright | Reading files that hold secrets, writing a secret into a file, printing environment variables, stopping processes by a name pattern, merging or closing a PR, deleting a remote branch, force pushing to a base branch, deleting a system or home folder, and what [guards](guards.md) forbids for a machine | These cannot be undone, or leak at once. Use the tool's deny rules or a hook. Only the user changes the list |
+| Deleting files | A plain delete command becomes a move to a trash folder | [guards](guards.md) section 2 |
 
 ## 2. Applying them
 

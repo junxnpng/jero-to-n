@@ -3,17 +3,20 @@
 [English](README.md)
 
 이 폴더에는 주제마다 파일 하나를 둔다. 스펙을 더할 때는 [example.md](example.md)를
-`<이름>.md`로 복사해서 쓰고, [맨 위 README](../README.ko.md)의 목록에 더한다.
+`<이름>.md`로 복사해서 쓰고, [맨 위 README](../README.ko.md)의 목록에 더한다. [AGENTS.md](../AGENTS.ko.md)의 표에도 언제
+읽는지 한 줄을 더한다.
 
 ## Frontmatter
 
-모든 스펙은 YAML frontmatter로 시작한다. 필드는 아래 세 개만 쓴다.
+모든 스펙은 YAML frontmatter로 시작한다. 앞의 세 필드는 늘 쓰고, `covers`는 해당할 때만 쓴다. 그 밖의
+필드는 쓰지 않는다.
 
 | 필드 | 적는 것 |
 |---|---|
 | `name` | `.md`를 뺀 파일 이름 |
 | `description` | 무엇을 정하는 스펙인지, 언제 읽는지를 한 줄로. 에이전트는 이 줄만 보고 읽을 스펙을 고른다 |
-| `status` | `draft` 또는 `agreed`. `agreed`로 바꾸는 것은 사용자만 한다. 코드는 `agreed`인 스펙만 따른다 |
+| `status` | `draft` 또는 `agreed`. `agreed`로 바꾸는 것은 사용자만 한다. 에이전트는 초안도 따른다. 코드는 `agreed`인 스펙으로만 만든다 |
+| `covers` | 구현이 있을 때만. 이 스펙이 설명하는 파일의 경로 목록. 저장소의 맨 위 폴더부터 적고, 다른 저장소의 것은 `<저장소>:<경로>`로 적는다. 쓰는 법은 [workflow](workflow.ko.md) 2절에 있다 |
 
 ## 본문
 

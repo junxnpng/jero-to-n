@@ -19,7 +19,8 @@ unfinished, look up why something was decided, and find the original conversatio
 - Never write passwords, keys or tokens in it.
 - Only add lines at the end. Never change or remove an earlier line; if one was wrong, add a new line that says so.
 - Add each line in a single write, because several sessions may write at the same time.
-- Only the agent that talks to the user writes. Subagents and review agents do not.
+- Only the agent that talks to the user writes. Subagents and review agents do not: where a document tells them to add a
+  line, they send its content to the agent that started them, and wait until it is written when the line has to come first.
 - Write it in Korean. Only the step names stay in English, so that they can be searched.
 
 ## 2. The line

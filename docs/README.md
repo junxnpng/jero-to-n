@@ -3,17 +3,19 @@
 [한국어](README.ko.md)
 
 This folder holds one file per subject. To add a spec, copy [example.md](example.md) to
-`<name>.md` and add it to the list in the [main README](../README.md).
+`<name>.md`, add it to the list in the [main README](../README.md), and add a row that says when to read it to the table in
+[AGENTS.md](../AGENTS.md).
 
 ## Frontmatter
 
-Every spec starts with YAML frontmatter that has these three fields and no others.
+Every spec starts with YAML frontmatter that has the first three fields, `covers` when it applies, and no others.
 
 | Field | What to write |
 |---|---|
 | `name` | The file name without `.md` |
 | `description` | What the spec decides and when to read it, on one line. An agent picks the specs to read from this line alone |
-| `status` | `draft` or `agreed`. Only the user makes a spec `agreed`. Code follows `agreed` specs only |
+| `status` | `draft` or `agreed`. Only the user makes a spec `agreed`. Agents follow drafts too; code is built only on `agreed` specs |
+| `covers` | Only when an implementation exists: the paths it describes, as a list, counted from the root of the repository. For another repository, write `<repository>:<path>`. How it is used is in section 2 of [workflow](workflow.md) |
 
 ## Body
 

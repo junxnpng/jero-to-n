@@ -19,6 +19,10 @@ checked", not a pass.**
 4. A new agent without the context of the work reviews the final result (section 5).
 5. After any fix, rerun the affected checks on the final result. An earlier pass does not carry over.
 
+When a document describes what was changed, or the other way round, "both sides agree" is a done criterion as well. Section 2
+of [workflow](workflow.md) says how to find the other side; `fact-match` checks it. If the other side could
+not be changed in this job, the result is `fail`, with the reason. Such a `fail` alone does not block the review.
+
 ## 2. Who settles it
 
 | Way | When | Evidence |
@@ -28,6 +32,14 @@ checked", not a pass.**
 | User | Taste, or something only the user knows | The user's answer. Without one, leave it "not checked" and say so |
 
 There are three results: `pass`, `fail` and `not checked`.
+
+Evidence that is text, such as a source, a log or another agent's report:
+
+- Quote only what was opened and compared with the original. A summary in between, also one by another agent, is a pointer to
+  the evidence, not the evidence.
+- Keep the conditions when shortening: out of how many, of which group, in which setup, by which definition.
+- Give a strong conclusion ("the only one", "disproved", "always") together with the conditions under which it holds. If they
+  are not known, weaken the conclusion.
 
 ## 3. Methods for each kind of work
 
@@ -76,6 +88,10 @@ builder's assumptions.
 - **Model:** a higher model than the builder's; another vendor's is fine. The order is in
   [personal/models.md](../personal/models.md). If there is no higher model, a new agent on the
   same level reviews: another vendor's if one is available, otherwise the same model. The report says so.
+  When several models built the result, the reviewer is above the highest of them.
+- **If the tool can start a new agent but not choose its model,** treat it as having no higher model.
+- **If it cannot start a new agent:** prepare what the reviewer gets, and ask the user to open a
+  review session with it. Until then the review is "not checked".
 - **Four things can block:** an unmet criterion, a new defect, a change nobody asked for, a check that cannot be trusted.
   Other opinions are only noted.
 - Each finding has a location and a way to reproduce it or evidence. The builder checks whether a finding is right,
@@ -106,6 +122,9 @@ Do not review every intermediate step. Look at the finished result once, properl
 - Do not guess the result of a check that was not run.
 
 ## 7. Report
+
+Use this form when a job had a review or more than one done criterion. For a smaller one, a sentence with the check and its
+result is enough. In a report to the user, use the Korean form in [verification.ko.md](verification.ko.md).
 
 ```markdown
 Result: pass | fail | partly not checked

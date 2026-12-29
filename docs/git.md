@@ -19,7 +19,11 @@ This decides how a job that changes a repository gets from its base branch to a 
 - Cut the PRs so that each can be merged alone. If one needs another, start it after the other is merged.
 - Fetch first, then branch from the newest base: the remote of the original repository when `origin` is a fork (usually
   `upstream/<base>`), otherwise `origin/<base>`.
-- Give each job its own branch and working copy. Do not work in a copy where the user has uncommitted changes.
+- A job whose exit is a PR or a direct push gets its own branch and working copy. Do not do such a job in a copy where the
+  user has uncommitted changes.
+- A job whose exit is a file or an answer changes the copy the user pointed to. It leaves the user's uncommitted changes as
+  they are and does not commit. If the user ordered a commit without a push, commit only the job's changes, on the branch
+  that is checked out there.
 - Name the branch the way the repository does; without a custom there, use the job's name.
 
 ## 2. The commit
@@ -31,6 +35,8 @@ This decides how a job that changes a repository gets from its base branch to a 
 
 ## 3. The push
 
+- Before a push, a fork or a PR, look at the address of the remote. Section 3 of [layers](layers.md) says where it is
+  allowed; where that is stricter than this document, it holds.
 - The first push comes after the review passed, with exactly the commit that it passed. When
   [verification](verification.md) lets a low-risk job skip the review, it comes after the checks. Later pushes follow
   section 5.
@@ -73,6 +79,8 @@ This needs no further question.
 | Closed without a merge | Ask the user what to do with the job |
 | No change for 7 days | Stop and tell the user |
 
+A comment or a reply posted from the user's account ends with a line that says an agent wrote it.
+
 A fix that changes how the code behaves goes through a review again before the push.
 
 ## 6. The end
@@ -85,3 +93,4 @@ A fix that changes how the code behaves goes through a review again before the p
 
 - A repository's own rules for contributions come first. Where they conflict with this document, follow them and tell the
   user.
+- Without a chief, nothing wakes a session after the PR is open. Section 5 then applies when the user opens the session again.

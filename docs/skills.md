@@ -25,6 +25,7 @@ documents say what to keep to; a skill says how to do something.
 | Learning | `correct` | The same mistake repeats |
 
 `jreview-*` and the other `jverify-*` skills are parts that those two call. They are rarely chosen directly.
+If a skill is not installed, do the step as the documents say and tell the user that it was missing.
 
 ## 2. What becomes a skill
 
@@ -35,10 +36,13 @@ Do not make one for what the model does well unasked. A rule that always holds g
 
 ## 3. How to write one
 
-- Use the `SKILL.md` format, which several tools read. If it needs a feature that only one tool has, say what to do without it.
+- Use the `SKILL.md` format, which several tools read. If it needs a feature that only one tool has, say what to do
+  without it.
 - Keep the original in one place and link it into each tool. Keep no copies.
 - Point to the rules in other documents instead of repeating them.
-- When a new model comes out, see whether the result is the same with the skill off. If it is, delete the skill.
+- When a new model comes out, see whether the result is the same with the skill off. If it is the same on every model still
+  in use, propose to the user to delete the skill. If only the new model does without it, keep the skill and note that for
+  the model in [personal/models.md](../personal/models.md).
 
 ## Limits
 
