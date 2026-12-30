@@ -43,14 +43,13 @@ jero-to-n/
 │   ├── environment.md
 │   ├── people.md
 │   └── allowed.local.md          어느 기계에서 무엇을 허락했는지. 커밋하지 않는다
-├── scripts/                      docs/가 바라는 것을 도구에 갖춘다
-│   ├── install-chief.sh
-│   └── test-install-chief.sh
-└── history/                      요청, 결정, 결과의 기록
-    └── log.md                    커밋하지 않는다
+└── scripts/                      docs/가 바라는 것을 도구에 갖춘다
+    ├── install-chief.sh
+    └── test-install-chief.sh
 ```
 
-한국어판(`<이름>.ko.md`)은 여기서 뺐다.
+한국어판(`<이름>.ko.md`)은 여기서 뺐다. 요청, 결정, 결과의 기록과 chief의 작업 폴더는 이 저장소가 아니라 기계마다
+`~/chief`에 있다.
 
 | 경로 | 역할 | 바뀌는 때 |
 |---|---|---|
@@ -58,7 +57,6 @@ jero-to-n/
 | [docs/](docs/README.ko.md) | 일하는 방식의 원본. 어느 모델이나 도구에도 맞다. 설정, hook, 스킬은 여기서 만들어 낸다 | 내가 일하는 방식이 바뀔 때 |
 | [personal/](personal/) | 나에게만, 지금만 맞는 것: 기계, 모델, 챙겨 보는 사람과 블로그. 한국어만 둔다 | 기계나 모델이 바뀔 때 |
 | [scripts/](scripts/) | `docs/`가 바라는 것을 도구에 갖추는 스크립트. 도구마다 따로 둔다. `install-chief.sh`는 Claude Code용 `chief` 명령을 `~/.zshrc`나 `~/.bashrc`에 넣는다 | 도구가 바뀔 때 |
-| `history/` | 요청, 결정, 결과의 기록. 기계에만 두고 커밋하지 않는다 | 주고받을 때마다 |
 
 `<이름>.ko.md`는 내가 읽는 한국어판이다. 에이전트는 영어판 `<이름>.md`를 읽는다.
 
@@ -68,7 +66,7 @@ jero-to-n/
 
 | 문서 | 정하는 것 |
 |---|---|
-| [workflow](docs/workflow.ko.md) | 일을 맡기고, 진행하고, 검증하고, 내보내는 방식 |
+| [workflow](docs/workflow.ko.md) | 작업을 맡기고, 진행하고, 검증하고, 내보내는 방식 |
 | [guards](docs/guards.ko.md) | 절대 하지 않는 것과 허락이 필요한 것 |
 | [communication](docs/communication.ko.md) | 나에게 답, 보고, 질문을 쓰는 방법 |
 | [verification](docs/verification.ko.md) | 언제 얼마나 확인하는지, 보고 |
@@ -79,7 +77,7 @@ jero-to-n/
 | [layers](docs/layers.ko.md) | 개인 것과 회사 것의 구분, 각각 푸시해도 되는 곳 |
 | [experiment](docs/experiment.ko.md) | 기계에서 실험을 돌리는 방법과 남길 것 |
 | [scripts](docs/scripts.ko.md) | 무언가를 바꾸는 스크립트를 쓰고, 시험하고, 처음 돌리는 방법 |
-| [chief](docs/chief.ko.md) | 세션 하나가 여러 일을 맡기고 보고하는 방식 |
+| [chief](docs/chief.ko.md) | 세션 하나가 여러 작업을 맡기고 보고하는 방식 |
 
 ### 환경을 꾸릴 때 읽는 것
 

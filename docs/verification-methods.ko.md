@@ -59,7 +59,7 @@ status: draft
 
 | 방법 | 알 수 있는 것 | 하는 법 | 근거 | 알 수 없는 것 | 출처 |
 |---|---|---|---|---|---|
-| `benchmark-compare` | 차이가 측정 잡음보다 크다 | 쉬고 있는 기계에서 같은 조건으로 두 판을 번갈아 10번 이상씩 돌리고 통계로 비교한다 | 환경, 설정, 반복 수, 중앙값, 신뢰구간, p값, 원본 출력의 위치 | 그 차이가 중요한지. 차이가 나올 때까지 다시 돌리면 안 된다 | [benchstat](https://pkg.go.dev/golang.org/x/perf/cmd/benchstat) |
+| `benchmark-compare` | 차이가 측정 잡음보다 크다 | 쉬고 있는 기계에서 같은 조건으로 두 판을 번갈아 10번 이상씩 돌리고 통계로 비교한다 | 환경, 설정, 반복 수, 중앙값, 신뢰구간, p값, 전체 출력의 위치 | 그 차이가 중요한지. 차이가 나올 때까지 다시 돌리면 안 된다 | [benchstat](https://pkg.go.dev/golang.org/x/perf/cmd/benchstat) |
 | `setup-randomization` | 결과가 실험 환경의 우연 때문이 아니다 | 여러 환경(기계, 링크 순서, 환경 변수)에서 되풀이하고 흩어진 정도를 본다 | 환경마다의 결과 | 시도하지 않은 환경의 원인 | [Mytkowicz 2009](https://users.cs.northwestern.edu/~robby/courses/322-2013-spring/mytkowicz-wrong-data.pdf) |
 | `profiling` | 시간이나 메모리를 어디에 쓰는지 | 프로파일하고, 의심 가는 곳을 바꾸고, 다시 프로파일하고 시간을 잰다 | 앞뒤의 프로파일과 시간 | 프로파일만으로는 원인이 증명되지 않는다 | [Go pprof](https://go.dev/blog/pprof) |
 | `use-method` | 어느 자원이 병목인지 | 자원마다 사용률, 포화, 오류를 본다 | 자원과 세 값의 표 | 자원 때문이 아닌 느림 | [Brendan Gregg](https://www.brendangregg.com/usemethod.html) |
@@ -74,7 +74,7 @@ status: draft
 | `ablation` | 부분마다 얼마나 기여하는지 | 한 번에 하나씩 빼고 다시 잰다 | 있을 때와 없을 때의 표 | 부분들이 함께 내는 효과 | [Wikipedia](https://en.wikipedia.org/wiki/Ablation_(artificial_intelligence)) |
 | `held-out-eval` | 데이터가 새어 점수가 부풀지 않았다 | 먼저 나누고, 전처리까지 모두 학습용에서만 맞춘다 | 나눈 방법과 처음 보는 데이터의 점수 | 시간이나 묶음으로 새는 것은 따로 나눠야 한다 | [scikit-learn](https://scikit-learn.org/stable/common_pitfalls.html) |
 | `ab-test` | 실제 사용자에게서 그 변경이 차이를 만들었다 | 지표를 먼저 정하고 사용자를 무작위로 나눠 대조군과 비교한다 | 지표, 표본 수, 구간 | 표본이 작을 때의 작은 효과 | [Wikipedia](https://en.wikipedia.org/wiki/A/B_testing) |
-| `repro-checklist` | 다른 사람이 다시 할 수 있다 | 주장, 한계, 코드, 데이터, 설정, seed, 자원, 반복 수, 흩어진 정도, 오차 막대의 뜻, 원본 출력의 위치를 적는다 | 채운 체크리스트 | 결과가 맞는지 | [NeurIPS](https://neurips.cc/public/guides/PaperChecklist) |
+| `repro-checklist` | 다른 사람이 다시 할 수 있다 | 주장, 한계, 코드, 데이터, 설정, seed, 자원, 반복 수, 흩어진 정도, 오차 막대의 뜻, 전체 출력의 위치를 적는다 | 채운 체크리스트 | 결과가 맞는지 | [NeurIPS](https://neurips.cc/public/guides/PaperChecklist) |
 
 ## 데이터가 맞나
 
@@ -115,7 +115,7 @@ status: draft
 
 | 방법 | 알 수 있는 것 | 하는 법 | 근거 | 알 수 없는 것 | 출처 |
 |---|---|---|---|---|---|
-| `dry-run` | 적용하기 전에 무엇이 바뀔지 | 실제 상태와의 차이나 계획을 출력해서 읽는다 | 계획 출력 | 적용 도중의 실패. 시간이 지나면 낡는다 | [Terraform](https://developer.hashicorp.com/terraform/cli/commands/plan), [kubectl](https://kubernetes.io/docs/reference/kubectl/generated/kubectl_diff/) |
+| `dry-run` | 적용하기 전에 무엇이 바뀔지 | 실제 상태와의 차이나 바뀔 것의 목록을 출력해서 읽는다 | 그 출력 | 적용 도중의 실패. 시간이 지나면 낡는다 | [Terraform](https://developer.hashicorp.com/terraform/cli/commands/plan), [kubectl](https://kubernetes.io/docs/reference/kubectl/generated/kubectl_diff/) |
 | `state-readback` | 변경이 정말 적용됐다 | 바꾼 명령이 아닌 다른 명령으로 상태를 읽는다. 되돌리는 방법이 있는지 본다 | 앞뒤의 상태와 되돌리는 방법 | 계속 그 상태로 있을지 | 경험 규칙 |
 | `smoke-test` | 가장 중요한 동작이 되기는 한다 | 비싼 테스트를 하기 전에 몇 가지를 빠르게 확인하고, 내보낸 뒤에 다시 한다 | 결과 | 그 몇 가지 밖의 모든 것 | [SRE book](https://sre.google/sre-book/testing-reliability/) |
 | `canary` | 실제 트래픽의 일부에서 안전하다 | 일부만 새 판으로 보내 옛 판과 비교하고 단계마다 넓힌다 | 두 판의 지표와 결정 | 전체 규모에서만 드러나는 문제 | [SRE workbook](https://sre.google/workbook/canarying-releases/) |
@@ -125,7 +125,7 @@ status: draft
 
 | 방법 | 알 수 있는 것 | 하는 법 | 근거 | 알 수 없는 것 | 출처 |
 |---|---|---|---|---|---|
-| `fresh-review` | 만든 쪽이 보지 못하는 결함 | 작업의 맥락이 없는 새 에이전트가 요청에 비추어 모든 변경을 읽고 검사를 다시 돌린다 | 위치와 근거가 있는 지적 | 리뷰하는 쪽도 놓친 결함. 지적이 없다는 것만으로는 증명이 되지 않는다 | [Google](https://google.github.io/eng-practices/review/reviewer/looking-for.html), [NASA IV&V](https://www.nasa.gov/ivv-overview/) |
+| `fresh-review` | 작업 에이전트가 보지 못하는 결함 | 작업의 맥락이 없는 새 에이전트가 요청에 비추어 모든 변경을 읽고 검사를 다시 돌린다 | 위치와 근거가 있는 지적 | 리뷰 에이전트도 놓친 결함. 지적이 없다는 것만으로는 증명이 되지 않는다 | [Google](https://google.github.io/eng-practices/review/reviewer/looking-for.html), [NASA IV&V](https://www.nasa.gov/ivv-overview/) |
 | `panel-inspection` | 여러 눈으로 본 설계의 문제 | 세 명에서 다섯 명이 같은 목록으로 따로 보고 합친다 | 심각한 순서로 합친 목록 | 사용자에게 써 보게 하는 것을 대신하지 못한다 | [NN/g](https://www.nngroup.com/articles/how-to-conduct-a-heuristic-evaluation/) |
 | `user-check` | 사용자가 원하던 것이다 | 결과를 보여 주고 분명한 질문 하나를 한다 | 사용자의 답 | 사용자 눈에 보이지 않는 결함 | 경험 규칙 |
 

@@ -1,6 +1,6 @@
 ---
 name: example
-description: What this spec decides, in one phrase. Read before doing the work it covers.
+description: What this document decides, in one phrase. Read before doing what it covers.
 status: draft
 ---
 
@@ -8,7 +8,7 @@ status: draft
 
 [한국어](<name>.ko.md)
 
-One or two sentences on what this spec decides.
+One or two sentences on what this document decides.
 
 ## First group of rules
 
@@ -22,7 +22,7 @@ One or two sentences on what this spec decides.
 
 ## Limits
 
-- What this spec does not promise.
+- What this document does not promise.
 
 ## Open questions
 

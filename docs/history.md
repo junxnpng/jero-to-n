@@ -13,14 +13,12 @@ conversation.
 
 ## 1. The file
 
-- `history/log.md` in the local clone of this repository: one file for all projects, clones and tools on a machine.
-- To find it, start at the [AGENTS.md](../AGENTS.md) that was loaded: `history/` is next to it. If that file is a link, or
-  another file pointed to it, follow that first.
-- Never commit or push it: it holds work from other projects. No passwords, keys or tokens in it.
+- `~/chief/history/log.md`: one file for all projects and tools on a machine, with or without a [chief](chief.md). Create it
+  if it is missing.
+- Never commit or push it: it holds jobs from all projects. No passwords, keys or tokens in it.
 - Only add lines at the end, each in a single write, because several sessions may write at once. Never change or remove a
   line; correct it with a new one.
-- Only the agent that talks to the user writes. Other agents send the line's content to the agent that started them, and wait
-  until it is written when the line has to come first.
+- Only the agent that talks to the user writes. Other agents report to the agent that started them, which writes the line.
 - Write in Korean; step names stay in English.
 
 ## 2. The line
@@ -35,7 +33,7 @@ conversation.
 | Job | Start date and a short name, such as `1228-login-bug`. Unchanged until the job ends, also in another session. `-` for no job |
 | Step | One of section 3 |
 | What happened | One or two sentences. For an exchange: what the user said → what the agent did. Name the documents, links, PRs, commits and files asked for or used. No `\|`, no line break |
-| Source | Tool, session id, machine: `claude:87d1a681@mac-mini`. Id not known: `codex:unknown:my-app@mac-mini`, with the project folder. A [chief](chief.md) adds the agent whose work it is after `>`: `claude:87d1a681>claude:c41f09be@mac-mini` |
+| Source | Tool, session id, machine: `claude:87d1a681@mac-mini`. Id not known: `codex:unknown:my-app@mac-mini`, with the project folder. A [chief](chief.md) adds the agent that did the job after `>`: `claude:87d1a681>claude:c41f09be@mac-mini` |
 
 ## 3. When to add a line
 
@@ -63,9 +61,9 @@ conversation.
 
 - A discussion or research with a conclusion worth finding again is a job; `done` holds the conclusion and its reason. A quick
   question or a request for a link is a `note`.
-- One job has at most one PR, or one that replaces a closed one. Work that needs two PRs is two jobs, such as
-  `1228-login-api` and `1228-login-ui`. When it is split after `asked`, end the first with `dropped`, naming the new jobs, and
-  add an `asked` or `agreed` line for each in the same reply.
+- One job has at most one PR; a PR that replaces a closed one belongs to the same job. A request that needs two PRs is two
+  jobs, such as `1228-login-api` and `1228-login-ui`. When it is split after `asked`, end the first with `dropped`, naming
+  the new jobs, and add an `asked` or `agreed` line for each in the same reply.
 - A follow-up on an unfinished job belongs to it. A small one is a `note`, never `done`.
 - More work on a finished job: with a merged PR it is a new job, whose first line names the old one. Without a PR it keeps its
   name and gets a new `asked` or `agreed`.
@@ -80,7 +78,7 @@ conversation.
 ## Limits
 
 - A forgotten line leaves a gap. A hook can take over once the format has settled.
-- The log has no backup. Deleting the clone, or cleaning ignored files, deletes it.
+- The log has no backup. Deleting `~/chief` deletes it.
 - Tools delete old conversations after a while. Then only the log is left.
 
 ## Open questions

@@ -43,18 +43,20 @@ start.
 - **Thinking aloud is not an order.** "I should try that some time" or a priority list in a plan gives no permission. Ask.
 - **Delete by moving to a trash folder.** Deleting for good, or emptying the trash, needs permission. Not so for the job's own
   temporary files, and its working copy and local branch ([git](git.md) section 6).
-- An order for a PR covers pushing the job's branch, opening the PR and the follow-up in [git](git.md).
+- An order for a job that changes a repository covers pushing the job's branch, opening the PR and the follow-up in
+  [git](git.md). Not when the user said not to open a PR or chose another exit.
 - Company material stays out of personal repositories: [layers](layers.md).
 
 **`sudo` is asked once per machine, not once per job.**
 
-- Look for the machine's `sudo` line in `personal/allowed.local.md` of this repository, found the same way as the
-  [history](history.md) log. If it is there, use `sudo` for what the job needs.
+- Look for the machine's `sudo` line in `personal/allowed.local.md`. `personal/` is next to the [AGENTS.md](../AGENTS.md) that
+  was loaded; if that file is a link, or another file pointed to it, follow that first. If the line is there, use `sudo` for
+  what the job needs.
 - If not, ask the user at the start, naming the machine. After a yes, the agent that talks to the user adds
-  `<YYYY-MM-DD> | <machine> | sudo | <source, as in the history log>`, creating the file if it is missing, and removes the line
+  `<YYYY-MM-DD> | <machine> | sudo | <source, as in the log>`, creating the file if it is missing, and removes the line
   when the user takes it back. Only the user's own answer counts. Never commit the file: machine names can be private.
-- It covers installing programs and changing system settings the job needs, such as a kernel parameter or CPU mode. First log
-  the old value as a `note`, and put it back as soon as the run is over.
+- It covers installing programs and changing system settings the job needs, such as a kernel parameter or CPU mode. First
+  write the old value into the log as a `note`, or into the job's file, and put it back as soon as the run is over.
 - Ask every time for removing programs, installing or replacing drivers or the kernel, and changing user accounts or the
   network. Section 1 still holds.
 - Report what was changed and how to undo it. If it wants a password, the user types it.

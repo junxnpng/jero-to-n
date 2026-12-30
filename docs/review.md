@@ -9,15 +9,15 @@ status: draft
 [한국어](review.ko.md)
 
 The agent that built the result does not review it. A new agent starts without the conversation, so it does not inherit the
-builder's assumptions. Whether a job may skip the review is in section 4 of [verification](verification.md).
+worker's assumptions. Whether a job may skip the review is in section 4 of [verification](verification.md).
 
 Look at the finished result once, properly. Do not review every intermediate step.
 
-If you are the reviewer, sections 3 to 5 are your work.
+If you are the reviewer, sections 3 to 5 are your job.
 
 ## 1. Who reviews
 
-- **A higher model than the builder's.** Another vendor's is fine. The order is in
+- **A higher model than the worker's.** Another vendor's is fine. The order is in
   [personal/models.md](../personal/models.md); do not guess it. When several models built the result, the reviewer is above
   the highest of them.
 - **If there is no higher model,** or the tool can start a new agent but not choose its model, a new agent on the same level
@@ -30,16 +30,16 @@ If you are the reviewer, sections 3 to 5 are your work.
 | Round | Gets |
 |---|---|
 | First | The request and done criteria, the result, how to run the checks, and the path of this document |
-| Later | The same, and the earlier findings with the builder's written answer to each |
+| Later | The same, and the earlier findings with the worker's written answer to each |
 
-It never gets the builder's explanation of the work, plan discussion or confidence.
+It never gets the worker's explanation of the job, plan discussion or confidence.
 
 ## 3. What the reviewer does
 
 - Reads every change, not only the parts it was pointed to.
 - Reruns the checks itself, and opens the evidence for each done criterion.
 - Sees whether the tests really check the criteria.
-- In a later round, also judges the builder's answers to the earlier findings.
+- In a later round, also judges the worker's answers to the earlier findings.
 - Does not edit the result.
 
 ## 4. What can block
@@ -69,7 +69,7 @@ Notes:
 
 ## 6. After a block
 
-1. The builder checks whether each blocking finding is right. It fixes those that are, and answers the others with evidence.
+1. The worker checks whether each blocking finding is right. It fixes those that are, and answers the others with evidence.
 2. It writes down for each one how it was fixed, or why not.
 3. It reruns the affected checks.
 4. A new reviewer looks at the result again.

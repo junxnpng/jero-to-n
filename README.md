@@ -43,14 +43,13 @@ jero-to-n/
 │   ├── environment.md
 │   ├── people.md
 │   └── allowed.local.md          what I allowed on which machine; not committed
-├── scripts/                      sets up what docs/ asks for
-│   ├── install-chief.sh
-│   └── test-install-chief.sh
-└── history/                      log of requests, decisions and results
-    └── log.md                    not committed
+└── scripts/                      sets up what docs/ asks for
+    ├── install-chief.sh
+    └── test-install-chief.sh
 ```
 
-The Korean versions (`<name>.ko.md`) are left out here.
+The Korean versions (`<name>.ko.md`) are left out here. The log of requests, decisions and results, and the folders of the
+chief's jobs, are outside this repository, in `~/chief` on each machine.
 
 | Path | Role | When it changes |
 |---|---|---|
@@ -58,7 +57,6 @@ The Korean versions (`<name>.ko.md`) are left out here.
 | [docs/](docs/README.md) | The original of how I work, for any model or tool. Settings, hooks and skills are made from it | When my way of working changes |
 | [personal/](personal/) | What is true only for me and only now: machines, models, people and blogs I follow. Korean only | When a machine or a model changes |
 | [scripts/](scripts/) | Scripts that set up what `docs/` asks for, each for one tool. `install-chief.sh` adds the `chief` command for Claude Code to `~/.zshrc` or `~/.bashrc` | When a tool changes |
-| `history/` | The log of requests, decisions and results. It stays on the machine and is never committed | At every exchange |
 
 `<name>.ko.md` is the Korean version of `<name>.md`, for me to read. Agents read the English one.
 
@@ -98,7 +96,7 @@ The Korean versions (`<name>.ko.md`) are left out here.
 | [environment](personal/environment.md) | My machines and experiments |
 | [people](personal/people.md) | The people and blogs I follow |
 
-The `status` at the top of a document in `docs/` says whether I have agreed to it or it is still a draft.
+The `status` at the top of a document in `docs/` says whether I have settled it (`agreed`) or it is still a draft (`draft`).
 
 Earlier work is on other branches: `main-before-clean` (the jflow designs) and `main-before-concept` (settings, skills, the
 first jflow and jflow3).

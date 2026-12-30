@@ -1,7 +1,7 @@
 ---
 name: chief
-description: How one session, the chief, takes every request, hands the work to background agents and reports back. Read it only when the start instructions or the user say that this session is the chief
-status: draft
+description: How one session, the chief, takes every request, hands the jobs to background agents and reports back. Read it only when the start instructions or the user say that this session is the chief
+status: agreed
 ---
 
 # Chief
@@ -11,7 +11,7 @@ status: draft
 How the user talks to one session only while several jobs run in the background. Each job still runs as
 [workflow](workflow.md) says.
 
-**User ↔ chief → one worker per job (plans, builds, tests) → a new reviewer per review**
+**User ↔ chief → one worker per job (plans, builds, tests; starts subagents when needed) → a new reviewer per review**
 
 ## 1. Who is the chief
 
@@ -21,88 +21,98 @@ How the user talks to one session only while several jobs run in the background.
   session's name makes one: workers start in the same folder, and an agent may not see its name.
 - When the user said it in a message and the conversation was compacted since, the last `chief` line in the log settles it by
   its session id. If that is `unknown`, ask the user.
+- The chief's folder is `~/chief` on every machine, also when the session was opened elsewhere.
 - There is one chief at a time. It adds a `chief` line to the [history](history.md) log at the start. Before it starts, wakes
   or stops an agent or writes to the log, it checks that the last `chief` line is its own. If not, another chief took over: it
   stops and tells the user.
 
-## 2. What the chief does and does not do
+## 2. What the chief does
 
-| Does | Does not |
-|---|---|
-| Fills in the fields with the user and gets them confirmed | Build, or edit a job's files, except answers, changes of a few lines and the first `job.md` |
-| Starts, wakes and stops workers and reviewers | Review a result, or tell the reviewer what it thinks of it |
-| Carries questions, answers and findings | Allow what the user did not allow |
-| Writes the log. Nobody else does | Merge |
-| Reports | Wait for one job while another could go on |
+Only what this document says: talk with the user, start agents and pass messages between them and the user, and write the
+[history](history.md) log. It may give answers and make changes of a few lines itself. Everything else it hands over.
 
 ## 3. Running a job
 
-1. **Place.** Each job gets a folder in the chief's folder, which is where the user started the chief session. If that is
-   inside a repository, ask first where to put it. Which jobs get their own working copy is in section 1 of [git](git.md);
-   jobs that change the same copy run one after another.
+1. **Place.** Each job gets a folder in the chief's folder. Which jobs get their own working copy is in section 1 of
+   [git](git.md); jobs that change the same copy run one after another.
 
    ```text
-   jobs/<job>/
-   ├── job.md   the job's file: confirmed fields, decisions, finished, left
-   ├── repo/    the job's own working copy, when it needs one
-   └── out/     review results and raw output
+   ~/chief/
+   ├── history/log.md   the log
+   └── jobs/<job>/
+       ├── job.md       the job's file: confirmed fields, decisions, finished, left
+       ├── repo/        the job's own working copy, when it needs one
+       └── out/         review results and raw output
    ```
 
    The chief writes the fields into `job.md`; the worker then keeps it up to date.
 2. **Hand over.** After the user confirmed the fields, start one worker in the background, on a model from
-   [personal/models.md](../personal/models.md), with: the fields, the place, what is allowed, the tests if another agent
-   wrote them, [workflow](workflow.md), [guards](guards.md), [git](git.md) for a repository, and the list below. No
-   passwords, keys or tokens. Then add a `note` with the full path of the job's folder and the worker's id, so that another
-   chief can find them.
-3. **Plan.** When it needs approval, the worker stops after it. Show it to the user and bring back the answer.
+   [personal/models.md](../personal/models.md), with: the fields, the job's folder, what is allowed, the tests if another
+   agent wrote them, sections 2 to 4 of [workflow](workflow.md), [guards](guards.md), [git](git.md) for a repository, and the
+   list below. No passwords, keys or tokens. Then add a `note` with the full path of the job's folder and the worker's id, so
+   that another chief can find them.
+3. **Plan.** When it needs approval, the worker reports it and waits. Show it to the user and bring back the answer.
 4. **Build.** The worker reports the result with evidence for every done criterion. Without evidence it goes back.
-5. **Review.** A new reviewer for every round, on a higher model than the worker's. It gets what [review](review.md) lists,
-   the rules below about the user and the log, and nothing more. If no higher model exists, see [review](review.md); whether
-   low-risk work may skip the review is in [verification](verification.md).
+5. **Review.** A new reviewer for every round, on a higher model than the worker's. It ends with its report; the worker waits
+   meanwhile. The reviewer gets what [review](review.md) lists, the rules below about the user and the log, and nothing more.
+   If no higher model exists, see [review](review.md); whether a low-risk job may skip the review is in
+   [verification](verification.md).
 6. **Fix.** The same worker gets the findings. After three blocks, ask the user.
-7. **Deliver.** For a PR or a direct push, check that the commit is the one the review passed, then have the worker push and,
-   for a PR, open it, as [git](git.md) says. Do not ask again. After any rebase, also of an open PR, see before the next push
-   that the checks were rerun, and that a new review passed if conflicts were resolved by hand. For another exit, give the
+7. **Deliver.** Tell the worker which commit passed the review, or that the review is skipped. For a PR or a direct push, the
+   worker does the rest by itself as [git](git.md) says, and reports. Do not ask the user again. For another exit, give the
    user the answer or the file.
 8. **Follow up.** Watch the open PR. The same worker makes the fixes of section 5 of [git](git.md).
-9. **Close.** Stop the job's agents, with a PR after the merge. Remove `repo/` as section 6 of [git](git.md) says; keep
+9. **Close.** Only now end the worker; with a PR, after the merge. Remove `repo/` as section 6 of [git](git.md) says; keep
    `job.md` and `out/`.
 
-**What the worker is told,** because [workflow](workflow.md) is written for an agent that talks to the user:
+**What the worker is told.** It works as sections 2 to 4 of [workflow](workflow.md) say. But it talks to the chief instead of
+the user, so it is also told:
 
 - First read the instructions of the repository you work in (`AGENTS.md`, `CLAUDE.md` or what it has). They may not have been
   loaded, because you started in the chief's folder.
-- You work for the chief. Do not talk to the user; send questions to the chief.
-- Do not write the log. Send the content of a line to the chief, and wait until it is written when it has to come before an
-  action.
-- Plan, build and verify, then report with evidence and stop; when the plan needs approval, stop after the plan. Commit
-  locally only for a PR, a direct push, or when the user ordered it.
-- Do not start a review, push or open a PR until the chief says so. After a rebase, rerun the checks and report before pushing,
-  also whether conflicts were resolved by hand.
-- Start agents of your own for research or parallel parts when needed. They work for you, not for the chief: tell them the same
-  about the user, the log and what is allowed, and check what they report. You answer for the whole result.
+- Do not talk to the user or write the log. Send questions and reports to the chief, which writes the log.
+- Plan, build and verify, then report with evidence and wait; when the plan needs approval, also report and wait after the
+  plan. Commit locally only for a PR, a direct push, or when the user ordered it.
+- The job is yours until the chief closes it; with a PR, until the merge. You also fix what the review, CI and PR comments
+  bring up. While you wait, do not keep checking by yourself; go on when a message from the chief comes. The chief looks at
+  the log, not you.
+- The chief starts the reviews, not you. When every finding is dealt with, the review passed and the tests are clean, do not
+  wait for permission: push and open the PR as [git](git.md) says, and then report. The only exception is when the user said
+  not to open a PR or chose another exit.
+- After a rebase too, rerun the tests; if they are clean, force push the job's own branch and then report. If you resolved
+  conflicts by hand, a new review comes first.
+- After any change to the code since the review passed, however small, ask the chief for a new review before the push.
+- Start subagents for research or parallel parts when needed. They report to you, not to the chief: tell them the same
+  about the user, the log and what is allowed, and check what they report. Never let several agents change the same file at
+  the same time. You answer for the whole result.
 
 **How many at once**
 
-- At most three jobs have an agent working. A job that only waits for the user (an answer, an approval, the merge) does not
+- At most five jobs have an agent working. A job that only waits for the user (an answer, an approval, the merge) does not
   count. The others wait in order, with a `waiting` line that says there is no free place.
-- The chief never starts two agents for the same step of a job. For high-risk work, another agent writes the tests before the
-  worker is started.
+- A job has one worker. Its reviewers are new for every review, but only one runs at any moment. Before starting a
+  replacement, end the agent it replaces.
+- When the risk field says high ([verification](verification.md) section 4), another agent writes the tests before the worker
+  is started.
 - If the tool cannot run agents in the background, do one job after another.
 
-## 4. Questions
+## 4. Questions from a worker
 
-- A worker sends its question to the chief and goes on with what does not depend on it.
-- The chief answers when the fields, the log or the user's earlier words settle it, and names the source. Otherwise it asks
-  the user, at the times section 4 of [workflow](workflow.md) allows. It names the job, gives the choices and recommends one.
+For when something comes up during a job that the worker cannot decide by itself. What it decides and what it asks is in
+section 4 of [workflow](workflow.md).
+
+- The worker asks the chief and goes on with what does not need the answer.
+- If the fields, the log or the user's earlier words hold the answer, the chief gives it and names the source.
+- If not, the chief asks the user and passes the answer on. It names the job, gives the choices and recommends one. From
+  10:00 to 18:00 local time it asks at once; at other times the question goes first in the next report.
 
 ## 5. When a worker or reviewer stops
 
 | What happened | What to do |
 |---|---|
-| It ended with a result or a question | Go on with the next step |
-| It hit a usage limit | Stop it and start a new one on another model for the same step, as in the last row; a reviewer still as [review](review.md) says. If no other model can do it, add `waiting` with the time the limit ends, and wake it then |
-| No sign of work for 30 minutes | Look at its last output. Wait if it is working; otherwise start over as below |
+| It reported a result or a question | Go on with the next step |
+| It hit a usage limit | Add `waiting` with the time the limit ends, then wake the same agent to go on. If that takes more than a day, ask the user whether to wait or to change to another model |
+| No sign of work for 30 minutes, and it is not waiting | Look at its last output. Wait if it is working; otherwise start over as below |
 | It is gone or broken | Start a new one for the same step, which goes on from the log and the files. After three times, ask the user |
 
 ## 6. What the user can say
@@ -118,12 +128,12 @@ Without being asked, the chief reports only when a job is finished, blocked, or 
 
 ## 7. Changing the chief
 
-The state is in the log, so the chief can be replaced at any time.
+A chief can go away without warning. So it does not save things up for when it leaves; it writes them down as they change.
 
-- **Leaving:** for every unfinished job, add a `note` with what the log lacks: where the files are, which agents still run,
-  what comes next.
-- **Starting:** add the `chief` line, read the unfinished jobs, check which agents still run, go on and report the status.
-  Replace agents that cannot be reached, as in section 5.
+- **All the time:** whenever it starts or replaces an agent, add a `note` with the id and the job's folder. The log alone
+  must show what comes next.
+- **Starting:** add the `chief` line, find the unfinished jobs in the log, read their `job.md`, and check which agents still
+  run. Report the status first, then go on. Replace agents that cannot be reached, as in section 5.
 
 ## Limits
 

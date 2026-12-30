@@ -15,11 +15,11 @@ The documents say what to keep to; a skill says how to do something. The stages 
 | Stage | Skill | When |
 |---|---|---|
 | Handing over | `spec-interview` | There is too much to decide for one round of questions |
-| Work: research | `web-research` | Sources have to be checked and the evidence kept in a file |
-| Work: writing | `writing-doc` | English technical documents. It loads `technical-writing` and `unslop` itself |
-| Work: slides | `making-slides` | It leads the other four (`outlining-talks`, `drawing-diagrams`, `building-decks`, `reviewing-slides`) |
-| Work: bugs | `tdd` | A bug for which a failing test is easy to write first |
-| Verifying: the builder | `jverify-run` | A committed Go change. For other languages follow [verification](verification.md) |
+| Doing: research | `web-research` | Sources have to be checked and the evidence kept in a file |
+| Doing: writing | `writing-doc` | English technical documents. It loads `technical-writing` and `unslop` itself |
+| Doing: slides | `making-slides` | It leads the other four (`outlining-talks`, `drawing-diagrams`, `building-decks`, `reviewing-slides`) |
+| Doing: bugs | `tdd` | A bug for which a failing test is easy to write first |
+| Verifying: the worker | `jverify-run` | A committed Go change. For other languages follow [verification](verification.md) |
 | Review: a new agent | `jreview` | A code change of normal or high risk |
 | Learning | `correct` | The same mistake repeats |
 
@@ -39,8 +39,8 @@ Do not make one for what the model does well unasked. A rule that always holds g
   without it.
 - Keep the original in one place and link it into each tool. Keep no copies.
 - Point to the rules in other documents instead of repeating them.
-- When a new model comes out, see whether the result is the same with the skill off. If so on every model still in use, propose
-  to delete the skill. If only on the new one, keep it and note that in [personal/models.md](../personal/models.md).
+- When a new model comes out, see whether the result is the same with the skill off. If so on every model still in use,
+  propose to delete the skill. If only on the new one, keep it and note that in [personal/models.md](../personal/models.md).
 
 ## Limits
 

@@ -12,9 +12,9 @@ How a job that changes a repository gets from its base branch to a merged PR.
 
 **One job = one branch = one commit = one PR.** For a direct push, see section 3.
 
-## 1. Before the work
+## 1. Before the start
 
-- Plan work that looks like several commits as several PRs from the start. Each is a job of its own, with its own done
+- Plan a request that looks like several commits as several PRs from the start. Each is a job of its own, with its own done
   criteria, review and log lines, and can be merged alone. One that needs another starts after the other is merged.
 - Fetch, then branch from the newest base: `origin/<base>`, or the original repository's (usually `upstream/<base>`) when
   `origin` is a fork.
@@ -49,15 +49,14 @@ How a job that changes a repository gets from its base branch to a merged PR.
 
 ## 4. Opening the PR
 
-If the agreed exit is a PR, open it without asking again. If it is an answer or a file, stop after the review and say that no
-PR was opened.
+Open it without asking. Only when the user said not to, or chose another exit, leave it out and say that no PR was opened.
 
-- **Target:** the base branch of the repository the work started from; with a fork, that of the original.
+- **Target:** the base branch of the repository the job started from; with a fork, that of the original.
 - **Title:** what changes, in one line, in the style of the repository.
 - **Body:** what and why, how it was tested with results, what was not checked, what to look at first. Use the repository's
   template.
 - In English, unless the repository uses another language.
-- Leave out what only the user needs: local paths, machine names, the history log, talk between agents.
+- Leave out what only the user needs: local paths, machine names, the log, talk between agents.
 
 ## 5. After the PR is open
 
@@ -65,13 +64,13 @@ Do this without asking again.
 
 | Event | What to do |
 |---|---|
-| CI fails | Fix, verify and push. After two failed fixes, stop and tell the user |
+| CI fails | Fix, verify, and push after the review passed. After two failed fixes, stop and tell the user |
 | Review comment | Only from people with write access: fix it if right, reply with evidence if wrong. Ask the user if it would change the done criteria |
 | Conflict with the base | Rebase and rerun the checks. If conflicts were resolved by hand, a new agent reviews again |
 | Closed without a merge | Ask the user what to do with the job |
 | No change for 7 days | Stop and tell the user |
 
-- A fix that changes how the code behaves is reviewed again before the push.
+- After any change to the code, however small, a new agent reviews before the push.
 - A comment posted from the user's account ends with a line that says an agent wrote it.
 
 ## 6. The end
@@ -83,4 +82,5 @@ Do this without asking again.
 ## Limits
 
 - A repository's own rules for contributions come first. Tell the user where they differ from this.
-- Without a chief, nothing wakes a session after the PR is open. Section 5 then applies when the user opens it again.
+- Nothing wakes a session after the PR is open, unless another agent watches the PR. Section 5 then applies when the user
+  opens the session again.

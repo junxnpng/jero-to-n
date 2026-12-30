@@ -1,6 +1,6 @@
 ---
 name: verification
-description: How to check work before calling it done, and the evidence to leave. Read it when setting done criteria and when verifying a result
+description: How to check a job before calling it done, and the evidence to leave. Read it when setting done criteria and when verifying a result
 status: draft
 ---
 
@@ -13,9 +13,9 @@ One principle: **a criterion without evidence is "not checked", not a pass.**
 ## 1. Order
 
 1. Before building, choose how to check each done criterion from [verification-methods](verification-methods.md).
-2. Run each new check on the state before the work too. A check that passes there does not detect the change.
-3. The builder runs the cheap checks first and fixes what fails.
-4. A new agent without the context of the work reviews the final result, as [review](review.md) says.
+2. Run each new check on the state before the job too. A check that passes there does not detect the change.
+3. The worker runs the cheap checks first and fixes what fails.
+4. A new agent without the context of the job reviews the final result, as [review](review.md) says.
 5. After any fix, rerun the affected checks on the final result. An earlier pass does not carry over.
 
 When a document describes what was changed, or the other way round, "both sides agree" is a done criterion as well: find the
@@ -27,7 +27,7 @@ job, the result is `fail`, with the reason; that alone does not block the review
 | Way | When | Evidence |
 |---|---|---|
 | Run | A command can settle it. Prefer this one | The command, its exit code, the key lines of output |
-| Inspect | Running cannot settle it. The builder looks, and the reviewer looks again | File and line, a screenshot, a link to the source |
+| Inspect | Running cannot settle it. The worker looks, and the reviewer looks again | File and line, a screenshot, a link to the source |
 | User | Taste, or something only the user knows | The user's answer. Without one, leave it "not checked" and say so |
 
 There are three results: `pass`, `fail` and `not checked`.
@@ -38,7 +38,7 @@ Evidence that is text, such as a source, a log or another agent's report:
 - Keep the conditions when shortening: out of how many, of which group, in which setup, by which definition.
 - Give a strong conclusion ("the only one", "disproved", "always") with the conditions under which it holds, or weaken it.
 
-## 3. Methods for each kind of work
+## 3. Methods for each kind of job
 
 A starting point, not a fixed list; [verification-methods](verification-methods.md) explains each method. Choose what would
 show a criterion to be wrong, and say why when a default is left out.
@@ -58,7 +58,7 @@ show a criterion to be wrong, and say why when a default is left out.
 | Settings, system, deployment | `dry-run`, `state-readback` | `smoke-test`, `canary`, `restore-test`, `fault-injection` |
 | Security | `threat-model`, `static-analysis`, `secret-scan` | `vulnerability-scan`, `fuzzing` |
 
-Code work also runs the build, the repository's own formatter and linter, the tests of the changed parts, and the whole test
+A code job also runs the build, the repository's own formatter and linter, the tests of the changed parts, and the whole test
 suite (`regression-test`).
 
 ## 4. Matching the risk
@@ -66,10 +66,11 @@ suite (`regression-test`).
 | Risk | Examples | Verification |
 |---|---|---|
 | Low | A typo, a change of a few lines, a short answer | The related checks. The review may be skipped; say that it was |
-| Normal | Most work | The methods of section 3, and one review |
+| Normal | Most jobs | The methods of section 3, and one review |
 | High | Authentication, cryptography, concurrency, data migration, deployment, anything hard to undo | As normal, and an agent that does not know the implementation writes tests first from the done criteria alone. The user looks at it too |
 
-When in doubt, go one level up.
+Risk is the harm if it goes wrong, not how hard the job is. It is settled before the start, in the "Risk" field of
+[workflow](workflow.md). When in doubt, go one level up.
 
 ## 5. What not to do
 

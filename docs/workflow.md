@@ -10,7 +10,7 @@ status: draft
 
 How one job goes from a request to a delivered result.
 
-**Confirm the fields → one agent plans, builds and tests → a new agent without that context reviews → fix and review again
+**Confirm the fields → one worker plans, builds and tests → a new agent without that context reviews → fix and review again
 until nothing blocks → deliver, with or without a PR**
 
 Log lines on the way: [history](history.md). Several jobs through one session: [chief](chief.md).
@@ -29,41 +29,44 @@ A job is anything the user asks to have made, changed, run or researched. A ques
 | Target | Repository and base branch, or the material and its scope |
 | Goal and reason | What should be different, and why |
 | Done criteria | Sentences that a number or a yes/no settles. For a qualitative one, propose a target |
+| Risk | The harm if it goes wrong: low, normal or high, and why. The table in section 4 of [verification](verification.md) settles it |
 | Do not | What must not be touched |
 | Exit | An answer, a file, a PR, or a direct push to the base branch |
 | Allowed | sudo, writing to outside systems, new dependencies and so on; limits on time or cost |
 
 - A job of a line or two needs only a clear goal and a way to check it: no table, no confirmation.
-- Without an agreed exit, change the files and stop: no commit, push or PR.
+- A job that changes a repository ends in a PR unless the user says otherwise. If the user said not to open one, only change
+  the files, and commit or push only when ordered.
 - An open request ("let's improve this") has no goal yet. Show the options, recommend one, and fill in the fields after the
   user chose.
 
-## 2. Doing the work
+## 2. Doing the job
 
-- One agent plans, builds and tests; handing over loses context. Only for high-risk work does another agent first write tests
-  from the done criteria alone.
+- One worker plans, builds and tests; handing over loses context. Without a [chief](chief.md), the session that talks to the
+  user is the worker. Only for a high-risk job does another agent first write tests from the done criteria alone.
 - Say in a sentence or two what you will do, then start.
-- Show a plan and wait for approval when the work is hard to undo, the user has to choose a direction, or it needs several
+- Show a plan and wait for approval when the job is hard to undo, the user has to choose a direction, or it needs several
   PRs ([git](git.md) section 1). The same agent then builds it.
 - A plan says, in short: changes per file, tests and how to run them, risks, and the check for each done criterion.
-- Skills for each kind of work: [skills](skills.md). Using subagents for research or parallel work is the agent's choice.
+- Skills for each kind of job: [skills](skills.md). Using subagents for research or parallel parts is the worker's choice.
 - Change done criteria only after asking the user.
 - Keep what will be needed later with the job's file or where the user said, not only in a temporary folder. Say where.
 
-### Work that another session may continue
+### Jobs that another session may continue
 
-- **Job's file:** for long work, write down the confirmed fields, decisions, what is finished and what is left, so that any
+- **Job's file:** for a long job, write down the confirmed fields, decisions, what is finished and what is left, so that any
   other model or tool can continue from it alone. Update it after every step, because a usage limit gives no warning. Log its
   path as a `note`.
-- **Usage limit:** another model or tool takes over; wait only when no other can do it. Without a chief, the user starts it.
-  It reads the job's file and log lines and adds a `note` naming the source it took over from. Without a file it uses the
-  log and the working copy, and asks about the rest.
-- **Coming back after a stop:** read the job's last log lines first. If another source wrote after your own last line, stop
-  and tell the user. A worker under a chief skips this and goes on only when the chief wakes it.
+- **Usage limit:** wait until it ends, then go on in the same session. If that takes more than a day, the user decides
+  whether to wait or to change to another model or tool.
+- **When another session takes over:** it reads the job's file and log lines and adds a `note` naming the session it took
+  over from. Without a file it uses the log and the working copy, and asks about the rest.
+- **Coming back after a stop:** read the job's last log lines first. If another session wrote after your own last line, stop
+  and tell the user.
 
 ### Documents and the code they describe
 
-A document and its implementation (spec and code, guide and tool, rule and skill) are kept in step.
+A document and its implementation (design and code, guide and tool, rule and skill) are kept in step.
 
 - **The link is kept only in the document,** as the paths it describes, in the repository's own way. Without one: in the
   user's repositories use the `covers` field of [docs/README](README.md), or a line with the paths when there is no
@@ -72,8 +75,8 @@ A document and its implementation (spec and code, guide and tool, rule and skill
   For a document, open what it covers.
 - **Change both in the same job,** and in the same commit when there is one. This is part of the job, not an extra change.
   Update only what the change made untrue, also a moved path. If no document describes the change, none is needed.
-- Ask the user first when the change makes an `agreed` spec untrue, or when the part the job touches already disagreed before
-  the job. Until the user decides, an `agreed` spec is right.
+- Ask the user first when the change makes an `agreed` document untrue, or when the part the job touches already disagreed
+  before the job. Until the user decides, an `agreed` document is right.
 - If the other side cannot be changed now (another repository, someone else's text, ruled out for this job), report it and
   add a `note`.
 
@@ -81,7 +84,7 @@ A document and its implementation (spec and code, guide and tool, rule and skill
 
 Two steps by different agents. Neither replaces the other, and an approved plan replaces neither.
 
-- **Verify:** the builder checks every done criterion and leaves evidence: [verification](verification.md), which also says
+- **Verify:** the worker checks every done criterion and leaves evidence: [verification](verification.md), which also says
   when the review may be skipped.
 - **Review:** a new agent without the context, on a higher model, looks for what is wrong: [review](review.md).
 
@@ -97,8 +100,8 @@ Two steps by different agents. Neither replaces the other, and an approved plan 
 
 - An order is permission for that job only.
 - Ask about a message the user just sent at once, at any hour.
-- While the user is away (the agent works alone, or a chief runs jobs in the background), ask right away only from 10:00 to
-  18:00 local time. Otherwise go on with what needs no answer and put the questions first in the next report.
+- While the user is away (the agent works alone), ask right away only from 10:00 to 18:00 local time. Otherwise
+  go on with what needs no answer and put the questions first in the next report.
 
 ## 5. Briefing
 

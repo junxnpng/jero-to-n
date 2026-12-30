@@ -24,7 +24,7 @@ and **what it does not show**. When and how much to verify is decided in [verifi
 | Method | What it shows | How | Evidence | What it does not show | Source |
 |---|---|---|---|---|---|
 | `acceptance-example` | The behaviour agreed with the user holds | Turn each criterion into a concrete example, automate it, see it fail, then build | The examples and their results | Cases nobody wrote an example for | [Cucumber](https://cucumber.io/docs/bdd/) |
-| `before-after` | The change is what made the difference | Run the same check on the state before and after the work. It should fail, then pass | Both outputs | Side effects elsewhere | Rule of thumb |
+| `before-after` | The change is what made the difference | Run the same check on the state before and after the job. It should fail, then pass | Both outputs | Side effects elsewhere | Rule of thumb |
 | `unit-test` | One piece of logic is right | Small, fast tests without network or sleeps. Most tests should be of this size | Pass or fail for each test | Whether the pieces work together | [SWE book 11](https://abseil.io/resources/swe-book/html/ch11.html) |
 | `integration-test` | Parts work together through their real connection | Run the parts with a real database, file system or service in a test setup | Pass or fail, logs | The whole path of a user. Slower and less stable than small tests | [SWE book 14](https://abseil.io/resources/swe-book/html/ch14.html) |
 | `end-to-end` | The whole thing works the way it is used | Use the built product as a user would, with good and bad input | Commands and output, screenshots | Where a fault is. Slow; keep to the important paths | [SWE book 14](https://abseil.io/resources/swe-book/html/ch14.html) |
@@ -126,7 +126,7 @@ and **what it does not show**. When and how much to verify is decided in [verifi
 
 | Method | What it shows | How | Evidence | What it does not show | Source |
 |---|---|---|---|---|---|
-| `fresh-review` | Faults the builder cannot see | A new agent with no context of the work reads every change against the request and reruns the checks | Findings with location and evidence | Faults the reviewer misses too. A clean review proves nothing by itself | [Google](https://google.github.io/eng-practices/review/reviewer/looking-for.html), [NASA IV&V](https://www.nasa.gov/ivv-overview/) |
+| `fresh-review` | Faults the worker cannot see | A new agent with no context of the job reads every change against the request and reruns the checks | Findings with location and evidence | Faults the reviewer misses too. A clean review proves nothing by itself | [Google](https://google.github.io/eng-practices/review/reviewer/looking-for.html), [NASA IV&V](https://www.nasa.gov/ivv-overview/) |
 | `panel-inspection` | Design problems, from several views | Three to five reviewers look alone against the same list, then merge | Merged list by severity | It does not replace trying it with users | [NN/g](https://www.nngroup.com/articles/how-to-conduct-a-heuristic-evaluation/) |
 | `user-check` | It is what the user wanted | Show the result and ask one clear question | The user's answer | Faults the user cannot see | Rule of thumb |
 
