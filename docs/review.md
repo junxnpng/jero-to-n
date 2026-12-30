@@ -30,36 +30,43 @@ If you are the reviewer, sections 3 to 5 are your job.
 | Round | Gets |
 |---|---|
 | First | The request and done criteria, the result, how to run the checks, and the path of this document |
-| Later | The same, the earlier findings with the worker's written answer to each, and what changed since the last review |
+| Later | The same, the earlier findings with the worker's written answer to each, and what changed since the last review, as a diff or the id of the commit reviewed last |
 
 It never gets the worker's explanation of the job, plan discussion or confidence.
 
 ## 3. What the reviewer does
 
 - In the first round, reads every change, not only the parts it was pointed to.
-- Reruns the checks itself, and opens the evidence for each done criterion.
+- In every round, reruns the checks itself, and opens the evidence for each done criterion.
 - Sees whether the tests really check the criteria.
 - In a later round, looks at three things. The rest of the change is there to compare with:
   - whether each earlier finding is settled, and whether the worker's answer to it is right
   - what changed since the last review
-  - what those changes affect, also in files nobody changed: code that calls it, a document with the same rule
+  - what those changes affect, also in files nobody changed: code that calls the changed part, a document with the same
+    rule
 - Reads every change again when the fixes changed the approach or the structure.
 - Does not edit the result.
 
 ## 4. What can block
 
-Only these four. Other opinions are notes.
+Every finding about what the job made, changed or broke gets one of four levels, the same in every round. A problem that was
+there before the job goes into the notes, and the worker reports it as a possible new job.
 
-1. An unmet done criterion
-2. A new defect
-3. A change nobody asked for
-4. A check that cannot be trusted
+The four meanings come from [Google's review prompt][google]. What blocks, and the rules below the table, are this
+repository's own.
 
-In a later round, a defect in a part that neither changed since the last review nor is affected by those changes blocks only
-when it is serious: a done criterion is not met, data can be lost, a secret can leak, two rules contradict each other, or
-the result does not do what was asked. Otherwise it is a note.
+| Level | Meaning | Blocks |
+|---|---|---|
+| 🔴 Critical | It fails in real use, opens a security hole, leaks a secret, loses or damages data, or does other grave harm | Yes |
+| 🟠 High | It can cause a significant problem, a defect or a clear slowdown | Yes |
+| 🟡 Medium | It departs from good practice, or makes later work harder | No, a note |
+| 🟢 Low | Typos, wording, formatting, taste | No, a note |
 
-Each finding has a location, and a way to reproduce it or evidence.
+- At least 🟠: an unmet done criterion, a change nobody asked for, a check that cannot be trusted, two rules that contradict
+  each other. The one exception is in section 1 of [verification](verification.md): the other side could not be changed in
+  this job.
+- Google gives a finding in a document or a test 🟡 at most. Here both are judged like code, by the harm they do.
+- Each finding has a location, and a way to reproduce it or evidence.
 
 ## 5. The answer
 
@@ -69,17 +76,17 @@ Each finding has a location, and a way to reproduce it or evidence.
 Verdict: pass | blocked
 
 Blocking: ("none" when it passes)
-- <file:line or section>: <problem, with evidence>. <proposed fix>
+- <🔴 or 🟠> <file:line or section>: <problem, with evidence>. <proposed fix>
 
 Notes:
-- <what does not block>
+- <🟡 or 🟢> <what does not block>
 ```
 
 ## 6. After a block
 
 1. The worker checks whether each blocking finding is right. It fixes those that are, and answers the others with evidence.
-2. It writes down for each one how it was fixed, or why not, and which commit or state was reviewed, so that the next reviewer
-   can see what changed since.
+2. It writes down for each one how it was fixed, or why not. It also notes which commit or state was reviewed, so that the next
+   reviewer can see what changed since.
 3. It reruns the affected checks.
 4. A new reviewer looks at the result again.
 
@@ -89,9 +96,11 @@ After three blocks, stop and ask the user.
 
 This is separate from the review of a job. It looks at everything, not at one change.
 
-- It is done when the user orders it. When several large changes have piled up, the chief proposes it.
+- A pipeline of its own is to run it regularly. Until there is one, it is done when the user orders it.
 - What it finds becomes new jobs. It does not block the jobs that are running.
 
 ## Limits
 
 - The reviewer is a model too. It can miss things and report wrong findings.
+
+[google]: https://github.com/google-github-actions/run-gemini-cli/blob/main/.github/commands/gemini-review.toml
