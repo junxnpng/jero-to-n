@@ -1,6 +1,6 @@
 ---
 name: guards
-description: What an agent must never do, and what it may do only when the user allowed it for the job. Read it before acting on anything outside the job's own files
+description: What an agent must never do, and what it may do only when the user allowed it for the job. Read it before the first command or file change of a session
 status: draft
 ---
 

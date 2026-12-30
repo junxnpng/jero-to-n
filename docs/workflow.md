@@ -56,8 +56,8 @@ what could be done and recommend one. Fill in the fields after the user chose.
   commits and PRs are in [git](git.md).
 - The agent decides whether to use subagents for research or parallel work.
 - The done criteria do not change during the work. If they have to, ask the user.
-- For long work, keep a file with what was decided, what is finished and what is left, so that another session can
-  take over. Put its path into a `note` of the [history](history.md) log.
+- For long work, keep a file with the confirmed fields, what was decided, what is finished and what is left, so that another
+  session can take over. Put its path into a `note` of the [history](history.md) log.
 - Do not leave anything that will be needed later only in a temporary folder. Keep it with the job's file, or in a place the
   user named, and say where it is.
 - Write the job's file so that another model or another vendor's tool can continue from it alone, without the conversation.

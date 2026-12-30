@@ -49,7 +49,7 @@ one.
 | Step | When | What to write |
 |---|---|---|
 | `asked` | A request came in that will not be finished in this reply | The request in one sentence, and which fields are still empty |
-| `agreed` | The user confirmed the fields, or gave the answer a `waiting` job needed | Goal, done criteria and exit, in short. When the direction changes later, add `agreed` again with the reason |
+| `agreed` | The user confirmed the fields, or gave the answer a `waiting` job needed | The confirmed fields word for word, above all "Do not", or, when they do not fit in the line, the path of the job's file that holds them. Without a table, the goal in short. For an answer or a resume, only what was settled. When the direction changes later, add `agreed` again with the reason |
 | `built` | Plan, build and tests are finished | What was made, and the test result |
 | `reviewed` | One review is finished | The round, passed or blocked, and the number and gist of the findings |
 | `fixed` | The findings of that review, a CI failure or PR comments are handled | What was fixed, and what was not and why |
