@@ -37,6 +37,7 @@ jero-to-n/
 │   ├── new-model.md              from here to README.md: read when setting up
 │   ├── settings.md
 │   ├── skills.md
+│   ├── pending.md
 │   ├── README.md
 │   └── example.md                copy it to start a new document
 ├── personal/                     reference: only for me, only now
@@ -49,7 +50,9 @@ jero-to-n/
     ├── collect-env.sh
     ├── test-collect-env.sh
     ├── with-secret.sh
-    └── test-with-secret.sh
+    ├── test-with-secret.sh
+    ├── log.sh
+    └── test-log.sh
 ```
 
 The Korean versions (`<name>.ko.md`) are left out here. The log of requests, decisions and results, and the folders of the
@@ -61,7 +64,7 @@ tests and the runs of evaluation tests.
 | [AGENTS.md](AGENTS.md) | The entry point for daily work. Loaded in every session: what always holds, and which document to read when | When a rule or a document is added or dropped |
 | [docs/](docs/README.md) | The original of how I work, for any model or tool. Settings, hooks and skills are made from it | When my way of working changes |
 | [personal/](personal/) | For reference, not rules. What is true only for me and only now: models, my computer, people and blogs I follow. Korean only | When a machine or a model changes |
-| [scripts/](scripts/) | Scripts for what `docs/` asks for. `install-chief.sh` adds the `chief` command for Claude Code to `~/.zshrc` or `~/.bashrc`. `collect-env.sh` prints the hardware, software and settings of a machine for a test. `with-secret.sh` runs a command with only the named secrets and hides their values | When a tool changes |
+| [scripts/](scripts/) | Scripts for what `docs/` asks for. `install-chief.sh` adds the `chief` command for Claude Code to `~/.zshrc` or `~/.bashrc`. `collect-env.sh` prints the hardware, software and settings of a machine for a test. `with-secret.sh` runs a command with only the named secrets and hides their values. `log.sh` adds a line to the chief's log | When a tool changes |
 
 `<name>.ko.md` is the Korean version of `<name>.md`, for me to read. Agents read the English one.
 
@@ -77,7 +80,7 @@ tests and the runs of evaluation tests.
 | [verification](docs/verification.md) | When and how much to check, and the report |
 | [review](docs/review.md) | Who reviews a result, what can block it, and what happens then |
 | [verification-methods](docs/verification-methods.md) | The catalog of ways to verify, with sources |
-| [history](docs/history.md) | What to add to the log and when |
+| [history](docs/history.md) | What the chief adds to the log and when |
 | [git](docs/git.md) | Branches, commits and PRs, up to the merge |
 | [layers](docs/layers.md) | What is personal, what is a company's, and where each may be pushed |
 | [experiment](docs/experiment.md) | How to run verification tests and evaluation tests, and what to keep |
@@ -92,6 +95,7 @@ tests and the runs of evaluation tests.
 | [new-model](docs/new-model.md) | The order of starting with a new model or tool. Start here |
 | [settings](docs/settings.md) | The settings every tool should share |
 | [skills](docs/skills.md) | Which skill to use when, and what becomes a skill |
+| [pending](docs/pending.md) | What is not decided yet, and ideas for making this better |
 | [docs/README](docs/README.md) | What the documents are for, and how to write one |
 
 ### For reference

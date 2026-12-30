@@ -13,7 +13,7 @@ How one job goes from a request to a delivered result.
 **Confirm the fields → one worker plans, builds and tests → a new agent without that context reviews → fix and review again
 until nothing blocks → deliver, with or without a PR**
 
-Log lines on the way: [history](history.md). Several jobs through one session: [chief](chief.md).
+Several jobs through one session, with a log of them: [chief](chief.md).
 
 ## 1. Handing over
 
@@ -55,14 +55,14 @@ A job is anything the user asks to have made, changed, run or researched. A ques
 ### Jobs that another session may continue
 
 - **Job's file:** for a long job, write down the confirmed fields, decisions, what is finished and what is left, so that any
-  other model or tool can continue from it alone. Update it after every step, because a usage limit gives no warning. Log its
-  path as a `note`.
+  other model or tool can continue from it alone. Update it after every step, because a usage limit gives no warning. Say
+  where it is.
 - **Usage limit:** wait until it ends, then go on in the same session. If that takes more than a day, the user decides
   whether to wait or to change to another model or tool.
-- **When another session takes over:** it reads the job's file and log lines and adds a `note` naming the session it took
-  over from. Without a file it uses the log and the working copy, and asks about the rest.
-- **Coming back after a stop:** read the job's last log lines first. If another session wrote after your own last line, stop
-  and tell the user.
+- **When another session takes over:** it reads the job's file and writes into it which session it took over from.
+  Without a file it uses the working copy, and asks about the rest.
+- **Coming back after a stop:** read the job's file first, or look at the working copy when there is none. If another
+  session went on with the job after you, stop and tell the user.
 
 ### Documents and the code they describe
 
@@ -77,8 +77,8 @@ A document and its implementation (design and code, guide and tool, rule and ski
   Update only what the change made untrue, also a moved path. If no document describes the change, none is needed.
 - Ask the user first when the change makes an `agreed` document untrue, or when the part the job touches already disagreed
   before the job. Until the user decides, an `agreed` document is right.
-- If the other side cannot be changed now (another repository, someone else's text, ruled out for this job), report it and
-  add a `note`.
+- If the other side cannot be changed now (another repository, someone else's text, ruled out for this job), tell the
+  user.
 
 ## 3. Verifying and reviewing
 
@@ -107,8 +107,8 @@ Two steps by different agents. Neither replaces the other, and an approved plan 
 
 ## 5. Briefing
 
-When the user calls for it, from the log, in this order: questions, stopped jobs, decisions the agent made, things for the
-user to check, finished jobs.
+When the user calls for it, from the log or the jobs' files, in this order: questions, stopped jobs, decisions the agent
+made, things for the user to check, finished jobs.
 
 ## 6. Learning
 

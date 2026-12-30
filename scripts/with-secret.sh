@@ -36,7 +36,7 @@ values() {
     own=" "
     for name in "${@:2}"; do [ -z "${!name+set}" ] || own="$own$name "; done
     . "$1" > /dev/null < /dev/null
-    set +xv
+    { set +xv; } > /dev/null # The trace may be set to go where the values go.
     shift
     for name; do
       if [ -n "${!name:-}" ] && [[ $own != *" $name "* ]]; then printf "1%s\0" "${!name}"; else printf "0\0"; fi

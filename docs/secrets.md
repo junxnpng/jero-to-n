@@ -22,7 +22,7 @@ forbidden; this says how the work still gets done.
    only the names listed, and shows `***` where a value would appear in the output.
 5. If there is no line, or no value, skip that part as [guards](guards.md) section 3 says, and tell the user which name is
    needed and what for. The user puts the value into the file as a line `export NAME='value'`; never ask for it in the
-   conversation. Then add the line to the table.
+   conversation. Then the agent that talks to the user adds the line to the table.
 
 `scripts/` is next to the [AGENTS.md](../AGENTS.md) that was loaded. From another folder, use its full path. The file with the
 values is the user's; do not open it. `scripts/with-secret.sh --help` says where it is.
@@ -71,7 +71,7 @@ it can be seen, and that it has to be replaced. The conversation is kept, so del
 
 - An agent that may use a value can also get at it. The script prevents accidents, not intent. Reading the file and listing
   the variables have to be blocked by the tool as well ([guards](guards.md) section 4).
-- The script hides a value only as it is, not when it was encoded, cut or printed over two lines. A very short value also
-  hides ordinary text that happens to match.
+- The script hides a value only as it is: not when it was encoded, cut or printed over two lines, and not all of two values
+  that overlap. A very short value also hides ordinary text that happens to match.
 - While the command runs, the values are in its environment, and other programs of the same user can read them there.
 - Tokens that can do little and end soon do the least harm. Choosing them is up to the user.

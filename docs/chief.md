@@ -22,9 +22,9 @@ How the user talks to one session only while several jobs run in the background.
 - When the user said it in a message and the conversation was compacted since, the last `chief` line in the log settles it by
   its session id. If that is `unknown`, ask the user.
 - The chief's folder is `~/chief` on every machine, also when the session was opened elsewhere.
-- There is one chief at a time. It adds a `chief` line to the [history](history.md) log at the start. Before it starts, wakes
-  or stops an agent or writes to the log, it checks that the last `chief` line is its own. If not, another chief took over: it
-  stops and tells the user.
+- There is one chief at a time. It reads [history](history.md) at the start and adds a `chief` line to the log. Before it
+  starts, wakes or stops an agent or writes to the log, it checks that the last `chief` line is its own. If not, another chief
+  took over: it stops and tells the user.
 
 ## 2. What the chief does
 
@@ -38,15 +38,15 @@ Only what this document says: talk with the user, start agents and pass messages
 
    ```text
    ~/chief/
-   ├── history/log.md   the log
-   ├── allowed.md       what the user allowed on which machine (guards, section 2)
-   ├── secrets.md       names of passwords and tokens, no values (secrets, section 2)
-   ├── machines/        one file per machine (experiment, section 1)
+   ├── history/log.jsonl  the log
+   ├── allowed.md         what the user allowed on which machine (guards, section 2)
+   ├── secrets.md         names of passwords and tokens, no values (secrets, section 2)
+   ├── machines/          one file per machine (experiment, section 1)
    └── jobs/<job>/
-       ├── job.md       the job's file: confirmed fields, decisions, finished, left
-       ├── repo/        the job's own working copy, when it needs one
-       ├── runs/        only for evaluation tests (experiment, section 1)
-       └── out/         review results and raw output
+       ├── job.md         the job's file: confirmed fields, decisions, finished, left
+       ├── repo/          the job's own working copy, when it needs one
+       ├── runs/          only for evaluation tests (experiment, section 1)
+       └── out/           review results and raw output
    ```
 
    The chief writes the fields into `job.md`; the worker then keeps it up to date.

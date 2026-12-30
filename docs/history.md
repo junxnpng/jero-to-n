@@ -1,47 +1,57 @@
 ---
 name: history
-description: The one log of what the user asked and decided and what came of it, one line per exchange and per finished step. Read it when a message arrives, when a step ends, or to list what is unfinished
-status: draft
+description: The chief's log of what the user asked and decided and what came of it, one line per exchange and per finished step. Read it as the chief, before the first line, or to list what is unfinished
+status: agreed
+covers:
+  - scripts/log.sh
+  - scripts/test-log.sh
 ---
 
 # History
 
 [한국어](history.ko.md)
 
-One log, so that the user can see what was asked, what is unfinished and why something was decided, and find the original
-conversation.
+The [chief](chief.md)'s log, so that the user can see what was asked, what is unfinished and why something was decided, and
+find the original conversation.
 
 ## 1. The file
 
-- `~/chief/history/log.md`: one file for all projects and tools on a machine, with or without a [chief](chief.md). Create it
-  if it is missing.
+- `~/chief/history/log.jsonl`: one file for all projects and tools on a machine, one JSON object per line.
+- Only the [chief](chief.md) writes it. Other agents report to the chief, and a session without a chief keeps no log.
 - Never commit or push it: it holds jobs from all projects. No passwords, keys or tokens in it.
-- Only add lines at the end, each in a single write, because several sessions may write at once. Never change or remove a
-  line; correct it with a new one.
-- Only the agent that talks to the user writes. Other agents report to the agent that started them, which writes the line.
-- Write in Korean; step names stay in English.
+- Only add lines at the end. Never change or remove a line; correct it with a new one.
+- Write in English. When the wording matters, quote the user's words as they were said. Tell the user about it in Korean.
 
 ## 2. The line
 
-```text
-<date time> | <job> | <step> | <what happened> | <source>
+`scripts/log.sh`, next to the [AGENTS.md](../AGENTS.md) that was loaded, adds a line with the present time and refuses a wrong
+one. From another folder, use its full path. Do not write the JSON by hand. `-` as the text reads it from the standard input, so that quotes in it do no harm:
+
+```bash
+scripts/log.sh --branch my-app:fix/1228-login-bug 1228-login-bug pr-open claude:87d1a681@mac-mini - <<'EOF'
+Opened https://github.com/example/my-app/pull/12. User: "리뷰 통과하면 올려" → review passed in round 2
+EOF
 ```
 
 | Field | What to write |
 |---|---|
-| Date time | `YYYY-MM-DD HH:MM`, local time |
-| Job | Start date and a short name, such as `1228-login-bug`. Unchanged until the job ends, also in another session. `-` for no job |
-| Step | One of section 3 |
-| What happened | One or two sentences. For an exchange: what the user said → what the agent did. Name the documents, links, PRs, commits and files asked for or used. No `\|`, no line break |
-| Source | Tool, session id, machine: `claude:87d1a681@mac-mini`. Id not known: `codex:unknown:my-app@mac-mini`, with the project folder. A [chief](chief.md) adds the agent that did the job after `>`: `claude:87d1a681>claude:c41f09be@mac-mini` |
+| `time` | `YYYY-MM-DD HH:MM`, local time. The script fills it in |
+| `job` | Start date and a short name in small letters, digits and hyphens, such as `1228-login-bug`. Also the name of the job's folder, and the whole or a part of the branch's name ([git](git.md) section 1). Unchanged until the job ends, also with another chief. `-` for no job |
+| `step` | One of section 3 |
+| `branch` | Repository and branch: `my-app:fix/1228-login-bug`. Once the branch exists, on `built` and `pr-open`, and again when it changes |
+| `what` | One or two sentences. For an exchange: what the user said → what the agent did. Name the documents, links, PRs, commits and files asked for or used |
+| `source` | Tool, session id, machine: `claude:87d1a681@mac-mini`. Id not known: `codex:unknown:my-app@mac-mini`, with the project folder. Add the agent that did the job after `>`: `claude:87d1a681>claude:c41f09be@mac-mini` |
 
 ## 3. When to add a line
 
 - **Every message of the user:** one line, also for a request for a link or a document. `asked` and `agreed` go in before the
   job starts, all others just before the reply ends.
+- When a reply was cut off before its line was written, the next reply writes that line first.
 - **Every step that ends** while the agent works on its own, before the next one starts.
 - An exchange that is also a step gets one line, with the step's name. When no step clearly fits, use `note`.
-- Stay close to the user's words. Do not add a reason they did not give.
+- When one of several options was chosen, also write the options that were not, and why. If that is long, write it into the
+  job's file and give the path.
+- Do not add a reason the user did not give.
 
 | Step | When | What to write |
 |---|---|---|
@@ -70,10 +80,17 @@ conversation.
 
 ## 4. Reading it
 
-- A job is unfinished when its last line, not counting `note`, is neither `done` nor `dropped`. Job `-` does not count.
+- A job is unfinished when its last line, not counting `note`, is neither `done` nor `dropped`. Job `-` does not count. The
+  command below lists them.
 - When the user asks what is left, list the unfinished jobs: last step, what they wait for, a later `note`. For one with a
   `pr-open` line, check the latest PR first: merged → add `done`; closed without a merge → ask the user.
+- Decisions about this way of working that the user put off are not in this log but in [pending](pending.md).
 - For details, open the conversation named in the source.
+
+```bash
+jq -nrR '[inputs | fromjson?] | map(select(.job != "-" and .step != "note")) | group_by(.job) | map(last)
+  | .[] | select(.step != "done" and .step != "dropped") | "\(.job)  \(.step)  \(.what)"' ~/chief/history/log.jsonl
+```
 
 ## Limits
 

@@ -22,8 +22,8 @@ status: agreed
   에이전트도 같은 폴더에서 시작하고, 에이전트가 자기 이름을 볼 수 없기도 하다.
 - 메시지로 들었는데 그 뒤 대화가 압축됐으면 기록의 마지막 `chief` 줄에 있는 세션 id로 안다. `unknown`이면 사용자에게 묻는다.
 - chief의 폴더는 어느 기계에서나 `~/chief`다. 세션을 다른 곳에서 열었어도 같다.
-- chief는 한 번에 하나다. 시작할 때 [history](history.ko.md) 기록에 `chief` 줄을 더한다. 에이전트를 띄우거나 깨우거나 멈추기
-  전, 그리고 기록을 쓰기 전에 마지막 `chief` 줄이 자기 것인지 확인한다. 아니면 다른 chief가 이어받은 것이므로 멈추고
+- chief는 한 번에 하나다. 시작할 때 [history](history.ko.md)를 읽고 기록에 `chief` 줄을 더한다. 에이전트를 띄우거나 깨우거나
+  멈추기 전, 그리고 기록을 쓰기 전에 마지막 `chief` 줄이 자기 것인지 확인한다. 아니면 다른 chief가 이어받은 것이므로 멈추고
   사용자에게 알린다.
 
 ## 2. chief가 하는 일
@@ -38,15 +38,15 @@ status: agreed
 
    ```text
    ~/chief/
-   ├── history/log.md   기록
-   ├── allowed.md       어느 기계에서 무엇을 허락했는지(guards 2절)
-   ├── secrets.md       비밀 정보의 이름 표. 값은 없다(secrets 2절)
-   ├── machines/        기계마다 파일 하나(experiment 1절)
+   ├── history/log.jsonl  기록
+   ├── allowed.md         어느 기계에서 무엇을 허락했는지(guards 2절)
+   ├── secrets.md         비밀 정보의 이름 표. 값은 없다(secrets 2절)
+   ├── machines/          기계마다 파일 하나(experiment 1절)
    └── jobs/<작업 이름>/
-       ├── job.md       작업 파일: 확인받은 칸, 정한 것, 끝난 것, 남은 것
-       ├── repo/        저장소 복사본. 필요할 때만
-       ├── runs/        평가용 테스트를 돌릴 때만(experiment 1절)
-       └── out/         리뷰 결과와 전체 출력
+       ├── job.md         작업 파일: 확인받은 칸, 정한 것, 끝난 것, 남은 것
+       ├── repo/          저장소 복사본. 필요할 때만
+       ├── runs/          평가용 테스트를 돌릴 때만(experiment 1절)
+       └── out/           리뷰 결과와 전체 출력
    ```
 
    chief가 칸을 `job.md`에 적고, 그 뒤로는 작업 에이전트가 고쳐 나간다.

@@ -42,7 +42,7 @@ and no others.
 
 - Names of models, and the commands or settings of one tool. Links to sources in `verification-methods` are fine
 - How to install, test results, bugs and work notes
-- Dates and version numbers; git keeps them
+- Dates and version numbers; git keeps them. Only the table in [pending](pending.md) has dates
 - Lists that code reads; they become data files next to the code
 
 ## Words
@@ -58,7 +58,7 @@ One word for one thing, in every document.
 | verification test | A test of whether the code is written right |
 | evaluation test | A test of whether something works as expected in the real environment, and how well |
 | plan | What is written before building |
-| log | `~/chief/history/log.md` |
+| log | `~/chief/history/log.jsonl` |
 | document | A file in `docs/` |
 | job's folder, job's file | `~/chief/jobs/<job>/` and the `job.md` in it |
 | working copy | The copy of a repository that a job changes |

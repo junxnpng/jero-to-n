@@ -42,7 +42,7 @@ README](../README.ko.md)의 트리와 목록에 더한다. [AGENTS.md](../AGENTS
 
 - 모델 이름, 특정 도구의 명령이나 설정. `verification-methods`의 출처 링크는 괜찮다
 - 설치 방법, 테스트 결과, 버그, 작업 메모
-- 날짜와 버전 번호. git에 남는다
+- 날짜와 버전 번호. git에 남는다. [pending](pending.ko.md)의 표에만 날짜를 적는다
 - 코드가 읽을 목록. 코드 옆에 데이터 파일로 둔다
 
 ## 용어
@@ -58,7 +58,7 @@ README](../README.ko.md)의 트리와 목록에 더한다. [AGENTS.md](../AGENTS
 | 검증용 테스트 | 코드가 맞게 짜였는지 보는 테스트 |
 | 평가용 테스트 | 실제 환경에서 기대대로 도는지, 얼마나 잘 도는지 보는 테스트 |
 | 플랜 | 만들기 전에 적는 것 |
-| 기록 | `~/chief/history/log.md` |
+| 기록 | `~/chief/history/log.jsonl` |
 | 문서 | `docs/`에 있는 파일 |
 | 작업 폴더, 작업 파일 | `~/chief/jobs/<작업 이름>/`과 그 안의 `job.md` |
 | 저장소 복사본 | 작업이 고치는, 받아 둔 저장소 |

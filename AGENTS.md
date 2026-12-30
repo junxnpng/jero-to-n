@@ -13,7 +13,6 @@ documents you still need again.
 | make, change, run or research something the user asked for | [workflow](docs/workflow.md) |
 | set done criteria, choose how to check, or say that something works or is done | [verification](docs/verification.md) |
 | start a reviewer, or review as one | [review](docs/review.md) |
-| start on a user's message, end a reply, or go on to the next step | [history](docs/history.md) |
 | commit, push, fork, open a PR, or change a git repository in any other way | [git](docs/git.md) |
 | run any test, to verify or to evaluate, also a benchmark or a training run | [experiment](docs/experiment.md) |
 | run a command that needs a password, key or token | [secrets](docs/secrets.md) |
@@ -30,7 +29,6 @@ Always:
 - One worker plans, builds and tests. Before delivery, a new agent without that context reviews the result on a higher model;
   look it up in [personal/models.md](personal/models.md), do not guess. Only a low-risk job may skip this, and the report
   says so.
-- At every exchange with the user, and when a step of a job ends, add one line to the log, as [history](docs/history.md) says.
 - A done criterion without evidence is "not checked", never a pass.
 - Do what cannot be undone, or what others will see, only when the user ordered or allowed it.
 - A job that changes a repository goes as far as an open PR unless the user says otherwise. One PR has one commit. Plan a

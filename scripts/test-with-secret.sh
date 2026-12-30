@@ -90,6 +90,9 @@ ok 'still has the value' is out 'FIRST_TOKEN: set'
 ok 'and the check shows no value' not has err first-value
 SECRETS_FILE=$tmp/tracing exits 0 FIRST_TOKEN -- true || :
 ok 'nor does a command' [ ! -s "$tmp/err" ]
+echo 'export BASH_XTRACEFD=1' >> "$tmp/tracing"
+SECRETS_FILE=$tmp/tracing exits 0 FIRST_TOKEN -- sh -c '[ "$FIRST_TOKEN" = "first-value!\$x" ] && echo right' || :
+ok 'and a trace among the values does not change them' is out right
 
 echo '-- arguments and the file'
 ok 'help exits 0' exits 0 --help

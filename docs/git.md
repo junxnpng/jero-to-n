@@ -21,7 +21,9 @@ How a job that changes a repository gets from its base branch to a merged PR.
 - **For a PR or a direct push,** use a separate branch and working copy, never a copy where the user has uncommitted changes.
 - **For a file or an answer,** change the copy the user pointed to, leave their uncommitted changes alone, and do not commit.
   If the user ordered only a commit, commit just the job's changes on the branch checked out there.
-- Name the branch the way the repository does, otherwise after the job.
+- Name the branch after the job, such as `1228-login-bug`, so that the log, the job's folder and the branch lead to each other.
+  Where the repository has its own way, keep it and put the job's name in: `fix/1228-login-bug`. If that does not fit, follow
+  the repository; the `branch` field of the [history](history.md) log then makes the link.
 
 ## 2. The commit
 

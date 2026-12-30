@@ -22,7 +22,7 @@ How personal and company material stay separate.
 - Company files are kept in their own folder and carry a mark in their name, so that a new copy never overwrites them.
 - Where the layers conflict, the company's rule holds for the company's work. It may add to [guards](guards.md), but it
   lifts nothing there: neither what is forbidden nor what needs the user's own permission.
-- Before copying, look at a dry run. If the copy would delete files, stop and ask.
+- Before copying, look at a dry run. If the copy would delete files, do not copy, and ask.
 
 ## 2. What never comes into this repository
 
