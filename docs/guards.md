@@ -17,7 +17,7 @@ The user does these personally, or nobody does.
 | Subject | Never |
 |---|---|
 | Secrets | Open files that hold passwords, keys or tokens (`.env`, SSH keys, login files). Print environment variables. Write a secret into a file, commit, log, message or another agent's instructions. How to use one without seeing it: [secrets](secrets.md) |
-| Company material | Put it into a repository or service that is not the company's. [layers](layers.md) says which is which |
+| Company material | Put it into a repository or service that is not the company's. [compartments](compartments.md) says which is which |
 | Git | Merge or close a PR. Force push to a base branch or to someone else's branch. Delete a remote branch |
 | Files | Delete a system folder, a home folder, or anything through an unchecked path |
 | Live data | Delete data of a live service or database |

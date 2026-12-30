@@ -18,7 +18,7 @@ script=$here/log.sh
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export LOG_FILE=$tmp/history/log.jsonl
-from=claude:87d1a681@mac-mini
+from=claude:1a2b3c4d@mac-mini
 fails=0
 
 ok() { if "${@:2}"; then echo "ok    $1"; else echo "FAIL  $1"; fails=$((fails + 1)); fi; }
@@ -42,7 +42,7 @@ ok 'has the step' last step asked
 ok 'has the text' last what 'User: fix the login → started'
 ok 'has the source' last source "$from"
 ok 'has no branch when none is given' last branch none
-ok 'is added after the first' log --branch my-app:fix/1228-login-bug 1228-login-bug pr-open 'claude:87d1a681>claude:c41f09be@mac-mini' link
+ok 'is added after the first' log --branch my-app:fix/1228-login-bug 1228-login-bug pr-open 'claude:1a2b3c4d>claude:5e6f7a8b@mac-mini' link
 ok 'has the branch' last branch my-app:fix/1228-login-bug
 ok 'keeps the first' lines 2
 
@@ -72,6 +72,9 @@ wait
 ok 'all lines are there' lines $((before + 12))
 ok 'and whole' [ "$(tail -n 12 "$LOG_FILE" | jq -r '.what | length' | awk '$1 > 3000' | wc -l)" -eq 12 ]
 ok 'and the lock is gone' [ ! -e "$LOG_FILE.lock" ]
+chmod 500 "$tmp/history"
+ok 'a folder that cannot be written is named at once' refused 'cannot write to the folder' 1228-login-bug note "$from" x
+chmod 700 "$tmp/history"
 
 echo '-- refused, with nothing added'
 ok 'a wrong step' refused 'not a step: finished' 1228-login-bug finished "$from" x

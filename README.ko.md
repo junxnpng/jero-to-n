@@ -12,7 +12,7 @@ docs/  →  새 모델이 읽는다  →  설정, hook, 스킬을 꾸린다  →
 (유지)                        (모델이나 도구마다 새로 만든다)
 ```
 
-새 모델이나 도구로 시작할 때는 이렇게 말한다: "`README.md`를 읽고 `docs/new-model.md`대로 해."
+새 모델이나 도구로 시작할 때는 이렇게 말한다: "`README.md`를 읽고 `docs/model-onboarding.md`대로 해."
 
 ## 구조
 
@@ -29,12 +29,12 @@ jero-to-n/
 │   ├── verification-methods.md
 │   ├── history.md
 │   ├── git.md
-│   ├── layers.md
+│   ├── compartments.md
 │   ├── experiment.md
 │   ├── secrets.md
 │   ├── scripts.md
 │   ├── chief.md
-│   ├── new-model.md              여기부터 README.md까지: 환경을 꾸릴 때 읽는다
+│   ├── model-onboarding.md       여기부터 README.md까지: 환경을 꾸릴 때 읽는다
 │   ├── settings.md
 │   ├── skills.md
 │   ├── pending.md
@@ -81,7 +81,7 @@ jero-to-n/
 | [verification-methods](docs/verification-methods.ko.md) | 검증 방법 목록과 출처 |
 | [history](docs/history.ko.md) | chief가 기록에 언제 무엇을 덧붙이는지 |
 | [git](docs/git.ko.md) | 브랜치, 커밋, PR. 머지까지 |
-| [layers](docs/layers.ko.md) | 개인 것과 회사 것의 구분, 각각 푸시해도 되는 곳 |
+| [compartments](docs/compartments.ko.md) | 회사 것과 개인 것의 분리, 각각 푸시해도 되는 곳 |
 | [experiment](docs/experiment.ko.md) | 검증용 테스트와 평가용 테스트를 돌리는 방법과 남길 것 |
 | [secrets](docs/secrets.ko.md) | 비밀번호, 키, 토큰을 값을 보지 않고 쓰는 방법 |
 | [scripts](docs/scripts.ko.md) | 무언가를 바꾸는 스크립트를 쓰고, 시험하고, 처음 돌리는 방법 |
@@ -91,7 +91,7 @@ jero-to-n/
 
 | 문서 | 정하는 것 |
 |---|---|
-| [new-model](docs/new-model.ko.md) | 새 모델이나 도구로 시작하는 순서. 여기서 시작한다 |
+| [model-onboarding](docs/model-onboarding.ko.md) | 새 모델이나 도구에 이 문서들을 적용하는 순서. 여기서 시작한다 |
 | [settings](docs/settings.ko.md) | 모든 도구에 공통으로 두고 싶은 설정 |
 | [skills](docs/skills.ko.md) | 언제 어떤 스킬을 쓰고, 무엇을 스킬로 만드는지 |
 | [pending](docs/pending.ko.md) | 아직 정하지 않은 것과 더 낫게 만들 아이디어 |

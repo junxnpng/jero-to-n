@@ -25,10 +25,11 @@ find the original conversation.
 ## 2. The line
 
 `scripts/log.sh`, next to the [AGENTS.md](../AGENTS.md) that was loaded, adds a line with the present time and refuses a wrong
-one. From another folder, use its full path. Do not write the JSON by hand. `-` as the text reads it from the standard input, so that quotes in it do no harm:
+one. From another folder, use its full path. Do not write the JSON by hand. `-` as the text reads it from the standard input,
+so that quotes in it do no harm:
 
 ```bash
-scripts/log.sh --branch my-app:fix/1228-login-bug 1228-login-bug pr-open claude:87d1a681@mac-mini - <<'EOF'
+scripts/log.sh --branch my-app:fix/1228-login-bug 1228-login-bug pr-open claude:1a2b3c4d@mac-mini - <<'EOF'
 Opened https://github.com/example/my-app/pull/12. User: "리뷰 통과하면 올려" → review passed in round 2
 EOF
 ```
@@ -40,7 +41,7 @@ EOF
 | `step` | One of section 3 |
 | `branch` | Repository and branch: `my-app:fix/1228-login-bug`. Once the branch exists, on `built` and `pr-open`, and again when it changes |
 | `what` | One or two sentences. For an exchange: what the user said → what the agent did. Name the documents, links, PRs, commits and files asked for or used |
-| `source` | Tool, session id, machine: `claude:87d1a681@mac-mini`. Id not known: `codex:unknown:my-app@mac-mini`, with the project folder. Add the agent that did the job after `>`: `claude:87d1a681>claude:c41f09be@mac-mini` |
+| `source` | Tool, session id, machine: `claude:1a2b3c4d@mac-mini`. Id not known: `codex:unknown:my-app@mac-mini`, with the project folder. Add the agent that did the job after `>`: `claude:1a2b3c4d>claude:5e6f7a8b@mac-mini` |
 
 ## 3. When to add a line
 
@@ -94,6 +95,8 @@ jq -nrR '[inputs | fromjson?] | map(select(.job != "-" and .step != "note")) | g
 
 ## Limits
 
+- A run of the script that was killed leaves the folder `log.jsonl.lock` behind, and later lines are refused until it is
+  removed. The message says so.
 - A forgotten line leaves a gap. A hook can take over once the format has settled.
 - The log has no backup. Deleting `~/chief` deletes it.
 - Tools delete old conversations after a while. Then only the log is left.

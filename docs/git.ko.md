@@ -35,7 +35,7 @@ status: agreed
 
 ## 3. 푸시
 
-- 푸시, fork, PR 전에 remote의 이름이 아니라 실제 주소를 보고, 올려도 되는 곳인지 [layers](layers.ko.md) 3절의 표에서
+- 푸시, fork, PR 전에 remote의 이름이 아니라 실제 주소를 보고, 올려도 되는 곳인지 [compartments](compartments.ko.md) 3절의 표에서
   확인한다. 거기서 안 된다고 하면 이 문서가 된다고 해도 하지 않고 사용자에게 묻는다.
 - 첫 푸시에는 리뷰를 통과한 커밋을 그대로 올린다. 통과한 뒤에 고쳤으면 다시 리뷰를 받는다. 위험이 낮아 리뷰를 생략한
   작업은([verification](verification.ko.md) 4절) 테스트 같은 검사를 통과한 커밋을 그대로 올린다. 그 뒤의 푸시는 5절을 따른다.

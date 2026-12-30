@@ -27,7 +27,7 @@ covers:
 폴더에서는 전체 경로로 쓴다. JSON을 손으로 쓰지 않는다. 내용 자리에 `-`를 쓰면 표준 입력에서 읽으므로, 내용에 따옴표가 있어도 괜찮다.
 
 ```bash
-scripts/log.sh --branch my-app:fix/1228-login-bug 1228-login-bug pr-open claude:87d1a681@mac-mini - <<'EOF'
+scripts/log.sh --branch my-app:fix/1228-login-bug 1228-login-bug pr-open claude:1a2b3c4d@mac-mini - <<'EOF'
 Opened https://github.com/example/my-app/pull/12. User: "리뷰 통과하면 올려" → review passed in round 2
 EOF
 ```
@@ -39,7 +39,7 @@ EOF
 | `step` | 3절의 단계 중 하나 |
 | `branch` | 저장소와 브랜치: `my-app:fix/1228-login-bug`. 브랜치가 생긴 뒤 `built`와 `pr-open`에 적고, 바뀌면 다시 적는다 |
 | `what` | 한두 문장. 주고받은 말이면 사용자가 한 말 → 에이전트가 한 것. 요청받거나 쓴 문서, 링크, PR, 커밋, 파일의 이름을 적는다 |
-| `source` | 도구, 세션 id, 기계: `claude:87d1a681@mac-mini`. id를 모르면 프로젝트 폴더와 함께 `codex:unknown:my-app@mac-mini`. 그 작업을 한 에이전트는 `>` 뒤에 적는다: `claude:87d1a681>claude:c41f09be@mac-mini` |
+| `source` | 도구, 세션 id, 기계: `claude:1a2b3c4d@mac-mini`. id를 모르면 프로젝트 폴더와 함께 `codex:unknown:my-app@mac-mini`. 그 작업을 한 에이전트는 `>` 뒤에 적는다: `claude:1a2b3c4d>claude:5e6f7a8b@mac-mini` |
 
 ## 3. 언제 덧붙이나
 
@@ -91,6 +91,7 @@ jq -nrR '[inputs | fromjson?] | map(select(.job != "-" and .step != "note")) | g
 
 ## 보장하지 않는 것
 
+- 스크립트가 강제로 꺼지면 `log.jsonl.lock` 폴더가 남고, 그것을 지울 때까지 새 줄이 거부된다. 그때 메시지가 알려 준다.
 - 잊은 줄은 빠진다. 형식이 자리 잡으면 hook에 맡길 수 있다.
 - 백업이 없다. `~/chief`를 지우면 함께 지워진다.
 - 도구는 오래된 대화를 지운다. 그 뒤에는 이 기록만 남는다.

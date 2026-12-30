@@ -1,14 +1,14 @@
 ---
-name: new-model
-description: How to start working with a new model or a new tool on the basis of these documents. Read it when one is introduced or replaced
-status: draft
+name: model-onboarding
+description: The order of applying these documents to a new model or a new tool. Read it when one is introduced or replaced
+status: agreed
 ---
 
-# Starting with a new model or tool
+# Onboarding a new model or tool
 
-[한국어](new-model.ko.md)
+[한국어](model-onboarding.ko.md)
 
-The documents stay; the new model or tool is set up to fit them.
+The documents are not fitted to a model; the model or tool is fitted to the documents.
 
 ## 1. Order
 
@@ -25,22 +25,17 @@ Changing a tool's settings needs permission, as [guards](guards.md) says.
    from the list. Build only from `agreed` documents, test that each one works, and add its path to `covers` as
    [docs/README](README.md) says.
 4. **Try it on small jobs.** Run one or two finished low-risk jobs with a known result again in a separate copy. Compare the
-   results, and whether the model asked, stopped and reported as the documents say.
+   results, and whether the model asked, stopped and reported as the documents say. If it broke a rule, first see whether the
+   text is clear, and make it clear. Propose a hook only when that does not help.
 5. **Compare with the skills off.** Run the same job with and without a skill, and go on as [skills](skills.md) says.
 6. **Record it.** Show the user the findings and propose its place in [personal/models.md](../personal/models.md): what it
-   builds, what it reviews, and what it is above or below. The user decides.
+   builds, what it reviews, and what it is above or below. The user decides. What holds for this model only goes there too.
+   If the documents have a rule that only made up for a weakness this model no longer has, propose to remove it.
 
 ## 2. Until it is settled
 
 - Use it only for low-risk and normal jobs. A model that is already in the list reviews every result, also a low-risk one.
 - Do not remove the old model or tool, or its settings.
-
-## 3. Changing the documents
-
-- If the model breaks a rule, first see whether the text is clear. Change the text before adding a hook. The
-  rules of [guards](guards.md) are the exception: the tool blocks them from the start.
-- If a rule only made up for a weakness that is gone, propose to remove it.
-- Do not write the ways of one model into `docs/`. What holds for one model only goes into `personal/models.md`.
 
 ## Limits
 

@@ -14,8 +14,8 @@ Usage: log.sh [--branch REPOSITORY:BRANCH] JOB STEP SOURCE WHAT
   JOB     start date and a short name, such as 1228-login-bug; - for no job, only for the
           steps note and chief, and always for chief
   STEP    asked agreed built reviewed fixed pr-open waiting chief note done dropped
-  SOURCE  tool, session id and machine, such as claude:87d1a681@mac-mini
-  WHAT    what happened; - reads it from the standard input
+  SOURCE  tool, session id and machine, such as claude:1a2b3c4d@mac-mini
+  WHAT    what happened, in UTF-8; - reads it from the standard input
   --branch is needed for the step pr-open
 
 Adds the line to ~/chief/history/log.jsonl, or to the file in LOG_FILE. On a mistake it adds
@@ -52,7 +52,7 @@ case $step in
   note) ;;
   *) [ "$job" != - ] || refuse "the step $step needs a job" ;;
 esac
-[[ $source =~ ^[^[:space:]@]+:[^[:space:]@]+@[^[:space:]@]+$ ]] || refuse "not a source such as claude:87d1a681@mac-mini: $source"
+[[ $source =~ ^[^[:space:]@]+:[^[:space:]@]+@[^[:space:]@]+$ ]] || refuse "not a source such as claude:1a2b3c4d@mac-mini: $source"
 [ "$branch" = none ] || [[ $branch =~ ^[^[:space:]:]+:[^[:space:]:]+$ ]] || refuse "not a branch such as my-app:1228-login-bug: $branch"
 [ "$step" != pr-open ] || [ "$branch" != none ] || refuse 'the step pr-open needs --branch'
 [[ $what == *[![:space:]]* ]] || refuse 'nothing to write'
@@ -71,6 +71,7 @@ mkdir -p "$(dirname "$file")"
 # One at a time: a long line is not written in one go, and another run could write into it.
 lock=$file.lock tries=0
 until mkdir "$lock" 2> /dev/null; do
+  [ -d "$lock" ] || [ -w "$(dirname "$file")" ] || refuse "cannot write to the folder of the log: $(dirname "$file")"
   tries=$((tries + 1))
   [ "$tries" -lt 100 ] || refuse "another run holds the log; if there is none, remove the empty folder $lock"
   sleep 0.1

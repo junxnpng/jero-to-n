@@ -12,7 +12,7 @@ docs/  →  a new model reads it  →  it sets up settings, hooks and skills  �
 (stays)                            (made again for each model or tool)
 ```
 
-To start with a new model or tool, tell it: "Read `README.md` and follow `docs/new-model.md`."
+To start with a new model or tool, tell it: "Read `README.md` and follow `docs/model-onboarding.md`."
 
 ## Structure
 
@@ -29,12 +29,12 @@ jero-to-n/
 │   ├── verification-methods.md
 │   ├── history.md
 │   ├── git.md
-│   ├── layers.md
+│   ├── compartments.md
 │   ├── experiment.md
 │   ├── secrets.md
 │   ├── scripts.md
 │   ├── chief.md
-│   ├── new-model.md              from here to README.md: read when setting up
+│   ├── model-onboarding.md       from here to README.md: read when setting up
 │   ├── settings.md
 │   ├── skills.md
 │   ├── pending.md
@@ -82,7 +82,7 @@ tests and the runs of evaluation tests.
 | [verification-methods](docs/verification-methods.md) | The catalog of ways to verify, with sources |
 | [history](docs/history.md) | What the chief adds to the log and when |
 | [git](docs/git.md) | Branches, commits and PRs, up to the merge |
-| [layers](docs/layers.md) | What is personal, what is a company's, and where each may be pushed |
+| [compartments](docs/compartments.md) | How company and personal things are kept apart, and where each may be pushed |
 | [experiment](docs/experiment.md) | How to run verification tests and evaluation tests, and what to keep |
 | [secrets](docs/secrets.md) | How to use a password, key or token without seeing its value |
 | [scripts](docs/scripts.md) | How to write, test and first run a script that changes something |
@@ -92,7 +92,7 @@ tests and the runs of evaluation tests.
 
 | Document | What it decides |
 |---|---|
-| [new-model](docs/new-model.md) | The order of starting with a new model or tool. Start here |
+| [model-onboarding](docs/model-onboarding.md) | The order of applying these documents to a new model or tool. Start here |
 | [settings](docs/settings.md) | The settings every tool should share |
 | [skills](docs/skills.md) | Which skill to use when, and what becomes a skill |
 | [pending](docs/pending.md) | What is not decided yet, and ideas for making this better |

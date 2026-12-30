@@ -34,8 +34,8 @@ How a job that changes a repository gets from its base branch to a merged PR.
 ## 3. The push
 
 - Before a push, a fork or a PR, look at the real address of the remote, not its name, and check in the table in section 3 of
-  [layers](layers.md) whether it may go there. If the table says no, do not do it, even if this document allows it; ask the
-  user.
+  [compartments](compartments.md) whether it may go there. If the table says no, do not do it, even if this document allows
+  it; ask the user.
 - The first push is the commit that passed the review, unchanged. If it was changed after that, it is reviewed again. When a
   low-risk job skipped the review ([verification](verification.md) section 4), push the commit that passed the checks, such as
   the tests, unchanged. Later pushes follow section 5.
