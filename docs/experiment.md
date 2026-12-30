@@ -1,24 +1,30 @@
 ---
 name: experiment
-description: How to run a test or an experiment on a machine, from the check before the start to what is kept after it. Read it before every run of a test or an experiment
+description: How to run a test. The difference between verification tests and evaluation tests (benchmarks, training runs and the like), and what to do from the check before the start to what is kept after it. Read it before every run of a test
 status: agreed
 covers:
   - scripts/collect-env.sh
 ---
 
-# Running an experiment
+# Running a test
 
 [한국어](experiment.ko.md)
 
-Everything below applies when at least one of these is true:
+There are two kinds of test, by purpose. When in doubt, it is an evaluation test.
 
-- It measures something: a benchmark, a load test, a training run, a comparison of scores.
+- **Verification test:** shows whether the code is written right. The result should be the same on every machine. Unit tests
+  and integration tests are of this kind. Just run it, without the run's folder of section 1.
+- **Evaluation test:** shows whether something works as expected in the real environment, and how well. The result depends on
+  the machine, settings, data and load. Checking behaviour on the real hardware, long stability runs, benchmarks, load tests,
+  training runs and comparisons of scores are of this kind. Everything in this document applies.
+
+A verification test affects the machine or other people when at least one of these is true. Then sections 2 to 4 apply to it
+too, except for what concerns the run's folder, `run.md` and `env.txt`:
+
 - It is expected to take more than ten minutes, or that cannot be told.
 - It uses a GPU, or most of the machine's memory, disk or processor.
 - It runs on a shared machine, or on another machine than the one the agent works on.
 - It needs root access, or changes a system setting.
-
-When none is, it is an ordinary test, and [verification](verification.md) alone is enough.
 
 ## 1. Where it is written down
 
@@ -48,14 +54,14 @@ addresses and ways in must not become public. No passwords, keys or tokens there
 
 | Item | What to write |
 |---|---|
-| Purpose | What the run should show, what it is compared with, what counts as success, the time limit |
+| Purpose | What the run should show, the behaviour or numbers expected, what it is compared with, what counts as success, the time limit |
 | Code | Repository, commit, a patch of uncommitted changes, build command and options |
 | Dependencies | The lock file or list of packages, the digest of the container image |
 | Data and models | Where they are, version, checksum, preparation |
 | Machines | The name; with several, the role of each and how they are connected. Cores, GPUs and memory given to the run |
 | Settings | System settings changed from the usual, with the old values. Environment variables that matter to the run; of a secret, only the name |
 | Run | The exact commands in order, seed, repetitions, warm-up, whether caches were cleared, what else was running |
-| Result | The numbers and their spread, the command that takes them from the raw output, start and end time, failed runs |
+| Result | Whether it worked as expected and what shows it, the numbers and their spread, the command that takes these from the raw output, start and end time, failed runs |
 | Running it again | The commands from preparation to result, and the range that counts as the same result |
 
 It is enough when another agent without the context can run it again from this folder and the machine's file, without asking.
@@ -65,16 +71,16 @@ When a result is published or an important decision rests on it, really run it a
 
 - Read the machine's file, make the run's folder and take `env.txt`.
 - Fill in every item of `run.md` that can be known before the start. Settle how to compare from the purpose of the
-  experiment, and write it down too. Do not change the purpose after seeing the result.
+  test, and write it down too. Do not change the purpose after seeing the result.
 - Use `sudo` without asking unless the user said no. The details are in section 2 of [guards](guards.md).
 - See who uses the GPU, memory and disk. If there is not enough room, or someone else's run would be disturbed, do not start;
   tell the user.
-- On a shared machine, judge by use: someone's processes alone do not mean an experiment is running, and an idle GPU usually
+- On a shared machine, judge by use: someone's processes alone do not mean a test is running, and an idle GPU usually
   means none is. A lock or a notice left there counts even when everything is idle.
 - Where lock files are used, take the lock before any work, also a build. Create it in a way that fails when it exists, and
   never overwrite one. If it is taken, wait or tell the user.
-- Only one experiment at a time on a machine. If one of another job or session is running, wait until it ends. Together they
-  share processor, GPU and memory, and change each other's results.
+- Of the tests that follow this section, run only one at a time on a machine. If one of another job or session is running,
+  wait until it ends. Together they share processor, GPU and memory, and change each other's results.
 - Run it once from start to end at a small size. Start the real run only when that worked.
 
 ## 3. While it runs

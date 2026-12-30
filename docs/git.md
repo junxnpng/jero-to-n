@@ -1,7 +1,7 @@
 ---
 name: git
 description: How a job uses branches, commits and pull requests, from the start to the merge. Read it before changing a git repository
-status: draft
+status: agreed
 ---
 
 # Git and pull requests

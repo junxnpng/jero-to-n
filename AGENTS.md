@@ -15,7 +15,7 @@ documents you still need again.
 | start a reviewer, or review as one | [review](docs/review.md) |
 | start on a user's message, end a reply, or go on to the next step | [history](docs/history.md) |
 | commit, push, fork, open a PR, or change a git repository in any other way | [git](docs/git.md) |
-| run any test, benchmark or experiment | [experiment](docs/experiment.md) |
+| run any test, to verify or to evaluate, also a benchmark or a training run | [experiment](docs/experiment.md) |
 | write or run a script | [scripts](docs/scripts.md) |
 | do anything, when your start instructions or the user say that you are the chief | [chief](docs/chief.md) |
 | set up a tool, change these documents, or do something not listed here | [README](README.md) |

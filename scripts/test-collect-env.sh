@@ -50,7 +50,7 @@ ok 'prints the commit' has real "$(git -C "$repo" rev-parse HEAD)"
 ok 'prints uncommitted files' has real not-committed.txt
 ok 'prints the remote' has real ghe.example.com/a/b.git
 ok 'hides a login in a URL' not grep -qE 'someone|url@secret|secret@' "$tmp/real"
-ok 'prints no environment variable' not has real env-secret
+ok 'does not list the environment variables' not has real env-secret
 
 echo '-- arguments'
 ok 'help exits 0' exits 0 collect --help
@@ -84,7 +84,9 @@ ok 'asks the GPU for no process names' not has linux gpu-process-secret
 ok 'but for its load' has linux utilization.gpu
 ok 'notes a failing command' has linux '(exit 9)'
 ok 'prints the AMD GPU' has linux 'Stand-in AMD'
-ok 'and its load' has linux 'asked amd-smi metric --usage'
+for call in version static 'metric --usage --power --temperature' 'metric --mem-usage' 'metric --perf-level' topology; do
+  ok "asks amd-smi for $call" grep -qx "asked amd-smi $call" "$tmp/linux"
+done
 ok 'and the ROCm version' has linux 99.1.0
 ok 'and the HIP version' has linux 'HIP version: 99'
 ok 'without serial numbers' not has linux serial-secret

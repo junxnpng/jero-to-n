@@ -51,15 +51,15 @@ jero-to-n/
 ```
 
 The Korean versions (`<name>.ko.md`) are left out here. The log of requests, decisions and results, and the folders of the
-chief's jobs, are outside this repository, in `~/chief` on each machine. So is what concerns the machines and runs of
-experiments.
+chief's jobs, are outside this repository, in `~/chief` on each machine. So is what concerns the machines used for
+tests and the runs of evaluation tests.
 
 | Path | Role | When it changes |
 |---|---|---|
 | [AGENTS.md](AGENTS.md) | The entry point for daily work. Loaded in every session: what always holds, and which document to read when | When a rule or a document is added or dropped |
 | [docs/](docs/README.md) | The original of how I work, for any model or tool. Settings, hooks and skills are made from it | When my way of working changes |
 | [personal/](personal/) | For reference, not rules. What is true only for me and only now: models, my computer, people and blogs I follow. Korean only | When a machine or a model changes |
-| [scripts/](scripts/) | Scripts for what `docs/` asks for. `install-chief.sh` adds the `chief` command for Claude Code to `~/.zshrc` or `~/.bashrc`. `collect-env.sh` prints the hardware, software and settings of a machine for an experiment | When a tool changes |
+| [scripts/](scripts/) | Scripts for what `docs/` asks for. `install-chief.sh` adds the `chief` command for Claude Code to `~/.zshrc` or `~/.bashrc`. `collect-env.sh` prints the hardware, software and settings of a machine for a test | When a tool changes |
 
 `<name>.ko.md` is the Korean version of `<name>.md`, for me to read. Agents read the English one.
 
@@ -78,7 +78,7 @@ experiments.
 | [history](docs/history.md) | What to add to the log and when |
 | [git](docs/git.md) | Branches, commits and PRs, up to the merge |
 | [layers](docs/layers.md) | What is personal, what is a company's, and where each may be pushed |
-| [experiment](docs/experiment.md) | How to run an experiment on a machine, and what to keep |
+| [experiment](docs/experiment.md) | How to run verification tests and evaluation tests, and what to keep |
 | [scripts](docs/scripts.md) | How to write, test and first run a script that changes something |
 | [chief](docs/chief.md) | How one session hands out several jobs and reports |
 

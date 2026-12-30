@@ -49,7 +49,7 @@ status: draft
 | 버그 수정 | `before-after`, `regression-test` | `bisect`, `sanitizer` |
 | 리팩터링 | `regression-test`, `differential-test`, `static-analysis` | `snapshot-test`, `mutation-test` |
 | 성능 | `benchmark-compare`, `profiling` | `setup-randomization`, `use-method`, `load-test` |
-| 실험, 기계 학습 | `baseline`, `held-out-eval`, `repro-checklist` | `ablation`, `training-sanity` |
+| 평가용 테스트, 기계 학습 | `baseline`, `held-out-eval`, `repro-checklist` | `ablation`, `training-sanity` |
 | 프롬프트, 에이전트 | `task-eval` | `model-judge` |
 | 데이터 이전과 처리 | `reconciliation`, `data-validation` | `restore-test` |
 | 조사 | `source-trace` | `claim-check`, `lateral-reading`, `evidence-grade` |

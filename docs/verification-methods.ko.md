@@ -60,12 +60,12 @@ status: draft
 | 방법 | 알 수 있는 것 | 하는 법 | 근거 | 알 수 없는 것 | 출처 |
 |---|---|---|---|---|---|
 | `benchmark-compare` | 차이가 측정 잡음보다 크다 | 쉬고 있는 기계에서 같은 조건으로 두 판을 번갈아 10번 이상씩 돌리고 통계로 비교한다 | 환경, 설정, 반복 수, 중앙값, 신뢰구간, p값, 전체 출력의 위치 | 그 차이가 중요한지. 차이가 나올 때까지 다시 돌리면 안 된다 | [benchstat](https://pkg.go.dev/golang.org/x/perf/cmd/benchstat) |
-| `setup-randomization` | 결과가 실험 환경의 우연 때문이 아니다 | 여러 환경(기계, 링크 순서, 환경 변수)에서 되풀이하고 흩어진 정도를 본다 | 환경마다의 결과 | 시도하지 않은 환경의 원인 | [Mytkowicz 2009](https://users.cs.northwestern.edu/~robby/courses/322-2013-spring/mytkowicz-wrong-data.pdf) |
+| `setup-randomization` | 결과가 테스트 환경의 우연 때문이 아니다 | 여러 환경(기계, 링크 순서, 환경 변수)에서 되풀이하고 흩어진 정도를 본다 | 환경마다의 결과 | 시도하지 않은 환경의 원인 | [Mytkowicz 2009](https://users.cs.northwestern.edu/~robby/courses/322-2013-spring/mytkowicz-wrong-data.pdf) |
 | `profiling` | 시간이나 메모리를 어디에 쓰는지 | 프로파일하고, 의심 가는 곳을 바꾸고, 다시 프로파일하고 시간을 잰다 | 앞뒤의 프로파일과 시간 | 프로파일만으로는 원인이 증명되지 않는다 | [Go pprof](https://go.dev/blog/pprof) |
 | `use-method` | 어느 자원이 병목인지 | 자원마다 사용률, 포화, 오류를 본다 | 자원과 세 값의 표 | 자원 때문이 아닌 느림 | [Brendan Gregg](https://www.brendangregg.com/usemethod.html) |
 | `load-test` | 예상한 부하를 견디는지, 어디서 무너지는지 | 작게(smoke) 시작해 평균, 과부하, 급증, 장시간 순으로 돌린다 | 부하마다의 지연, 오류, 처리량 | 시도하지 않은 모양의 부하 | [k6](https://grafana.com/docs/k6/latest/testing-guides/test-types/) |
 
-## 실험이 주장을 뒷받침하나
+## 평가용 테스트가 주장을 뒷받침하나
 
 | 방법 | 알 수 있는 것 | 하는 법 | 근거 | 알 수 없는 것 | 출처 |
 |---|---|---|---|---|---|

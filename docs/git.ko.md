@@ -1,7 +1,7 @@
 ---
 name: git
 description: 작업 하나가 브랜치, 커밋, PR을 쓰는 방식. 시작부터 머지까지. git 저장소를 바꾸기 전에 읽는다
-status: draft
+status: agreed
 ---
 
 # Git과 PR

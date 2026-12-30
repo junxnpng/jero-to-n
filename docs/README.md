@@ -55,6 +55,8 @@ One word for one thing, in every document.
 | worker | The agent that plans, builds and tests a job. Without a chief, the session that talks to the user |
 | reviewer | The new agent that reviews a result |
 | subagent | An agent that a worker starts for a part of its job |
+| verification test | A test of whether the code is written right |
+| evaluation test | A test of whether something works as expected in the real environment, and how well |
 | plan | What is written before building |
 | log | `~/chief/history/log.md` |
 | document | A file in `docs/` |

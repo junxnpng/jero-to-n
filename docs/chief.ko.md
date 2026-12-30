@@ -43,7 +43,7 @@ status: agreed
    └── jobs/<작업 이름>/
        ├── job.md       작업 파일: 확인받은 칸, 정한 것, 끝난 것, 남은 것
        ├── repo/        저장소 복사본. 필요할 때만
-       ├── runs/        실험을 돌릴 때만(experiment 1절)
+       ├── runs/        평가용 테스트를 돌릴 때만(experiment 1절)
        └── out/         리뷰 결과와 전체 출력
    ```
 

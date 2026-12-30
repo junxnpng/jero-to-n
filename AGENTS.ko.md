@@ -16,7 +16,7 @@
 | 리뷰 에이전트를 띄우기, 리뷰 에이전트로서 리뷰하기 | [review](docs/review.ko.md) |
 | 사용자의 메시지를 처리하기 시작하기, 답을 마치기, 다음 단계로 넘어가기 | [history](docs/history.ko.md) |
 | 커밋, 푸시, fork, PR 열기, 그 밖에 git 저장소를 바꾸기 | [git](docs/git.ko.md) |
-| 테스트, 벤치마크, 실험을 돌리기 | [experiment](docs/experiment.ko.md) |
+| 검증용이나 평가용 테스트(벤치마크, 학습 등)를 돌리기 | [experiment](docs/experiment.ko.md) |
 | 스크립트를 쓰거나 돌리기 | [scripts](docs/scripts.ko.md) |
 | 시작 지시나 사용자가 네가 chief라고 했으면, 무엇이든 하기 | [chief](docs/chief.ko.md) |
 | 도구를 설정하기, 이 문서들을 고치기, 여기 없는 일을 하기 | [README](README.ko.md) |

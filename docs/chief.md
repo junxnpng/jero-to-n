@@ -43,7 +43,7 @@ Only what this document says: talk with the user, start agents and pass messages
    └── jobs/<job>/
        ├── job.md       the job's file: confirmed fields, decisions, finished, left
        ├── repo/        the job's own working copy, when it needs one
-       ├── runs/        only for experiments (experiment, section 1)
+       ├── runs/        only for evaluation tests (experiment, section 1)
        └── out/         review results and raw output
    ```
 

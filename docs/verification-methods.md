@@ -66,7 +66,7 @@ and **what it does not show**. When and how much to verify is decided in [verifi
 | `use-method` | Which resource is the bottleneck | For every resource, look at utilization, saturation and errors | A table of resources and the three values | Slowness that is not about a resource | [Brendan Gregg](https://www.brendangregg.com/usemethod.html) |
 | `load-test` | It holds under the expected load, and where it stops | Start small (smoke), then average, stress, spike and long runs | Latency, errors and throughput for each load | Load shapes that were not tried | [k6](https://grafana.com/docs/k6/latest/testing-guides/test-types/) |
 
-## Does the experiment support the claim
+## Does the evaluation test support the claim
 
 | Method | What it shows | How | Evidence | What it does not show | Source |
 |---|---|---|---|---|---|

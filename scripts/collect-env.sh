@@ -8,7 +8,7 @@
 # Tools and packages are those of the shell that runs it. Turn on the run's own
 # environment (venv, conda, modules) first; over ssh, in the same command.
 #
-# It never prints environment variables or the arguments of processes, which can hold
+# It never lists environment variables or the arguments of processes, which can hold
 # secrets, and it hides logins inside URLs. Addresses belong in the machine's own file.
 #
 # No `set -e`: a missing or failing command is noted in the output, and the rest goes on.

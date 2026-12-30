@@ -49,7 +49,7 @@ show a criterion to be wrong, and say why when a default is left out.
 | Bug fix | `before-after`, `regression-test` | `bisect`, `sanitizer` |
 | Refactoring | `regression-test`, `differential-test`, `static-analysis` | `snapshot-test`, `mutation-test` |
 | Performance | `benchmark-compare`, `profiling` | `setup-randomization`, `use-method`, `load-test` |
-| Experiment, machine learning | `baseline`, `held-out-eval`, `repro-checklist` | `ablation`, `training-sanity` |
+| Evaluation test, machine learning | `baseline`, `held-out-eval`, `repro-checklist` | `ablation`, `training-sanity` |
 | Prompt, agent | `task-eval` | `model-judge` |
 | Data move or processing | `reconciliation`, `data-validation` | `restore-test` |
 | Research | `source-trace` | `claim-check`, `lateral-reading`, `evidence-grade` |
