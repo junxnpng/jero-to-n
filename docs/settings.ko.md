@@ -2,6 +2,8 @@
 name: settings
 description: 어느 회사의 코딩 도구든 같게 두고 싶은 설정. 도구나 기계를 설정할 때 읽는다
 status: draft
+covers:
+  - scripts/install-chief.sh
 ---
 
 # 공통 설정

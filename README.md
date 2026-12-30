@@ -21,6 +21,7 @@ To start with a new model or tool, tell it: "Read `README.md` and follow `docs/n
 | [AGENTS.md](AGENTS.md) | The entry point for daily work. Loaded in every session: what always holds, and which document to read when | When a rule or a document is added or dropped |
 | [docs/](docs/README.md) | The original of how I work, for any model or tool. Settings, hooks and skills are made from it | When my way of working changes |
 | [personal/](personal/) | What is true only for me and only now: machines, models, people and blogs I follow. Korean only | When a machine or a model changes |
+| [scripts/](scripts/) | Scripts that set up what `docs/` asks for, each for one tool. `install-chief.sh` adds the `chief` command for Claude Code to `~/.zshrc` or `~/.bashrc` | When a tool changes |
 | `history/` | The log of requests, decisions and results. It stays on the machine and is never committed | At every exchange |
 
 `<name>.ko.md` is the Korean version of `<name>.md`, for me to read. Agents read the English one.
