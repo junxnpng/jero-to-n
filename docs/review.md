@@ -1,7 +1,7 @@
 ---
 name: review
 description: Who reviews a finished result, what the reviewer gets, does and answers, and what happens after a block. Read it when asking for a review and when you are the reviewer
-status: draft
+status: agreed
 ---
 
 # How to review
@@ -17,11 +17,8 @@ If you are the reviewer, sections 3 to 5 are your job.
 
 ## 1. Who reviews
 
-- **A higher model than the worker's.** Another vendor's is fine. The order is in
-  [personal/models.md](../personal/models.md); do not guess it. When several models built the result, the reviewer is above
-  the highest of them.
-- **If there is no higher model,** or the tool can start a new agent but not choose its model, a new agent on the same level
-  reviews: another vendor's if one is available, otherwise the same model. The report says so.
+- **A higher model than the worker's reviews, or at least one on the same level when no higher one can be used.** The order is
+  in [personal/models.md](../personal/models.md).
 - **If the tool cannot start a new agent,** prepare what the reviewer gets, and ask the user to open a review session with
   it. Until then the review is "not checked".
 
