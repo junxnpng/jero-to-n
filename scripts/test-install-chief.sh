@@ -162,6 +162,23 @@ for lines in "$b" "$e" "$e $b" "$b $b $e" "$b $e $b $e"; do
   ok 'and changes nothing' cmp -s "$HOME/.zshrc" "$tmp/before"
 done
 
+# A folder name that is not UTF-8 is only shown, because macOS cannot create one.
+fresh quoting
+export SHELL=/bin/zsh
+odd=$HOME/$(printf "a\\377'b")
+ok 'a folder that is not utf-8: dry run succeeds' exits 0 env LC_ALL=en_US.UTF-8 "$INSTALL_BASH" "$here/install-chief.sh" --dry-run --dir "$odd"
+printf "cd '%s/a\\377'\\\\''b' || exit 1" "$HOME" > "$tmp/want"
+ok 'a folder that is not utf-8: quoted byte for byte' env LC_ALL=C grep -aqF -f "$tmp/want" "$tmp/out"
+
+echo 'export KEEP=1' > "$HOME/.zshrc"
+cp "$HOME/.zshrc" "$tmp/before"
+mkdir "$tmp/bad-sed"
+printf '#!/bin/sh\nexit 1\n' > "$tmp/bad-sed/sed"
+chmod +x "$tmp/bad-sed/sed"
+ok 'stops when quoting fails' exits 1 env PATH="$tmp/bad-sed:$PATH" "$INSTALL_BASH" "$here/install-chief.sh"
+ok 'and changes nothing' cmp -s "$HOME/.zshrc" "$tmp/before"
+ok 'and creates nothing' test "$(ls -A "$HOME")" = .zshrc
+
 fresh refuse
 SHELL=/bin/fish ok 'refuses an unknown shell' exits 2 install
 ok 'refuses a relative folder' exits 2 install --dir chief

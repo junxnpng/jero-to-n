@@ -10,7 +10,7 @@ covers:
 
 [한국어](settings.ko.md)
 
-This decides the values that every coding tool should have, in words. It does not change any setting by itself.
+The values every coding tool should have. This document changes no setting by itself.
 
 ## 1. The values
 

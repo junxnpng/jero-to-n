@@ -8,7 +8,7 @@ status: draft
 
 [한국어](layers.ko.md)
 
-This decides where a rule, a skill or a setting is kept, so that personal and company material stay separate.
+How personal and company material stay separate.
 
 ## 1. Two layers
 
@@ -17,12 +17,11 @@ This decides where a rule, a skill or a setting is kept, so that personal and co
 | Personal | This repository | Rules that would still hold at another company, with another model or tool |
 | Company | A repository inside the company | A copy of the personal layer, and next to it the company's own rules, skills and settings |
 
-- Copies go one way, from the personal to the company layer. The copy records the commit it came from.
-- Do not edit the copy. A change that holds everywhere is made in this repository and copied again.
+- Copies go one way, from the personal to the company layer, and record the commit they came from. Do not edit the copy: a
+  change that holds everywhere is made in this repository and copied again.
 - Company files are kept in their own folder and carry a mark in their name, so that a new copy never overwrites them.
 - Where the layers conflict, the company's rule holds for the company's work. It may add to [guards](guards.md), but it
-  lifts nothing there: what guards forbids stays forbidden, and what guards puts under permission still needs the user's
-  own permission.
+  lifts nothing there: neither what is forbidden nor what needs the user's own permission.
 - Before copying, look at a dry run. If the copy would delete files, stop and ask.
 
 ## 2. What never comes into this repository
@@ -44,10 +43,9 @@ Look at the address of the remote, not at the name of the repository or the remo
 | The user's own fork inside the company | Allowed for the job's own branch, as [git](git.md) says |
 | Any repository outside the company, also the user's own | Not from a company machine: no push, fork or PR. Keep the commits local and tell the user |
 
-Which machines are company machines, and which addresses are inside the company, is written in the company layer, not here. If
-it cannot be told, do not push; ask the user. If the user says the machine is not a company machine, keep that answer the way
-section 2 of [guards](guards.md) keeps the one for `sudo`, with `not a company machine` in place of `sudo`, and do not ask
-again there.
+Which machines and addresses are the company's is written in the company layer, not here. If it cannot be told, do not push;
+ask the user. If the answer is that the machine is not a company machine, keep it the way section 2 of [guards](guards.md)
+keeps the one for `sudo`, with `not a company machine` in place of `sudo`, and do not ask again there.
 
 ## Limits
 

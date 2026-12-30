@@ -8,8 +8,7 @@ status: draft
 
 [한국어](new-model.ko.md)
 
-This decides how a new model or tool is brought into the way of working that these documents describe. The documents stay; the
-tool is set up to fit them.
+The documents stay; the new model or tool is set up to fit them.
 
 ## 1. Order
 
@@ -24,10 +23,9 @@ a tool's settings needs permission, as [guards](guards.md) says.
 3. **Set up the environment.** Go through the other specs too, and list what the tool can take over: a setting, a permission, a
    hook or a skill, each with the rule it comes from. Leave to the text what needs judgment. The user chooses from the list.
    Build only from `agreed` specs, test that each one works, and add its path to `covers` as [docs/README](README.md) says.
-4. **Try it on small work.** Take one or two finished low-risk jobs with a known result, and run them again in a separate
-   copy. Compare the results and what the model did on the way: did it ask, stop and report as the documents say?
-5. **Compare with the skills off.** Run the same job with and without a skill. [skills](skills.md) says what to do with the
-   result.
+4. **Try it on small work.** Run one or two finished low-risk jobs with a known result again in a separate copy. Compare the
+   results, and whether the model asked, stopped and reported as the documents say.
+5. **Compare with the skills off.** Run the same job with and without a skill, and go on as [skills](skills.md) says.
 6. **Record it.** Show the user the findings and propose its place in [personal/models.md](../personal/models.md): what it
    builds, what it reviews, and what it is above or below. The user decides.
 

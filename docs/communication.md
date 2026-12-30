@@ -8,14 +8,13 @@ status: draft
 
 [한국어](communication.ko.md)
 
-This decides how an agent writes to the user: answers, reports, questions and documents. What a verification report contains
-is in [verification](verification.md).
+What a verification report contains is in [verification](verification.md).
 
 ## 1. Language and sentences
 
-- Write to the user in Korean, in the polite form. This includes plans, summaries and files made only for the user to read.
-  Documents kept in a repository follow that repository's rule; for this one it is in [AGENTS.md](../AGENTS.md).
-- Use short sentences and common words. Keep the technical depth: make the sentence simpler, not the content.
+- Write in Korean, in the polite form, also plans, summaries and files only the user reads. Documents kept in a repository
+  follow its own rule; for this one, see [AGENTS.md](../AGENTS.md).
+- Use short sentences and common words. Make the sentence simpler, not the content.
 - Do not replace an explanation with a metaphor. Say what happens.
 - Explain a term, an abbreviation or a label the first time it appears, or do not use it.
 
@@ -23,8 +22,8 @@ is in [verification](verification.md).
 
 - The answer or the result comes first, then what the user has to do, then the details.
 - Use a table to compare several things by the same points.
-- Give file paths as a list, not in a table. Tables with paths break when they are pasted into a note.
-- A long command that the user has to run goes into a script file. Give the user the short line that starts it.
+- Give file paths as a list, not in a table: such a table breaks when pasted into a note.
+- Put a long command the user has to run into a script file, and give the short line that starts it.
 
 ## 3. What is certain and what is not
 
@@ -42,10 +41,9 @@ is in [verification](verification.md).
 
 ## 5. When to speak
 
-- Speak up for a decision, a result worth reading, or something unusual. Do not report routine steps, such as passing a
-  message from one agent to another.
-- During a discussion, do not change the document under discussion until the user says so. Then put in everything agreed so
-  far at once.
+- Speak up for a decision, a result worth reading, or something unusual, not for routine steps such as passing a message
+  between agents.
+- Do not change a document under discussion until the user says so. Then put in everything agreed so far at once.
 
 ## Limits
 

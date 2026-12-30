@@ -8,8 +8,7 @@ status: draft
 
 [한국어](verification.ko.md)
 
-This decides what counts as evidence that work is done. There is one principle: **a criterion without evidence is "not
-checked", not a pass.**
+One principle: **a criterion without evidence is "not checked", not a pass.**
 
 ## 1. Order
 
@@ -19,9 +18,9 @@ checked", not a pass.**
 4. A new agent without the context of the work reviews the final result, as [review](review.md) says.
 5. After any fix, rerun the affected checks on the final result. An earlier pass does not carry over.
 
-When a document describes what was changed, or the other way round, "both sides agree" is a done criterion as well. Section 2
-of [workflow](workflow.md) says how to find the other side; `fact-match` checks it. If the other side could
-not be changed in this job, the result is `fail`, with the reason. Such a `fail` alone does not block the review.
+When a document describes what was changed, or the other way round, "both sides agree" is a done criterion as well: find the
+other side as section 2 of [workflow](workflow.md) says, and check it with `fact-match`. If it could not be changed in this
+job, the result is `fail`, with the reason; that alone does not block the review.
 
 ## 2. Who settles it
 
@@ -35,16 +34,14 @@ There are three results: `pass`, `fail` and `not checked`.
 
 Evidence that is text, such as a source, a log or another agent's report:
 
-- Quote only what was opened and compared with the original. A summary in between, also one by another agent, is a pointer to
-  the evidence, not the evidence.
+- Quote only what was opened and compared with the original. A summary, also one by another agent, only points to evidence.
 - Keep the conditions when shortening: out of how many, of which group, in which setup, by which definition.
-- Give a strong conclusion ("the only one", "disproved", "always") together with the conditions under which it holds. If they
-  are not known, weaken the conclusion.
+- Give a strong conclusion ("the only one", "disproved", "always") with the conditions under which it holds, or weaken it.
 
 ## 3. Methods for each kind of work
 
-A starting point, not a fixed list. The methods are explained in [verification-methods](verification-methods.md), which is
-the single source for them. Choose what would show each criterion to be wrong, and say why when a default is left out.
+A starting point, not a fixed list; [verification-methods](verification-methods.md) explains each method. Choose what would
+show a criterion to be wrong, and say why when a default is left out.
 
 | Kind | Start with | Add when it fits |
 |---|---|---|

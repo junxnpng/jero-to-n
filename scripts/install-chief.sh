@@ -72,19 +72,27 @@ elif [ ! -d "$(dirname "$rc")" ]; then
 fi
 
 # Quotes a string for zsh and bash.
-quote() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+quote() {
+  local s
+  # bash drops -e inside $(quote ...), so pass a failure on by hand.
+  s=$(printf '%s' "$1" | LC_ALL=C sed "s/'/'\\\\''/g") || return
+  printf "'%s'" "$s"
+}
 
 print_block() {
-  local text
+  local text folder
   text="The user started this session as the chief. Before anything else, read $repo/AGENTS.md and $repo/docs/chief.md, and follow them."
+  # Quoted before the text below, so that a failure stops the script.
+  folder=$(quote "$dir")
+  text=$(quote "$text")
   cat <<BLOCK
 $BEGIN
 # Written by $repo/scripts/install-chief.sh. Change it there, not here.
 unalias chief 2> /dev/null || :
 chief() {
   (
-    cd $(quote "$dir") || exit 1
-    claude --name chief --append-system-prompt $(quote "$text") "\$@"
+    cd $folder || exit 1
+    claude --name chief --append-system-prompt $text "\$@"
   )
 }
 $END
@@ -147,6 +155,7 @@ if [ "$mode" = dry-run ]; then
   exit 0
 fi
 
+source_line="source $(quote "$rc")"
 mkdir -p "$dir"
 if cmp -s "$tmp/old" "$tmp/new"; then echo "already up to date: $rc"; exit 0; fi
 if [ -e "$rc" ]; then
@@ -157,4 +166,4 @@ fi
 # Written through the file, so that a linked start file stays a link and keeps its mode.
 cat "$tmp/new" > "$rc"
 echo "changed: $rc"
-echo "Open a new terminal, or run: source $(quote "$rc")"
+echo "Open a new terminal, or run: $source_line"

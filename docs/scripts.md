@@ -8,12 +8,11 @@ status: draft
 
 [한국어](scripts.ko.md)
 
-This decides how to handle a script that can do damage, so that a mistake can be seen before it happens and undone after it.
-What needs permission is in [guards](guards.md).
+How to see a script's mistake before it happens, and undo it after. What needs permission is in [guards](guards.md).
 
-It covers a script that deletes, overwrites or moves what was there before the run, changes settings or links, or changes
-state on another machine or service. For any other script only section 4 holds. The same goes for a script that changes
-nothing but committed files in the job's own working copy, because git is the way back there.
+All of this holds for a script that deletes, overwrites or moves what was there before the run, changes settings or links, or
+changes state on another machine or service. For any other, and for one that changes only committed files in the job's own
+working copy, only section 4 holds.
 
 ## 1. Before writing
 
@@ -28,12 +27,12 @@ nothing but committed files in the job's own working copy, because git is the wa
   the present state.
 - Before deleting or overwriting, check the path: it is absolute, it is not the root or a home folder, it lies inside the
   expected folder, and it is not an unexpected link. Print what will go.
-- Move what is deleted to a trash folder, as [guards](guards.md) says, except temporary files the script made itself.
-- When cleaning up, remove only what this run created. If something the script is about to create already exists, refuse.
-- Refuse instead of guessing when an item is unknown, a name clashes or a list is missing.
+- Move what is deleted to a trash folder, as [guards](guards.md) says, except temporary files the script made itself. When
+  cleaning up, remove only what this run created.
+- Refuse instead of guessing when an item is unknown, a name clashes, a list is missing, or something the script is about to
+  create already exists.
 - Stop a process by its id, after checking that it is the right one. Never by a name pattern.
-- Write the commands as plain lines. Do not put them together at run time, because then neither a person nor a check can read
-  what will run.
+- Write the commands as plain lines, not put together at run time, so that a person and a check can read what will run.
 
 ## 3. The order of testing
 
@@ -50,10 +49,9 @@ nothing but committed files in the job's own working copy, because git is the wa
 ## 4. Running
 
 - Read a script that someone else wrote, and what it calls, before running it.
-- Do not edit a shell script while it runs. The shell reads it as it goes and can run a mix of old and new. Stop the run
-  first, or write a new file.
-- A script that is hard to undo is high risk: section 4 of [verification](verification.md) says what that adds, and
-  [review](review.md) how to review it. That review comes before the first real run.
+- Do not edit a shell script while it runs: the shell can run a mix of old and new. Stop it first, or write a new file.
+- A script that is hard to undo is high risk ([verification](verification.md) section 4). Its [review](review.md) comes before
+  the first real run.
 - Keep the command, the target, the result and the place of the log.
 
 ## Limits
