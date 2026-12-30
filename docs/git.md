@@ -34,9 +34,11 @@ How a job that changes a repository gets from its base branch to a merged PR.
 - Before a push, a fork or a PR, look at the real address of the remote, not its name, and check in the table in section 3 of
   [layers](layers.md) whether it may go there. If the table says no, do not do it, even if this document allows it; ask the
   user.
-- The first push is exactly the commit that passed the review, or the checks when [verification](verification.md) lets a
-  low-risk job skip the review. Later pushes follow section 5.
-- Push only the job's own branch: to the user's fork if there is one, otherwise to `origin`. Never to a fork's original.
+- The first push is the commit that passed the review, unchanged. If it was changed after that, it is reviewed again. When a
+  low-risk job skipped the review ([verification](verification.md) section 4), push the commit that passed the checks, such as
+  the tests, unchanged. Later pushes follow section 5.
+- Push only the job's own branch: to the user's fork if there is one, otherwise to `origin`. Never push directly to a fork's
+  original (usually `upstream`); only open a PR there.
 - After an amend or a rebase, use `--force-with-lease`, on the job's own branch only.
 
 **When the user ordered a direct push to the base branch:**
@@ -52,8 +54,8 @@ How a job that changes a repository gets from its base branch to a merged PR.
 
 Open it without asking. Only when the user said not to, or chose another exit, leave it out and say that no PR was opened.
 
-- **Where to:** with a fork, from the fork's branch to the base branch of the original repository (`upstream`). Without a
-  fork, to the base branch of `origin`.
+- **Where to:** with a fork, from the fork's branch to the base branch of the original repository (usually `upstream`).
+  Without a fork, to the base branch of `origin`.
 - **Title:** what changes, in one line, in the style of the repository.
 - **Body:** what and why, how it was tested with results, what was not checked, what to look at first. Use the repository's
   template.

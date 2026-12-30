@@ -65,6 +65,13 @@ stub uname 'echo "$SYSTEM"'
 export SYSTEM=Linux
 stub lscpu 'echo "Model name: Stand-in CPU"'
 stub nvidia-smi 'case "$*" in "" | -q* | pmon* | *process_name*) echo gpu-process-secret ;; esac; echo "Stand-in GPU"; exit 9'
+stub amd-smi 'case "$*" in "" | list* | monitor* | process*) echo amd-process-secret ;; esac
+printf "asked amd-smi %s\nMARKET_NAME: Stand-in AMD\nASIC_SERIAL: serial-secret\nHIP_UUID: uuid-secret\n" "$*"; exit 8'
+stub rocm-smi 'case "$*" in "" | *pid* | *serial* | *uniqueid* | *allinfo*) echo rocm-secret ;; esac; echo "asked rocm-smi $*"'
+stub hipcc 'echo "HIP version: 99"'
+mkdir -p "$tmp/rocm/.info"
+echo 99.1.0 > "$tmp/rocm/.info/version"
+export ROCM_PATH=$tmp/rocm
 stub sysctl 'printf "vm.swappiness = 60\nkernel.hostname = left-out\nnet.ipv4.tcp_fastopen_key = key-secret\nnet.ipv4.tcp_rmem = 4096\nnet.core.rmem_max = 212992\n"'
 stub ps 'echo "9 9 someone 1 asked-for $*"'
 stub numactl 'echo "numactl read: <$(cat)>"'
@@ -76,12 +83,28 @@ ok 'prints the GPU' has linux 'Stand-in GPU'
 ok 'asks the GPU for no process names' not has linux gpu-process-secret
 ok 'but for its load' has linux utilization.gpu
 ok 'notes a failing command' has linux '(exit 9)'
+ok 'prints the AMD GPU' has linux 'Stand-in AMD'
+ok 'and its load' has linux 'asked amd-smi metric --usage'
+ok 'and the ROCm version' has linux 99.1.0
+ok 'and the HIP version' has linux 'HIP version: 99'
+ok 'without serial numbers' not has linux serial-secret
+ok 'without hardware ids' not has linux uuid-secret
+ok 'asks amd-smi for no process names' not has linux amd-process-secret
+ok 'notes that amd-smi failed' has linux '(exit 8)'
+ok 'leaves the older tool alone' not has linux 'asked rocm-smi'
 ok 'prints kernel settings' has linux 'vm.swappiness = 60'
 ok 'and those of the network' has linux 'net.ipv4.tcp_rmem = 4096'
 ok 'leaves out other kernel values' not has linux left-out
 ok 'leaves out the key among them' not has linux key-secret
 ok 'asks for the names of processes, not their arguments' has linux 'asked-for -Ao pcpu=,pmem=,user=,pid=,comm='
 ok 'goes on to the end' has linux '## Packages'
+
+rm "$tmp/bin/amd-smi"
+if ! command -v amd-smi > /dev/null; then
+  ok 'exits 0 without amd-smi' exits 0 collect
+  ok 'then asks the older tool' has out 'asked rocm-smi --showproductname'
+  ok 'and that for no process names or ids' not has out rocm-secret
+fi
 
 if command -v timeout > /dev/null; then
   echo '-- a command that hangs'

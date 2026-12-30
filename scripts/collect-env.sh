@@ -14,7 +14,7 @@
 # No `set -e`: a missing or failing command is noted in the output, and the rest goes on.
 set -u
 export LC_ALL=C
-PATH=$PATH:/usr/sbin:/sbin
+PATH=$PATH:/usr/sbin:/sbin:${ROCM_PATH:-/opt/rocm}/bin
 
 usage() {
   cat <<'USAGE'
@@ -61,6 +61,9 @@ show() {
   [ "$status" = 0 ] || echo "(exit $status)"
 }
 
+# Leaves out the lines with serial numbers and ids of the hardware.
+without_ids() { (set -o pipefail; limited "$@" 2>&1 | awk 'tolower($0) !~ /serial|uuid/'); }
+
 file() {
   printf '\n$ cat %s\n' "$1"
   if [ -r "$1" ]; then cat "$1"; else echo '(not found)'; fi
@@ -73,7 +76,7 @@ busiest_processes() {
 
 tool_versions() {
   local tool
-  for tool in gcc g++ clang ld cmake make ninja rustc cargo python3 node docker podman git; do
+  for tool in gcc g++ clang hipcc ld cmake make ninja rustc cargo python3 node docker podman git; do
     if have "$tool"; then
       printf '%s (%s): ' "$tool" "$(command -v "$tool")"
       limited "$tool" --version 2>&1 | grep -v '^$' | head -n 1
@@ -101,6 +104,30 @@ kernel_settings() {
   limited sysctl -a 2> /dev/null | grep -v '_key' | grep -E '^(vm|net\.core|net\.ipv4\.(tcp|udp)|kernel\.(sched|numa|perf|randomize|pid_max|shm|threads))' | sort
 }
 
+# Never plain `nvidia-smi` or `amd-smi`: their tables of processes can hold parts of command lines.
+nvidia_gpus() {
+  show nvidia-smi --query-gpu=index,name,driver_version,vbios_version,memory.total,power.limit,clocks.max.sm,persistence_mode --format=csv
+  show nvidia-smi --query-gpu=index,utilization.gpu,memory.used,temperature.gpu --format=csv
+  show nvidia-smi --query-compute-apps=gpu_bus_id,pid,used_memory --format=csv
+  show nvidia-smi topo -m
+}
+
+# rocm-smi is the older tool, for machines that do not have amd-smi yet.
+amd_gpus() {
+  file "${ROCM_PATH:-/opt/rocm}/.info/version"
+  if have amd-smi; then
+    show without_ids amd-smi version
+    show without_ids amd-smi static
+    show without_ids amd-smi metric --usage --power --temperature
+    # On their own, because not every platform knows them.
+    show without_ids amd-smi metric --mem-usage
+    show without_ids amd-smi metric --perf-level
+    show without_ids amd-smi topology
+  else
+    show rocm-smi --showproductname --showdriverversion --showvbios --showmeminfo vram --showmaxpower --showperflevel --showuse --showtemp --showtopo
+  fi
+}
+
 linux_machine() {
   section Hardware
   show lscpu
@@ -109,11 +136,8 @@ linux_machine() {
   show lsblk -o NAME,MODEL,SIZE,ROTA,TYPE,FSTYPE,MOUNTPOINT
   show df -hlT
   show network_cards
-  # Not the plain table: its process names can hold parts of command lines.
-  show nvidia-smi --query-gpu=index,name,driver_version,vbios_version,memory.total,power.limit,clocks.max.sm,persistence_mode --format=csv
-  show nvidia-smi --query-gpu=index,utilization.gpu,memory.used,temperature.gpu --format=csv
-  show nvidia-smi --query-compute-apps=gpu_bus_id,pid,used_memory --format=csv
-  show nvidia-smi topo -m
+  nvidia_gpus
+  amd_gpus
   section System
   file /etc/os-release
   file /proc/cmdline
@@ -128,14 +152,11 @@ linux_machine() {
   show kernel_settings
 }
 
-# Without the serial numbers and ids of the machine.
-mac_displays() { limited system_profiler SPDisplaysDataType | grep -viE 'serial|uuid'; }
-
 mac_machine() {
   section Hardware
   show sysctl hw.model machdep.cpu.brand_string hw.physicalcpu hw.logicalcpu hw.memsize
   show sysctl hw.perflevel0.physicalcpu hw.perflevel1.physicalcpu
-  show mac_displays
+  show without_ids system_profiler SPDisplaysDataType
   show df -hl
   section System
   show sw_vers
