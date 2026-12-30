@@ -39,6 +39,8 @@ Only what this document says: talk with the user, start agents and pass messages
    ```text
    ~/chief/
    ├── history/log.md   the log
+   ├── allowed.md       what the user allowed on which machine (guards, section 2)
+   ├── secrets.md       names of passwords and tokens, no values (secrets, section 2)
    ├── machines/        one file per machine (experiment, section 1)
    └── jobs/<job>/
        ├── job.md       the job's file: confirmed fields, decisions, finished, left
@@ -103,7 +105,8 @@ the user, so it is also told:
 For when something comes up during a job that the worker cannot decide by itself. What it decides and what it asks is in
 section 4 of [workflow](workflow.md).
 
-- The worker asks the chief and goes on with what does not need the answer.
+- The worker asks the chief and goes on with what does not need the answer. A permission it skipped is not such a question:
+  it comes with the worker's report ([guards](guards.md) section 3).
 - If the fields, the log or the user's earlier words hold the answer, the chief gives it and names the source.
 - If not, the chief asks the user and passes the answer on. It names the job, gives the choices and recommends one. From
   10:00 to 18:00 local time it asks at once; at other times the question goes first in the next report.

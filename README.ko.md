@@ -31,6 +31,7 @@ jero-to-n/
 │   ├── git.md
 │   ├── layers.md
 │   ├── experiment.md
+│   ├── secrets.md
 │   ├── scripts.md
 │   ├── chief.md
 │   ├── new-model.md              여기부터 README.md까지: 환경을 꾸릴 때 읽는다
@@ -41,13 +42,14 @@ jero-to-n/
 ├── personal/                     참고하는 내용. 나에게만, 지금만 맞는 것
 │   ├── models.md
 │   ├── environment.md
-│   ├── people.md
-│   └── allowed.local.md          어느 기계에서 무엇을 허락했는지. 커밋하지 않는다
+│   └── people.md
 └── scripts/                      docs/가 바라는 것을 갖춘다
     ├── install-chief.sh
     ├── test-install-chief.sh
     ├── collect-env.sh
-    └── test-collect-env.sh
+    ├── test-collect-env.sh
+    ├── with-secret.sh
+    └── test-with-secret.sh
 ```
 
 한국어판(`<이름>.ko.md`)은 여기서 뺐다. 요청, 결정, 결과의 기록과 chief의 작업 폴더는 이 저장소가 아니라 기계마다
@@ -58,7 +60,7 @@ jero-to-n/
 | [AGENTS.md](AGENTS.ko.md) | 평소에 일할 때의 입구. 세션마다 읽힌다. 언제나 지킬 것과, 언제 어떤 문서를 읽을지 | 규칙이나 문서를 더하거나 뺄 때 |
 | [docs/](docs/README.ko.md) | 일하는 방식의 원본. 어느 모델이나 도구에도 맞다. 설정, hook, 스킬은 여기서 만들어 낸다 | 내가 일하는 방식이 바뀔 때 |
 | [personal/](personal/) | 참고하는 내용이고 규칙은 아니다. 나에게만, 지금만 맞는 것: 모델, 내 컴퓨터, 챙겨 보는 사람과 블로그. 한국어만 둔다 | 기계나 모델이 바뀔 때 |
-| [scripts/](scripts/) | `docs/`가 바라는 것을 갖추는 스크립트. `install-chief.sh`는 Claude Code용 `chief` 명령을 `~/.zshrc`나 `~/.bashrc`에 넣는다. `collect-env.sh`는 테스트할 기계의 하드웨어, 소프트웨어, 설정을 뽑는다 | 도구가 바뀔 때 |
+| [scripts/](scripts/) | `docs/`가 바라는 것을 갖추는 스크립트. `install-chief.sh`는 Claude Code용 `chief` 명령을 `~/.zshrc`나 `~/.bashrc`에 넣는다. `collect-env.sh`는 테스트할 기계의 하드웨어, 소프트웨어, 설정을 뽑는다. `with-secret.sh`는 고른 비밀 정보만 넣어 명령을 돌리고 값을 가린다 | 도구가 바뀔 때 |
 
 `<이름>.ko.md`는 내가 읽는 한국어판이다. 에이전트는 영어판 `<이름>.md`를 읽는다.
 
@@ -78,6 +80,7 @@ jero-to-n/
 | [git](docs/git.ko.md) | 브랜치, 커밋, PR. 머지까지 |
 | [layers](docs/layers.ko.md) | 개인 것과 회사 것의 구분, 각각 푸시해도 되는 곳 |
 | [experiment](docs/experiment.ko.md) | 검증용 테스트와 평가용 테스트를 돌리는 방법과 남길 것 |
+| [secrets](docs/secrets.ko.md) | 비밀번호, 키, 토큰을 값을 보지 않고 쓰는 방법 |
 | [scripts](docs/scripts.ko.md) | 무언가를 바꾸는 스크립트를 쓰고, 시험하고, 처음 돌리는 방법 |
 | [chief](docs/chief.ko.md) | 세션 하나가 여러 작업을 맡기고 보고하는 방식 |
 

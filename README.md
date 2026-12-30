@@ -31,6 +31,7 @@ jero-to-n/
 │   ├── git.md
 │   ├── layers.md
 │   ├── experiment.md
+│   ├── secrets.md
 │   ├── scripts.md
 │   ├── chief.md
 │   ├── new-model.md              from here to README.md: read when setting up
@@ -41,13 +42,14 @@ jero-to-n/
 ├── personal/                     reference: only for me, only now
 │   ├── models.md
 │   ├── environment.md
-│   ├── people.md
-│   └── allowed.local.md          what I allowed on which machine; not committed
+│   └── people.md
 └── scripts/                      for what docs/ asks for
     ├── install-chief.sh
     ├── test-install-chief.sh
     ├── collect-env.sh
-    └── test-collect-env.sh
+    ├── test-collect-env.sh
+    ├── with-secret.sh
+    └── test-with-secret.sh
 ```
 
 The Korean versions (`<name>.ko.md`) are left out here. The log of requests, decisions and results, and the folders of the
@@ -59,7 +61,7 @@ tests and the runs of evaluation tests.
 | [AGENTS.md](AGENTS.md) | The entry point for daily work. Loaded in every session: what always holds, and which document to read when | When a rule or a document is added or dropped |
 | [docs/](docs/README.md) | The original of how I work, for any model or tool. Settings, hooks and skills are made from it | When my way of working changes |
 | [personal/](personal/) | For reference, not rules. What is true only for me and only now: models, my computer, people and blogs I follow. Korean only | When a machine or a model changes |
-| [scripts/](scripts/) | Scripts for what `docs/` asks for. `install-chief.sh` adds the `chief` command for Claude Code to `~/.zshrc` or `~/.bashrc`. `collect-env.sh` prints the hardware, software and settings of a machine for a test | When a tool changes |
+| [scripts/](scripts/) | Scripts for what `docs/` asks for. `install-chief.sh` adds the `chief` command for Claude Code to `~/.zshrc` or `~/.bashrc`. `collect-env.sh` prints the hardware, software and settings of a machine for a test. `with-secret.sh` runs a command with only the named secrets and hides their values | When a tool changes |
 
 `<name>.ko.md` is the Korean version of `<name>.md`, for me to read. Agents read the English one.
 
@@ -79,6 +81,7 @@ tests and the runs of evaluation tests.
 | [git](docs/git.md) | Branches, commits and PRs, up to the merge |
 | [layers](docs/layers.md) | What is personal, what is a company's, and where each may be pushed |
 | [experiment](docs/experiment.md) | How to run verification tests and evaluation tests, and what to keep |
+| [secrets](docs/secrets.md) | How to use a password, key or token without seeing its value |
 | [scripts](docs/scripts.md) | How to write, test and first run a script that changes something |
 | [chief](docs/chief.md) | How one session hands out several jobs and reports |
 

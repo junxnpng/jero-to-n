@@ -18,8 +18,8 @@ Changing a tool's settings needs permission, as [guards](guards.md) says.
 1. **Give it the documents.** Make the tool read [AGENTS.md](../AGENTS.md) at the start of a session, by a link and not by a
    copy. Then ask it, in a new session, what it must never do and when it has to ask. If the answer is wrong, it is not
    reading the documents, or the text is unclear.
-2. **Compare the settings.** Go through [settings](settings.md) and show the user what differs. For each rule in
-   [guards](guards.md), see whether the tool itself can block it. Where it cannot, the rule is only text; say so.
+2. **Compare the settings.** Go through [settings](settings.md) and show the user what differs. Make the
+   tool block the rules of [guards](guards.md), as its section 4 says.
 3. **Set up the environment.** Go through the other documents too, and list what the tool can take over: a setting, a
    permission, a hook or a skill, each with the rule it comes from. Leave to the text what needs judgment. The user chooses
    from the list. Build only from `agreed` documents, test that each one works, and add its path to `covers` as
@@ -37,7 +37,8 @@ Changing a tool's settings needs permission, as [guards](guards.md) says.
 
 ## 3. Changing the documents
 
-- If the model breaks a rule, first see whether the text is clear. Change the text before adding a hook.
+- If the model breaks a rule, first see whether the text is clear. Change the text before adding a hook. The
+  rules of [guards](guards.md) are the exception: the tool blocks them from the start.
 - If a rule only made up for a weakness that is gone, propose to remove it.
 - Do not write the ways of one model into `docs/`. What holds for one model only goes into `personal/models.md`.
 

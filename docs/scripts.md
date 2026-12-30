@@ -27,8 +27,8 @@ working copy, only section 4 holds.
   the present state.
 - Before deleting or overwriting, check the path: it is absolute, it is not the root or a home folder, it lies inside the
   expected folder, and it is not an unexpected link. Print what will go.
-- Move what is deleted to a trash folder, as [guards](guards.md) says, except temporary files the script made itself. When
-  cleaning up, remove only what this run created.
+- Move what is deleted to a trash folder, or check first that a copy exists, as [guards](guards.md) section 2 says. Temporary
+  files the script made itself may just go. When cleaning up, remove only what this run created.
 - Refuse instead of guessing when an item is unknown, a name clashes, a list is missing, or something the script is about to
   create already exists.
 - Stop a process by its id, after checking that it is the right one. Never by a name pattern.
@@ -49,6 +49,8 @@ working copy, only section 4 holds.
 ## 4. Running
 
 - Read a script that someone else wrote, and what it calls, before running it.
+- A command must not wait for an answer that nobody gives, such as a password or a yes. Close its input, use its option for
+  running without questions, and set a time limit.
 - Do not edit a shell script while it runs: the shell can run a mix of old and new. Stop it first, or write a new file.
 - A script that is hard to undo is high risk ([verification](verification.md) section 4). Its [review](review.md) comes before
   the first real run.

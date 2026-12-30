@@ -98,10 +98,12 @@ Two steps by different agents. Neither replaces the other, and an approved plan 
 | The user has called this kind of decision important | Ask |
 | Not covered here | Decide without breaking another rule, and report the decision |
 
-- An order is permission for that job only.
+- An order is permission for that job only. What needs more permission is skipped and asked for later, as section 3 of
+  [guards](guards.md) says.
 - Ask about a message the user just sent at once, at any hour.
 - While the user is away (the agent works alone), ask right away only from 10:00 to 18:00 local time. Otherwise
-  go on with what needs no answer and put the questions first in the next report.
+  go on with what needs no answer and put the questions first in the next report. A skipped permission is not such a
+  question: it is asked for once, after the rest is done.
 
 ## 5. Briefing
 
@@ -112,6 +114,7 @@ user to check, finished jobs.
 
 When a mistake repeats, or the user says a similar thing twice, note it and raise it in the briefing. Decide with the user:
 a rule in a document, a skill, or a blocking hook. Hooks are only for what keeps being broken although it is written down.
+The rules of [guards](guards.md) are the exception: as its section 4 says, the tool blocks them from the start.
 
 ## Limits
 
