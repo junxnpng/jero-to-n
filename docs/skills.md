@@ -19,14 +19,21 @@ The documents say what to keep to; a skill says how to do something. The stages 
 | Doing: writing | `writing-doc` | English technical documents. It loads `technical-writing` and `unslop` itself |
 | Doing: slides | `making-slides` | It leads the other four (`outlining-talks`, `drawing-diagrams`, `building-decks`, `reviewing-slides`) |
 | Doing: bugs | `tdd` | A bug for which a failing test is easy to write first |
-| Verifying: the worker | `jverify-run` | A committed Go change. For other languages follow [verification](verification.md) |
-| Review: a new agent | `jreview` | A code change of normal or high risk |
-| Learning | `correct` | The same mistake repeats |
+| Verifying: the worker | `jverify-run` | The code checks of a committed Go change |
+| Verifying: the worker | `jreview` | A high-risk code change, before the review |
+| Learning | `correct` | The user decided that a repeated mistake is to be fixed ([workflow](workflow.md) section 6) |
 
-`jreview-*` and the other `jverify-*` skills are parts that those two call; they are rarely chosen directly.
-If a skill is not installed, do the step as the documents say and tell the user.
+- [verification](verification.md) holds for every job. `jverify-run` only runs a part of its checks.
+- `jreview` does not take the place of the review in [review](review.md). The worker runs it before that and puts its output
+  under "Already run" in the form. A reviewer does not run it, because it starts other agents. Its step that sends the code to
+  an outside service needs permission ([guards](guards.md) section 2).
+- `jreview-*` and the other `jverify-*` skills are parts that those two call; they are rarely chosen directly.
+- `spec-interview`, `tdd` and `correct` start only when the user calls them. Propose them by name.
+- The skills are not in this repository yet. If one is not installed, do the step as the documents say and tell the user.
 
 ## 2. What becomes a skill
+
+One of the two is enough:
 
 - The same procedure was repeated three times or more, and its order or completeness matters.
 - It needs something that text alone cannot give, such as a script or a template.

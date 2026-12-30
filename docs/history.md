@@ -48,7 +48,7 @@ EOF
 - **Every message of the user:** one line, also for a request for a link or a document. `asked` and `agreed` go in before the
   job starts, all others just before the reply ends.
 - When a reply was cut off before its line was written, the next reply writes that line first.
-- **Every step that ends** while the agent works on its own, before the next one starts.
+- **Every step that ends:** one line, as soon as the worker reports it. The worker does not wait for the line.
 - An exchange that is also a step gets one line, with the step's name. When no step clearly fits, use `note`.
 - When one of several options was chosen, also write the options that were not, and why. If that is long, write it into the
   job's file and give the path.
@@ -85,7 +85,7 @@ EOF
   command below lists them.
 - When the user asks what is left, list the unfinished jobs: last step, what they wait for, a later `note`. For one with a
   `pr-open` line, check the latest PR first: merged → add `done`; closed without a merge → ask the user.
-- Decisions about this way of working that the user put off are not in this log but in [pending](pending.md).
+- Decisions about this way of working that the user put off are not in this log but in [pending.jsonl](pending.jsonl).
 - For details, open the conversation named in the source.
 
 ```bash

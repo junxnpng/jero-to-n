@@ -15,7 +15,7 @@
 
 ## 더하기
 
-이 폴더에는 주제마다 파일 하나를 둔다. 문서를 더할 때는 [example.md](example.md)를 `<이름>.md`로 복사해서 쓰고, [맨 위
+이 폴더에는 주제마다 문서 하나를 둔다. 문서를 더할 때는 [example.md](example.md)를 `<이름>.md`로 복사해서 쓰고, [맨 위
 README](../README.ko.md)의 트리와 목록에 더한다. [AGENTS.md](../AGENTS.ko.md)의 표에는 평소의 일에 필요하고 다른 문서에서
 이어지지 않을 때만 언제 읽는지 한 줄을 더한다. 세션마다 읽히는 파일이기 때문이다.
 
@@ -42,7 +42,7 @@ README](../README.ko.md)의 트리와 목록에 더한다. [AGENTS.md](../AGENTS
 
 - 모델 이름, 특정 도구의 명령이나 설정. `verification-methods`의 출처 링크는 괜찮다
 - 설치 방법, 테스트 결과, 버그, 작업 메모
-- 날짜와 버전 번호. git에 남는다. [pending](pending.ko.md)의 표에만 날짜를 적는다
+- 날짜와 버전 번호. git에 남는다. `lessons.jsonl`과 [pending.jsonl](pending.jsonl)에만 날짜를 적는다
 - 코드가 읽을 목록. 코드 옆에 데이터 파일로 둔다
 
 ## 용어
@@ -59,7 +59,8 @@ README](../README.ko.md)의 트리와 목록에 더한다. [AGENTS.md](../AGENTS
 | 평가용 테스트 | 실제 환경에서 기대대로 도는지, 얼마나 잘 도는지 보는 테스트 |
 | 플랜 | 만들기 전에 적는 것 |
 | 기록 | `~/chief/history/log.jsonl` |
-| 문서 | `docs/`에 있는 파일 |
+| 배운 것 | `docs/lessons.jsonl` |
+| 문서 | `docs/`에 있는 `.md` 파일 |
 | 작업 폴더, 작업 파일 | `~/chief/jobs/<작업 이름>/`과 그 안의 `job.md` |
 | 저장소 복사본 | 작업이 고치는, 받아 둔 저장소 |
 | 출처 | 기록에서, 그 줄이 어느 세션과 에이전트에서 왔는지 |

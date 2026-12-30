@@ -38,7 +38,8 @@ jero-to-n/
 │   ├── model-onboarding.md       여기부터 README.md까지: 환경을 꾸릴 때 읽는다
 │   ├── settings.md
 │   ├── skills.md
-│   ├── pending.md
+│   ├── lessons.jsonl             되풀이된 실수와 말. 정해지기 전까지. 첫 줄이 생길 때 만든다
+│   ├── pending.jsonl             아직 정하지 않은 것. 한 줄에 JSON 하나
 │   ├── README.md
 │   └── example.md                새 문서를 쓸 때 복사하는 견본
 ├── personal/                     참고하는 내용. 나에게만, 지금만 맞는 것
@@ -95,7 +96,7 @@ jero-to-n/
 | [model-onboarding](docs/model-onboarding.ko.md) | 새 모델이나 도구에 이 문서들을 적용하는 순서. 여기서 시작한다 |
 | [settings](docs/settings.ko.md) | 모든 도구에 공통으로 두고 싶은 설정 |
 | [skills](docs/skills.ko.md) | 언제 어떤 스킬을 쓰고, 무엇을 스킬로 만드는지 |
-| [pending](docs/pending.ko.md) | 아직 정하지 않은 것과 더 낫게 만들 아이디어 |
+| [pending.jsonl](docs/pending.jsonl) | 아직 정하지 않은 것과 더 낫게 만들 아이디어(영어). 이 문서들을 고치거나 도구를 설정할 때 읽는다. 쓰는 법은 [workflow](docs/workflow.ko.md) 6절 |
 | [docs/README](docs/README.ko.md) | 이 문서들의 목적과 쓰는 법 |
 
 ### 참고하는 내용

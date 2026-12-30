@@ -13,7 +13,8 @@ One principle: **a criterion without evidence is "not checked", not a pass.**
 ## 1. Order
 
 1. Before building, choose how to check each done criterion from [verification-methods](verification-methods.md).
-2. Run each new check on the state before the job too. A check that passes there does not detect the change.
+2. Run each new check on the state before the job too. One that looks for the change must fail there; one that shows that the
+   rest is unchanged must pass there. Otherwise fix the check first.
 3. The worker runs the cheap checks first and fixes what fails.
 4. A new agent without the context of the job reviews the final result, as [review](review.md) says.
 5. After any fix, rerun the affected checks on the final result. An earlier pass does not carry over.
@@ -22,7 +23,7 @@ When a document describes what was changed, or the other way round, "both sides 
 other side as section 2 of [workflow](workflow.md) says, and check it with `fact-match`. If it could not be changed in this
 job, the result is `fail`, with the reason; that alone does not block the review.
 
-## 2. Who settles it
+## 2. What settles it
 
 | Way | When | Evidence |
 |---|---|---|
@@ -40,16 +41,17 @@ Evidence that is text, such as a source, a log or another agent's report:
 
 ## 3. Methods for each kind of job
 
-A starting point, not a fixed list; [verification-methods](verification-methods.md) explains each method. Choose what would
-show a criterion to be wrong, and say why when a default is left out.
+A starting point, not a fixed list; [verification-methods](verification-methods.md) explains each method and how to choose
+one. Say why when a default is left out.
 
 | Kind | Start with | Add when it fits |
 |---|---|---|
 | New feature | `end-to-end`, `unit-test`, `before-after` | `property-test`, `integration-test`, `contract-test` |
 | Bug fix | `before-after`, `regression-test` | `bisect`, `sanitizer` |
 | Refactoring | `regression-test`, `differential-test`, `static-analysis` | `snapshot-test`, `mutation-test` |
-| Performance | `benchmark-compare`, `profiling` | `setup-randomization`, `use-method`, `load-test` |
-| Evaluation test, machine learning | `baseline`, `held-out-eval`, `repro-checklist` | `ablation`, `training-sanity` |
+| Performance, also as an evaluation test | `benchmark-compare`, `profiling` | `setup-randomization`, `use-method`, `load-test` |
+| Evaluation test: does it run as expected | `smoke-test`, `end-to-end`, `state-readback` | `load-test`, `repro-checklist` |
+| Evaluation test: comparing the scores of models | `baseline`, `held-out-eval`, `repro-checklist` | `ablation`, `training-sanity` |
 | Prompt, agent | `task-eval` | `model-judge` |
 | Data move or processing | `reconciliation`, `data-validation` | `restore-test` |
 | Research | `source-trace` | `claim-check`, `lateral-reading`, `evidence-grade` |
@@ -65,16 +67,16 @@ suite (`regression-test`).
 
 | Risk | Examples | Verification |
 |---|---|---|
-| Low | A typo, a change of a few lines, a short answer | The related checks. The review may be skipped; say that it was |
+| Low | A typo, a change of a few lines that does little harm if it is wrong, a short answer | The related checks. The review may be skipped; say that it was |
 | Normal | Most jobs | The methods of section 3, and one review |
-| High | Authentication, cryptography, concurrency, data migration, deployment, anything hard to undo | As normal, and an agent that does not know the implementation writes tests first from the done criteria alone. The user looks at it too |
+| High | Authentication, cryptography, concurrency, data migration, deployment, anything hard to undo | As normal, and an agent that does not know the implementation writes tests first from the done criteria alone. The report lists it under "For you to look at" |
 
 Risk is the harm if it goes wrong, not how hard the job is. It is settled before the start, in the "Risk" field of
 [workflow](workflow.md). When in doubt, go one level up.
 
 ## 5. What not to do
 
-- Do not delete or weaken existing tests or checker settings to get a pass. If a test is wrong, stop and ask.
+- When an existing test or checker setting is wrong, stop and ask. Do not change it to get a pass.
 - Do not rerun a failing check unchanged until it passes. If it fails sometimes, report how many times out of how many.
 - Do not write code that passes only the test inputs, and do not hide errors.
 - Do not guess the result of a check that was not run.
@@ -91,11 +93,13 @@ Target: <commit or file>
 | Done criterion | Method name | Result | Evidence |
 |---|---|---|---|
 
-Review: <done by a new agent, with blocking findings and what was done | skipped, with the reason>
+Review: <done by a new agent, with blocking findings and what was done | skipped, with the reason | not checked, with the reason>
 Not checked: <items and reasons, or "none">
 For you to look at: <items, or "none">
 ```
 
+The result as a whole is `fail` when one criterion failed. When none failed but one was not checked, it is `partly not checked`.
+
 ## Limits
 
-- If a done criterion is wrong, everything can pass and the result can still not be what was wanted.
+- If the done criteria were badly chosen, everything can pass and the result can still not be what was wanted.

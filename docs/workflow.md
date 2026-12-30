@@ -1,7 +1,7 @@
 ---
 name: workflow
 description: How a job is handed over, done, verified and delivered. Read it when starting a job with any tool or model
-status: draft
+status: agreed
 ---
 
 # How I work
@@ -37,8 +37,8 @@ A job is anything the user asks to have made, changed, run or researched. A ques
 - A job of a line or two needs only a clear goal and a way to check it: no table, no confirmation.
 - A job that changes a repository ends in a PR unless the user says otherwise. If the user said not to open one, only change
   the files, and commit or push only when ordered.
-- An open request ("let's improve this") has no goal yet. Show the options, recommend one, and fill in the fields after the
-  user chose.
+- For an open request ("let's improve this"), look into it first, choose the goal and the done criteria, and fill in the fields.
+  Do not start by asking the user to pick from options.
 
 ## 2. Doing the job
 
@@ -48,7 +48,7 @@ A job is anything the user asks to have made, changed, run or researched. A ques
 - Show a plan and wait for approval when the job is hard to undo, the user has to choose a direction, or it needs several
   PRs ([git](git.md) section 1). The same agent then builds it.
 - A plan says, in short: changes per file, tests and how to run them, risks, and the check for each done criterion.
-- Skills for each kind of job: [skills](skills.md). Using subagents for research or parallel parts is the worker's choice.
+- Skills for each stage: [skills](skills.md). Using subagents for research or parallel parts is the worker's choice.
 - Change done criteria only after asking the user.
 - Keep what will be needed later with the job's file or where the user said, not only in a temporary folder. Say where.
 
@@ -74,7 +74,10 @@ A document and its implementation (design and code, guide and tool, rule and ski
 - **Before a change, find the other side.** For code, search the documents for its path and the names and values that change.
   For a document, open what it covers.
 - **Change both in the same job,** and in the same commit when there is one. This is part of the job, not an extra change.
-  Update only what the change made untrue, also a moved path. If no document describes the change, none is needed.
+  Update only what the change made untrue, also a moved path.
+- **Write something new only when the user has to know it to use the result:** a new feature, command or setting, or a changed
+  way of using it. Add it to the README or another existing document before making a new file. "The documents say how to use
+  it" is then a done criterion. A change that is only internal needs no document.
 - Ask the user first when the change makes an `agreed` document untrue, or when the part the job touches already disagreed
   before the job. Until the user decides, an `agreed` document is right.
 - If the other side cannot be changed now (another repository, someone else's text, ruled out for this job), tell the
@@ -82,7 +85,8 @@ A document and its implementation (design and code, guide and tool, rule and ski
 
 ## 3. Verifying and reviewing
 
-Two steps by different agents. Neither replaces the other, and an approved plan replaces neither.
+The worker that built the result goes on to verify it; only the review needs a new agent. Neither replaces the other, and an
+approved plan replaces neither.
 
 - **Verify:** the worker checks every done criterion and leaves evidence: [verification](verification.md), which also says
   when the review may be skipped.
@@ -107,21 +111,36 @@ Two steps by different agents. Neither replaces the other, and an approved plan 
 
 ## 5. Briefing
 
-When the user calls for it, from the log or the jobs' files, in this order: questions, stopped jobs, decisions the agent
-made, things for the user to check, finished jobs.
+When the user says "briefing", tell them what happened since the last one, from the log or the jobs' files, in this order:
+questions that need an answer, stopped jobs, decisions the agent made, things for the user to check, finished jobs. Leave out
+what is empty.
 
-## 6. Learning
+## 6. Learning, and what is put off
 
-When a mistake repeats, or the user says a similar thing twice, note it and raise it in the briefing. Decide with the user:
-a rule in a document, a skill, or a blocking hook. Hooks are only for what keeps being broken although it is written down.
-The rules of [guards](guards.md) are the exception: as its section 4 says, the tool blocks them from the start.
+Two files in this folder hold what is not decided yet, one JSON object per line. Write in English and tell the
+user about it in Korean.
+
+| File | What goes in | Fields |
+|---|---|---|
+| `lessons.jsonl` | A mistake that repeats, or a similar thing the user says twice | `since` (`YYYY-MM-DD`), `what`, `times` (a number), `proposal`: a rule in a document, a skill or a blocking hook |
+| [pending.jsonl](pending.jsonl) | A decision about this way of working that the user puts off, or an idea the user likes without ordering it | `since`, `what`, `options`, `recommended` (empty when there is none), `ask_again`: when to ask again |
+
+- Only the agent that talks to the user writes them. A worker puts what it noticed into its report.
+- When a lesson is there already, raise `times` instead of adding a line. Create the file when it does not exist.
+- Raise the lessons in the briefing and decide with the user. When the time in `ask_again` comes, ask again.
+- Once something is decided, change the document it belongs to and remove the line. When the user puts a lesson off, move it to
+  `pending.jsonl`.
+- Both files are public: no names of companies, projects, jobs, machines, services or tokens, and nothing that shows what a
+  company works on. When a lesson makes no sense without that, keep it in the job's file and tell the user. Do the same where
+  this repository is a company's copy, which is not edited ([compartments](compartments.md) section 1).
+- A new line stays uncommitted. Whoever hands over the next job that changes this repository adds
+  the new lines to the handover, and the job takes them along.
+- After every change, check the file: `jq empty <file>` prints nothing when it is right.
+- What is open in one document only stays in its "Open questions", and what is open in one job in the job's file.
+- Hooks are only for what keeps being broken although it is written down. The rules of [guards](guards.md) are the exception:
+  as its section 4 says, the tool blocks them from the start.
 
 ## Limits
 
 - This only instructs. It cannot stop an agent that skips a step.
 - Nothing wakes a session that stopped at a usage limit or an outage.
-
-## Open questions
-
-- Default limits on time and cost.
-- Whether weaker models should always show a plan first.

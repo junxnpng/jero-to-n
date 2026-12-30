@@ -15,7 +15,7 @@ environment: settings, permissions, hooks and skills. The order is in [model-onb
 
 ## Adding one
 
-This folder holds one file per subject. To add a document, copy [example.md](example.md) to `<name>.md`, and add it to the
+This folder holds one document per subject. To add a document, copy [example.md](example.md) to `<name>.md`, and add it to the
 tree and the list in the [main README](../README.md). Add a row to the table in [AGENTS.md](../AGENTS.md) only when agents
 need the document in daily work and no other document leads to it: that file is loaded in every session.
 
@@ -42,7 +42,7 @@ and no others.
 
 - Names of models, and the commands or settings of one tool. Links to sources in `verification-methods` are fine
 - How to install, test results, bugs and work notes
-- Dates and version numbers; git keeps them. Only the table in [pending](pending.md) has dates
+- Dates and version numbers; git keeps them. Only `lessons.jsonl` and [pending.jsonl](pending.jsonl) have dates
 - Lists that code reads; they become data files next to the code
 
 ## Words
@@ -59,7 +59,8 @@ One word for one thing, in every document.
 | evaluation test | A test of whether something works as expected in the real environment, and how well |
 | plan | What is written before building |
 | log | `~/chief/history/log.jsonl` |
-| document | A file in `docs/` |
+| lessons | `docs/lessons.jsonl` |
+| document | A `.md` file in `docs/` |
 | job's folder, job's file | `~/chief/jobs/<job>/` and the `job.md` in it |
 | working copy | The copy of a repository that a job changes |
 | source | In the log: which session and agent a line comes from |

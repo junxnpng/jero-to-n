@@ -22,8 +22,8 @@ documents you still need again.
 
 Always:
 
-- If another agent started you, its message is your job. Do not talk to the user, write the log or start a review;
-  send questions and reports to that agent. Everything else here still holds.
+- If another agent started you, its message is your job. Do not talk to the user or write the log; send questions and
+  reports to that agent. Only a worker starts reviews, and only for its own job. Everything else here still holds.
 - A project's own instructions come first for jobs in that project. They may add to [guards](docs/guards.md), but not lift
   anything in it.
 - One worker plans, builds and tests. Before delivery, a new agent without that context reviews the result on a higher model;

@@ -38,7 +38,8 @@ jero-to-n/
 │   ├── model-onboarding.md       from here to README.md: read when setting up
 │   ├── settings.md
 │   ├── skills.md
-│   ├── pending.md
+│   ├── lessons.jsonl             repeated mistakes and remarks, until decided; made with the first one
+│   ├── pending.jsonl             what is not decided yet, one JSON object per line
 │   ├── README.md
 │   └── example.md                copy it to start a new document
 ├── personal/                     reference: only for me, only now
@@ -96,7 +97,7 @@ tests and the runs of evaluation tests.
 | [model-onboarding](docs/model-onboarding.md) | The order of applying these documents to a new model or tool. Start here |
 | [settings](docs/settings.md) | The settings every tool should share |
 | [skills](docs/skills.md) | Which skill to use when, and what becomes a skill |
-| [pending](docs/pending.md) | What is not decided yet, and ideas for making this better |
+| [pending.jsonl](docs/pending.jsonl) | What is not decided yet, and ideas for making this better. Read it when changing these documents or setting up a tool. How to keep it: [workflow](docs/workflow.md) section 6 |
 | [docs/README](docs/README.md) | What the documents are for, and how to write one |
 
 ### For reference

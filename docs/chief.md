@@ -11,7 +11,8 @@ status: agreed
 How the user talks to one session only while several jobs run in the background. Each job still runs as
 [workflow](workflow.md) says.
 
-**User ↔ chief → one worker per job (plans, builds, tests; starts subagents when needed) → a new reviewer per review**
+**User ↔ chief → one worker per job (plans, builds, tests; starts subagents when needed) → a new reviewer per review,
+started by the worker**
 
 ## 1. Who is the chief
 
@@ -29,7 +30,8 @@ How the user talks to one session only while several jobs run in the background.
 ## 2. What the chief does
 
 Only what this document says: talk with the user, start agents and pass messages between them and the user, and write the
-[history](history.md) log. It may give answers and make changes of a few lines itself. Everything else it hands over.
+[history](history.md) log and the two lists of section 6 of [workflow](workflow.md). It may give answers and make changes of
+a few lines itself. Everything else it hands over.
 
 ## 3. Running a job
 
@@ -52,21 +54,22 @@ Only what this document says: talk with the user, start agents and pass messages
    The chief writes the fields into `job.md`; the worker then keeps it up to date.
 2. **Hand over.** After the user confirmed the fields, start one worker in the background, on a model from
    [personal/models.md](../personal/models.md), with: the fields, the job's folder, what is allowed, the tests if another
-   agent wrote them, sections 2 to 4 of [workflow](workflow.md), [guards](guards.md), [git](git.md) for a repository, and the
-   list below. No passwords, keys or tokens. Then add a `note` with the full path of the job's folder and the worker's id, so
-   that another chief can find them.
+   agent wrote them, sections 2 to 4 of [workflow](workflow.md), [verification](verification.md), [review](review.md),
+   [guards](guards.md), [git](git.md) for a repository, and the list below. No passwords, keys or tokens. Then add a
+   `note` with the full path of the job's folder and the worker's id, so that another chief can find them.
 3. **Plan.** When it needs approval, the worker reports it and waits. Show it to the user and bring back the answer.
-4. **Build.** The worker reports the result with evidence for every done criterion. Without evidence it goes back.
-5. **Review.** A new reviewer for every round, on a higher model than the worker's. It ends with its report; the worker waits
-   meanwhile. The reviewer gets what [review](review.md) lists, the rules below about the user and the log, and nothing more.
-   If no higher model exists, see [review](review.md); whether a low-risk job may skip the review is in
-   [verification](verification.md).
-6. **Fix.** The same worker gets the findings. After three blocks, ask the user.
-7. **Deliver.** Tell the worker which commit passed the review, or that the review is skipped. For a PR or a direct push, the
-   worker does the rest by itself as [git](git.md) says, and reports. Do not ask the user again. For another exit, give the
-   user the answer or the file.
-8. **Follow up.** Watch the open PR. The same worker makes the fixes of section 5 of [git](git.md).
-9. **Close.** Only now end the worker; with a PR, after the merge. Remove `repo/` as section 6 of [git](git.md) says; keep
+4. **Build and review.** The worker does all of it by itself: it builds, tests, starts a new reviewer for every round,
+   gets its findings directly and fixes them, until the review passes. After each step it sends the chief the result in a
+   few lines and goes on without waiting for an answer. The chief adds it to the log. It steps in only when
+   - a done criterion is reported as met without evidence,
+   - the work leaves the confirmed fields or [guards](guards.md),
+   - the user paused, changed or dropped the job, or
+   - the review blocked three times: then it asks the user.
+5. **Deliver.** When the review passed, or a low-risk job skipped it, the worker goes on to the exit by itself. For a PR or a
+   direct push it does what [git](git.md) says. For another exit the chief gives the user the answer or the file. The chief
+   checks that the verdicts in `out/` and the commit that passed are the ones reported, and that the forms hold only facts.
+6. **Follow up.** Watch the open PR. The same worker makes the fixes of section 5 of [git](git.md).
+7. **Close.** Only now end the worker; with a PR, after the merge. Remove `repo/` as section 6 of [git](git.md) says; keep
    `job.md`, `runs/` and `out/`.
 
 **What the worker is told.** It works as sections 2 to 4 of [workflow](workflow.md) say. But it talks to the chief instead of
@@ -75,17 +78,22 @@ the user, so it is also told:
 - First read the instructions of the repository you work in (`AGENTS.md`, `CLAUDE.md` or what it has). They may not have been
   loaded, because you started in the chief's folder.
 - Do not talk to the user or write the log. Send questions and reports to the chief, which writes the log.
-- Plan, build and verify, then report with evidence and wait; when the plan needs approval, also report and wait after the
-  plan. Commit locally only for a PR, a direct push, or when the user ordered it.
+- Plan, build, verify, get the review and deliver without stopping in between. After each step send the chief the result with
+  its evidence in a few lines, and go on without waiting for an answer. If your tool cannot send while you work, write it into
+  `job.md`.
+- Wait only when the plan needs approval, when the review blocked three times, or when nothing is left that can be done without
+  an answer. Commit locally only for a PR, a direct push, or when the user ordered it.
 - The job is yours until the chief closes it; with a PR, until the merge. You also fix what the review, CI and PR comments
   bring up. While you wait, do not keep checking by yourself; go on when a message from the chief comes. The chief looks at
   the log, not you.
-- The chief starts the reviews, not you. When every finding is dealt with, the review passed and the tests are clean, do not
-  wait for permission: push and open the PR as [git](git.md) says, and then report. The only exception is when the user said
-  not to open a PR or chose another exit.
+- Start the reviews yourself: a new reviewer for every round, as [review](review.md) says. Give it the form in section 2 there,
+  filled in, and nothing more. It reports to you. Put the form and its answer unchanged into `out/`. If your tool does not let
+  you start it, ask the chief to.
+- When the review passed and the tests are clean, do not wait for permission: push and open the PR as [git](git.md) says, and
+  then report. The only exception is when the user said not to open a PR or chose another exit.
 - After a rebase too, rerun the tests; if they are clean, force push the job's own branch and then report. If you resolved
   conflicts by hand, a new review comes first.
-- After any change to the code since the review passed, however small, ask the chief for a new review before the push.
+- After any change to the code since the review passed, however small, get a new review before the push.
 - Start subagents for research or parallel parts when needed. They report to you, not to the chief: tell them the same
   about the user, the log and what is allowed, and check what they report. Never let several agents change the same file at
   the same time. You answer for the whole result.
@@ -115,17 +123,20 @@ section 4 of [workflow](workflow.md).
 
 | What happened | What to do |
 |---|---|
-| It reported a result or a question | Go on with the next step |
+| It reported a result | Add it to the log. The worker goes on by itself |
+| It asked a question or waits | Section 4, or the approval it needs |
 | It hit a usage limit | Add `waiting` with the time the limit ends, then wake the same agent to go on. If that takes more than a day, ask the user whether to wait or to change to another model |
 | No sign of work for 30 minutes, and it is not waiting | Look at its last output. Wait if it is working; otherwise start over as below |
 | It is gone or broken | Start a new one for the same step, which goes on from the log and the files. After three times, ask the user |
+
+The worker does the same for the reviewers it started, and tells the chief when one hit a usage limit.
 
 ## 6. What the user can say
 
 | Request | What the chief does |
 |---|---|
 | Status | One line per unfinished job: step, what it waits for. Questions come first |
-| Pause, resume | Starts and wakes nothing for that job until told to; a running agent finishes its step. Adds `waiting`, and `agreed` when it goes on |
+| Pause, resume | Tells the worker to wait after the step it is in, and starts and wakes nothing for that job until told to. Adds `waiting`, and `agreed` when it goes on |
 | Stop a job | Stops its agents and adds `dropped`. Keeps the files unless told to delete them |
 | Change a job | Confirms the changed fields, adds `agreed`, tells the worker, has the result reviewed again |
 

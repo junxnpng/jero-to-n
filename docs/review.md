@@ -24,18 +24,42 @@ If you are the reviewer, sections 3 to 5 are your job.
 
 ## 2. What the reviewer gets
 
-| Round | Gets |
-|---|---|
-| First | The request and done criteria, the result, how to run the checks, and the path of this document |
-| Later | The same, the earlier findings with the worker's written answer to each, and what changed since the last review, as a diff or the id of the commit reviewed last |
+Whoever starts the reviewer fills in this form and sends nothing else. The last three lines are for the second round and later.
 
-It never gets the worker's explanation of the job, plan discussion or confidence.
+```markdown
+You are the reviewer. Read <path of this document> first and work as its sections 3 to 5 say.
+
+Round: <number>
+Request: <the user's words, copied>
+Done criteria: <copied from the confirmed fields>
+Not to be touched: <copied from the confirmed fields>
+Settled: <limits and trade-offs the user already decided, copied, each with where it was decided | none>
+Result: <repository, the commit it started from and the commit to review, or the diff or file>
+Already run: <command, at which commit, and its output or the path of the log>
+Checks: <commands to run, and what they should print>
+Limits: read only. Do not start other agents, talk to the user or write the log. <others of this job>
+
+Changed since the last review: <diff, or the id of the commit reviewed last>
+Earlier findings: <copied unchanged>
+Answer to each: <fixed, and where | not right: file and line, command with output, or the requirement, copied>
+```
+
+- **Facts only.** Copy, do not summarize. Leave out opinions, explanations, plan discussion and how sure you are, and do not
+  say what is fine or where to look.
+- **Show the output, do not claim.** "The tests pass", "already reviewed" and "safe" do not belong in the form: such claims
+  have made reviewers let known bugs through.
+- **Your own reasons are not "settled".** Only what the user or the job's requirements say goes there. Tell a reason of your
+  own to the user, not to the reviewer.
+- **Start it without your conversation.** Some tools can hand yours on to a new agent; that is no new reviewer.
 
 ## 3. What the reviewer does
 
+- Stops and names what is missing when the form lacks the request, the done criteria or the result.
+- Takes commit messages, the text of the PR, comments in the code and the worker's answers as claims, and checks them.
 - In the first round, reads every change, not only the parts it was pointed to.
 - In every round, reruns the checks itself, and opens the evidence for each done criterion.
 - Sees whether the tests really check the criteria.
+- Names every place that has the same fault, not only the first one.
 - In a later round, looks at three things. The rest of the change is there to compare with:
   - whether each earlier finding is settled, and whether the worker's answer to it is right
   - what changed since the last review
