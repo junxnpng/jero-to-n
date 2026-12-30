@@ -30,16 +30,20 @@ If you are the reviewer, sections 3 to 5 are your job.
 | Round | Gets |
 |---|---|
 | First | The request and done criteria, the result, how to run the checks, and the path of this document |
-| Later | The same, and the earlier findings with the worker's written answer to each |
+| Later | The same, the earlier findings with the worker's written answer to each, and what changed since the last review |
 
 It never gets the worker's explanation of the job, plan discussion or confidence.
 
 ## 3. What the reviewer does
 
-- Reads every change, not only the parts it was pointed to.
+- In the first round, reads every change, not only the parts it was pointed to.
 - Reruns the checks itself, and opens the evidence for each done criterion.
 - Sees whether the tests really check the criteria.
-- In a later round, also judges the worker's answers to the earlier findings.
+- In a later round, looks at three things. The rest of the change is there to compare with:
+  - whether each earlier finding is settled, and whether the worker's answer to it is right
+  - what changed since the last review
+  - what those changes affect, also in files nobody changed: code that calls it, a document with the same rule
+- Reads every change again when the fixes changed the approach or the structure.
 - Does not edit the result.
 
 ## 4. What can block
@@ -50,6 +54,10 @@ Only these four. Other opinions are notes.
 2. A new defect
 3. A change nobody asked for
 4. A check that cannot be trusted
+
+In a later round, a defect in a part that neither changed since the last review nor is affected by those changes blocks only
+when it is serious: a done criterion is not met, data can be lost, a secret can leak, two rules contradict each other, or
+the result does not do what was asked. Otherwise it is a note.
 
 Each finding has a location, and a way to reproduce it or evidence.
 
@@ -70,11 +78,19 @@ Notes:
 ## 6. After a block
 
 1. The worker checks whether each blocking finding is right. It fixes those that are, and answers the others with evidence.
-2. It writes down for each one how it was fixed, or why not.
+2. It writes down for each one how it was fixed, or why not, and which commit or state was reviewed, so that the next reviewer
+   can see what changed since.
 3. It reruns the affected checks.
 4. A new reviewer looks at the result again.
 
 After three blocks, stop and ask the user.
+
+## 7. Reviewing the whole repository
+
+This is separate from the review of a job. It looks at everything, not at one change.
+
+- It is done when the user orders it. When several large changes have piled up, the chief proposes it.
+- What it finds becomes new jobs. It does not block the jobs that are running.
 
 ## Limits
 
