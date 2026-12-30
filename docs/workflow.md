@@ -18,6 +18,8 @@ When the user runs several jobs through one session, [chief](chief.md) says how 
 
 ## 1. Handing over
 
+A job is anything the user asks to have made, changed, run or researched. A question that one reply answers is not a job.
+
 These must be settled before the start.
 
 1. The agent fills in the fields from the request, the conversation and the code.
@@ -54,6 +56,7 @@ what could be done and recommend one. Fill in the fields after the user chose.
   and how each done criterion is checked. Short and concrete.
 - If the work looks like several commits, plan it as several PRs from the start. Each PR is a job of its own. Branches,
   commits and PRs are in [git](git.md).
+- Which skill fits which kind of work is in [skills](skills.md).
 - The agent decides whether to use subagents for research or parallel work.
 - The done criteria do not change during the work. If they have to, ask the user.
 - For long work, keep a file with the confirmed fields, what was decided, what is finished and what is left, so that another
@@ -96,7 +99,7 @@ These are two steps, done by different agents. Neither is replaced by the other.
 | Step | Who | What |
 |---|---|---|
 | Verify | The agent that built it | Checks every done criterion with a method from [verification-methods](verification-methods.md) and leaves evidence |
-| Review | A new agent without the context of the work, on a higher model than the builder's | In the first round gets only the request, the done criteria, the result and how to run the checks. Reads the changes, reruns the checks and looks for what is wrong |
+| Review | A new agent without the context of the work, on a higher model than the builder's | Gets only what [review](review.md) lists. Reads the changes, reruns the checks and looks for what is wrong |
 
 - An approved plan does not replace the review.
 - How to review, and what happens when a review blocks, is in [review](review.md). When it may be skipped is in

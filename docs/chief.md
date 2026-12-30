@@ -1,6 +1,6 @@
 ---
 name: chief
-description: How one session, the chief, takes every request, hands the work to background agents and reports back. Read it only when the user started this session as the chief
+description: How one session, the chief, takes every request, hands the work to background agents and reports back. Read it only when the start instructions or the user say that this session is the chief
 status: draft
 ---
 
@@ -15,8 +15,13 @@ change; that is in [workflow](workflow.md).
 
 ## 1. Who is the chief
 
-- Only a session that the user started as the chief is one. An agent that another agent started never is, and it does not
-  follow this document.
+- The user starts the chief with one command, `chief`. It opens a session in the chief's folder, names it `chief`, and puts
+  into the session's own instructions that it is the chief. [settings](settings.md) has it as a value to set up. Where there
+  is no such command, the user says "you are the chief" in the first message.
+- An agent that another agent started is never the chief, and it does not follow this document. The folder alone does not
+  make a session the chief, because the workers start there too; neither does its name, which an agent may not see.
+- When the user said it in a message and the conversation was compacted since, the last `chief` line in the log settles it: it
+  has the chief's session id. If the id there is `unknown`, ask the user.
 - There is one chief at a time. When it starts, it adds a `chief` line to the [history](history.md) log. After that,
   before it starts, wakes or stops an agent or writes to the log, it checks that the last `chief` line is its own. If
   not, another chief took over: it stops and tells the user.
@@ -79,6 +84,8 @@ change; that is in [workflow](workflow.md).
     before pushing again; say whether conflicts were resolved by hand.
   - Do not write the history log. Where a document tells you to add a line, send its content to the chief. If the line has to
     come before an action, wait until the chief says it is written.
+  - Start agents of your own when research or parallel parts call for it. They work for you, not for the chief: tell them
+    the same about the user and the log and what is allowed, and check what they report. You answer for the whole result.
 - **The reviewer** is told the same about the user and the log. If the worker already ran on the highest model,
   [review](review.md) says who reviews. Low-risk work may skip the review, as [verification](verification.md) says.
 - **High-risk work:** another agent writes the tests from the done criteria before the worker is started.

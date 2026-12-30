@@ -1,6 +1,6 @@
 ---
 name: experiment
-description: How to run a test or an experiment on a machine, from the check before the start to what is kept after it. Read it before starting a run
+description: How to run a test or an experiment on a machine, from the check before the start to what is kept after it. Read it before every run of a test or an experiment
 status: draft
 ---
 
@@ -8,9 +8,18 @@ status: draft
 
 [한국어](experiment.ko.md)
 
-This decides how an agent uses a machine for a run that takes time or resources: a benchmark, a training run, a load test, a
-long test. The ordinary tests of a code change follow [verification](verification.md) alone. Which machines there are is in
+This decides how an agent uses a machine to run a test or an experiment. Which machines there are is in
 [personal/environment.md](../personal/environment.md).
+
+Everything below applies when at least one of these is true:
+
+- It measures something: a benchmark, a load test, a training run, a comparison of scores.
+- It is expected to take more than ten minutes, or that cannot be told.
+- It uses a GPU, or most of the machine's memory, disk or processor.
+- It runs on a shared machine, or on another machine than the one the agent works on.
+- It needs root access, or changes a system setting.
+
+When none is, it is an ordinary test, and [verification](verification.md) alone is enough.
 
 ## 1. Before the start
 
@@ -23,7 +32,7 @@ long test. The ordinary tests of a code change follow [verification](verificatio
   idle GPU usually means none is. A lock or a notice left on the machine counts even when everything is idle.
 - If the machine is shared through lock files, take the lock before any work there, also before a build. Create it in a way
   that fails when it already exists, and never overwrite one. If it is taken, wait or tell the user.
-- Run only one of the runs this document covers on a machine at a time, also when they come from different sessions.
+- Run only one of the runs these rules apply to on a machine at a time, also when they come from different sessions.
 - Run it once from start to end at a small size. Start the real run only when that worked.
 
 ## 2. While it runs

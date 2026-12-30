@@ -5,20 +5,21 @@
 도구가 읽는 것은 영어판 `AGENTS.md`이고, 이 파일은 사람이 읽는 번역이다.
 
 움직이기 전에 맞는 문서를 읽는다. 규칙은 그 문서들에 있고, 끝의 목록은 어떤 일에서나 지킬 것을 다시 적은 것이다.
+"첫"은 대화가 압축된 뒤의 처음도 뜻한다. 압축되면 앞에서 읽은 내용이 사라지므로 아직 필요한 문서를 다시 읽는다.
 
-| 때 | 읽을 것 |
+| 이것을 하기 전에 | 읽을 것 |
 |---|---|
-| 첫 명령이나 파일 수정 전 | [guards](docs/guards.ko.md) |
-| 사용자에게 첫 답을 하기 전 | [communication](docs/communication.ko.md) |
-| 일을 시작할 때 | [workflow](docs/workflow.ko.md) |
-| 완료 기준을 정할 때, 확인할 때, 끝났다고 말할 때 | [verification](docs/verification.ko.md) |
-| 리뷰를 맡길 때, 자신이 리뷰 에이전트일 때 | [review](docs/review.ko.md) |
-| 메시지를 받거나 한 단계가 끝났을 때 | [history](docs/history.ko.md) |
-| git: 변경, 커밋, 푸시, fork, PR | [git](docs/git.ko.md) |
-| 오래 걸리는 테스트나 실험 | [experiment](docs/experiment.ko.md) |
-| 스크립트를 쓰거나 돌릴 때 | [scripts](docs/scripts.ko.md) |
-| 사용자가 너를 chief로 시작했을 때 | [chief](docs/chief.ko.md) |
-| 환경을 꾸릴 때, 이 문서들을 고칠 때, 그 밖의 모든 것 | [README](README.ko.md) |
+| 첫 명령을 실행하거나 파일을 고치기 | [guards](docs/guards.ko.md) |
+| 사용자에게 첫 메시지를 쓰기 | [communication](docs/communication.ko.md) |
+| 사용자가 시킨 것을 만들거나, 고치거나, 돌리거나, 조사하기 | [workflow](docs/workflow.ko.md) |
+| 완료 기준을 정하기, 확인할 방법을 고르기, 된다거나 끝났다고 말하기 | [verification](docs/verification.ko.md) |
+| 리뷰 에이전트를 띄우기, 리뷰 에이전트로서 리뷰하기 | [review](docs/review.ko.md) |
+| 사용자의 메시지를 처리하기 시작하기, 답을 마치기, 다음 단계로 넘어가기 | [history](docs/history.ko.md) |
+| 커밋, 푸시, fork, PR 열기, 그 밖에 git 저장소를 바꾸기 | [git](docs/git.ko.md) |
+| 테스트, 벤치마크, 실험을 돌리기 | [experiment](docs/experiment.ko.md) |
+| 스크립트를 쓰거나 돌리기 | [scripts](docs/scripts.ko.md) |
+| 시작 지시나 사용자가 네가 chief라고 했으면, 무엇이든 하기 | [chief](docs/chief.ko.md) |
+| 도구를 설정하기, 이 문서들을 고치기, 여기 없는 일을 하기 | [README](README.ko.md) |
 
 언제나:
 

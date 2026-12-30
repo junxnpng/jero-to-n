@@ -3,20 +3,22 @@
 [한국어](AGENTS.ko.md)
 
 Read the document that fits before you act. The rules are in them; the list at the end repeats what holds in every job.
+"First" also means the first time after the conversation was compacted: what you read before that is gone, so read the
+documents you still need again.
 
-| When | Read |
+| Before you | Read |
 |---|---|
-| Before the first command or file change | [guards](docs/guards.md) |
-| Before the first answer to the user | [communication](docs/communication.md) |
-| Starting a job | [workflow](docs/workflow.md) |
-| Setting done criteria, checking, saying it is done | [verification](docs/verification.md) |
-| Asking for a review, or being the reviewer | [review](docs/review.md) |
-| A message arrives or a step ends | [history](docs/history.md) |
-| Git: a change, commit, push, fork or PR | [git](docs/git.md) |
-| A long test or an experiment | [experiment](docs/experiment.md) |
-| Writing or running a script | [scripts](docs/scripts.md) |
-| The user started you as the chief | [chief](docs/chief.md) |
-| Setting up, changing these documents, anything else | [README](README.md) |
+| run your first command or change a file | [guards](docs/guards.md) |
+| write your first message to the user | [communication](docs/communication.md) |
+| make, change, run or research something the user asked for | [workflow](docs/workflow.md) |
+| set done criteria, choose how to check, or say that something works or is done | [verification](docs/verification.md) |
+| start a reviewer, or review as one | [review](docs/review.md) |
+| start on a user's message, end a reply, or go on to the next step | [history](docs/history.md) |
+| commit, push, fork, open a PR, or change a git repository in any other way | [git](docs/git.md) |
+| run any test, benchmark or experiment | [experiment](docs/experiment.md) |
+| write or run a script | [scripts](docs/scripts.md) |
+| do anything, when your start instructions or the user say that you are the chief | [chief](docs/chief.md) |
+| set up a tool, change these documents, or do something not listed here | [README](README.md) |
 
 Always:
 

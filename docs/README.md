@@ -15,9 +15,9 @@ settings, permissions, hooks and skills. The order is in [new-model](new-model.m
 
 ## Adding one
 
-This folder holds one file per subject. To add a spec, copy [example.md](example.md) to
-`<name>.md`, add it to the list in the [main README](../README.md). Only when agents need it in daily work and no other spec leads to it,
-add a row that says when to read it to the table in [AGENTS.md](../AGENTS.md): that file is loaded in every session.
+This folder holds one file per subject. To add a spec, copy [example.md](example.md) to `<name>.md`, and add it to the list
+in the [main README](../README.md). Add a row to the table in [AGENTS.md](../AGENTS.md) only when agents need the spec in
+daily work and no other spec leads to it: that file is loaded in every session.
 
 ## Frontmatter
 
