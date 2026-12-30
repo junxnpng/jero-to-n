@@ -1,9 +1,10 @@
 ---
 name: secrets
 description: How to use a password, key or token without seeing its value. Read it before running a command that needs one, such as a login or a call to a service
-status: draft
+status: agreed
 covers:
   - scripts/with-secret.sh
+  - docs/tokens-example.env
 ---
 
 # Passwords, keys and tokens
@@ -24,8 +25,12 @@ forbidden; this says how the work still gets done.
    needed and what for. The user puts the value into the file as a line `export NAME='value'`; never ask for it in the
    conversation. Then the agent that talks to the user adds the line to the table.
 
-`scripts/` is next to the [AGENTS.md](../AGENTS.md) that was loaded. From another folder, use its full path. The file with the
-values is the user's; do not open it. `scripts/with-secret.sh --help` says where it is.
+`scripts/` is next to the [AGENTS.md](../AGENTS.md) that was loaded. From another folder, use its full path.
+
+The values are in `~/.config/my-secrets/tokens.env`, the same path on every machine. The file is the user's: only they can
+read it (`chmod 600`), and you do not open it. It never goes into `~/chief`, which agents search and which may be backed up,
+nor into a repository. On a new machine the user makes it from [tokens-example.env](tokens-example.env), which has the names
+without values.
 
 ## 2. The table of names
 
@@ -41,6 +46,35 @@ values is the user's; do not open it. `scripts/with-secret.sh --help` says where
 - Use only names that are in the table, only for the task in that line, and send them only to the service they belong to.
 - A line is no permission. Whatever others will see, costs money or changes another machine still needs what
   [guards](guards.md) section 2 says.
+
+### Names that can be in it
+
+The common ones, the same as in [tokens-example.env](tokens-example.env); change both together. Which names really exist is
+written only in `~/chief/secrets.md`.
+
+| For | Names | How to pass it |
+|---|---|---|
+| Hugging Face | `HF_TOKEN` | The program reads it |
+| GitHub | `GH_TOKEN` | `gh` reads it. Not needed when it is logged in |
+| Model APIs | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` | The official libraries read it |
+| Experiment tracking | `WANDB_API_KEY` | The program reads it |
+| Cloud | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | The program reads it |
+| Database | `PGPASSWORD` | `psql` reads it |
+| Publishing packages | `TWINE_USERNAME`, `TWINE_PASSWORD` | `twine` reads it |
+| Image registry | `REGISTRY_URL`, `REGISTRY_USERNAME`, `REGISTRY_TOKEN` | The token by standard input: `docker login --password-stdin` |
+| Issue tracker | `JIRA_URL`, `JIRA_USERNAME`, `JIRA_API_TOKEN` | Standard input: `curl --config -` |
+| Notifications | `SLACK_WEBHOOK_URL` | Standard input: `curl --config -`. The address itself is the secret |
+| Server management (IPMI) | `IPMI_HOST`, `IPMI_USERNAME`, `IPMI_PASSWORD` | `ipmitool -E` reads the password |
+
+- When a program reads a name by itself, use exactly that name. Otherwise build it as `<SERVICE>_<KIND>`. The kind is one of
+  `URL`, `HOST`, `USERNAME`, `PASSWORD`, `TOKEN`, `API_KEY`, `API_TOKEN` and `WEBHOOK_URL`.
+- `URL`, `HOST` and `USERNAME` are no secrets. They are in the file so that everything for one service is together, and they may
+  be arguments: `docker login "$REGISTRY_URL" -u "$REGISTRY_USERNAME" --password-stdin`. The rest of section 4 holds for them
+  too.
+- With several for one service, put what tells them apart in the middle: `IPMI_LAB1_PASSWORD`. When the program reads only a
+  fixed name, hand it over inside the command:
+  `with-secret.sh IPMI_LAB1_PASSWORD -- bash -c 'IPMI_PASSWORD="$IPMI_LAB1_PASSWORD" ipmitool -E …'`.
+- Never in it: private SSH keys, login sessions of a browser or an app, recovery codes. They can do too much and do not expire.
 
 ## 3. How to pass it
 
@@ -58,7 +92,7 @@ there.
 
 ## 4. Never
 
-- Pass a value as an argument, such as `-p "$PASSWORD"` or `-H "... $API_TOKEN"`.
+- Pass a secret as an argument, such as `-p "$PASSWORD"` or `-H "... $API_TOKEN"`.
 - Make it visible: `echo`, listing the variables, `set -x`, `curl -v`, printing a part of it, or encoding it first.
 - Write it anywhere: files, commits, the log, `run.md`, `env.txt`, instructions to another agent. Write the name only.
 

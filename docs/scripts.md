@@ -1,6 +1,6 @@
 ---
 name: scripts
-description: How to write, test and first run a script that changes existing files, settings or remote state, and how to run any script. Read it before writing or running one
+description: How to write, test and first run a script that changes existing files, settings or remote state, how to run any script, and how to give the user a command. Read it before writing, running or giving one
 status: draft
 ---
 
@@ -12,7 +12,7 @@ How to see a script's mistake before it happens, and undo it after. What needs p
 
 All of this holds for a script that deletes, overwrites or moves what was there before the run, changes settings or links, or
 changes state on another machine or service. For any other, and for one that changes only committed files in the job's own
-working copy, only section 4 holds.
+working copy, only section 4 holds. For one that is given to the user, section 5 always holds too.
 
 ## 1. Before writing
 
@@ -55,6 +55,17 @@ working copy, only section 4 holds.
 - A script that is hard to undo is high risk ([verification](verification.md) section 4). Its [review](review.md) comes before
   the first real run.
 - Keep the command, the target, the result and the place of the log.
+
+## 5. Commands for the user
+
+- Run a command yourself when you can and [guards](guards.md) does not stop you. Do not hand it to the user.
+- Every command the user has to run becomes a script file, also a short one. Commands that follow each other go into one file.
+- Test it yourself before giving it. Run the static check, and when sections 1 to 3 hold for the script, finish step 4 of
+  section 3. Only the run on the real target is left to the user. If something could not be tested, say what and why.
+- The file goes into the job's folder, or into the temporary folder when there is none. It is not committed to a repository.
+- The reply says in a sentence or two what it does and what it changes, and gives one line to run, with the full path:
+  `bash ~/chief/jobs/<job>/setup.sh`
+- Values the user may change are arguments. A secret is used by its name only, as [secrets](secrets.md) says.
 
 ## Limits
 

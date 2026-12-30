@@ -32,6 +32,7 @@ jero-to-n/
 │   ├── compartments.md
 │   ├── experiment.md
 │   ├── secrets.md
+│   ├── tokens-example.env        names of secrets without values, to copy on a new machine
 │   ├── scripts.md
 │   ├── chief.md
 │   ├── model-onboarding.md       from here to README.md: read when setting up
@@ -85,7 +86,7 @@ tests and the runs of evaluation tests.
 | [compartments](docs/compartments.md) | How company and personal things are kept apart, and where each may be pushed |
 | [experiment](docs/experiment.md) | How to run verification tests and evaluation tests, and what to keep |
 | [secrets](docs/secrets.md) | How to use a password, key or token without seeing its value |
-| [scripts](docs/scripts.md) | How to write, test and first run a script that changes something |
+| [scripts](docs/scripts.md) | How to write, test and first run a script that changes something, and how to give the user a command |
 | [chief](docs/chief.md) | How one session hands out several jobs and reports |
 
 ### Read when setting up

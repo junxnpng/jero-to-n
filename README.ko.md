@@ -32,6 +32,7 @@ jero-to-n/
 │   ├── compartments.md
 │   ├── experiment.md
 │   ├── secrets.md
+│   ├── tokens-example.env        비밀 정보의 이름만 있는 견본. 새 기계에서 복사한다
 │   ├── scripts.md
 │   ├── chief.md
 │   ├── model-onboarding.md       여기부터 README.md까지: 환경을 꾸릴 때 읽는다
@@ -84,7 +85,7 @@ jero-to-n/
 | [compartments](docs/compartments.ko.md) | 회사 것과 개인 것의 분리, 각각 푸시해도 되는 곳 |
 | [experiment](docs/experiment.ko.md) | 검증용 테스트와 평가용 테스트를 돌리는 방법과 남길 것 |
 | [secrets](docs/secrets.ko.md) | 비밀번호, 키, 토큰을 값을 보지 않고 쓰는 방법 |
-| [scripts](docs/scripts.ko.md) | 무언가를 바꾸는 스크립트를 쓰고, 시험하고, 처음 돌리는 방법 |
+| [scripts](docs/scripts.ko.md) | 무언가를 바꾸는 스크립트를 쓰고, 시험하고, 처음 돌리는 방법과 사용자에게 명령을 주는 방법 |
 | [chief](docs/chief.ko.md) | 세션 하나가 여러 작업을 맡기고 보고하는 방식 |
 
 ### 환경을 꾸릴 때 읽는 것

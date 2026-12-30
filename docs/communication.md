@@ -23,7 +23,8 @@ What a verification report contains is in [verification](verification.md).
 - The answer or the result comes first, then what the user has to do, then the details.
 - Use a table to compare several things by the same points.
 - Give file paths as a list, not in a table: such a table breaks when pasted into a note.
-- Put a long command the user has to run into a script file, and give the short line that starts it.
+- Put every command the user has to run into a script file, also a short one, and give the line that starts it. See section 5
+  of [scripts](scripts.md).
 
 ## 3. What is certain and what is not
 

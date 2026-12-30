@@ -1,7 +1,7 @@
 ---
 name: settings
 description: The settings that should be the same in every coding tool, whatever the vendor. Read it when setting up a tool or a machine
-status: draft
+status: agreed
 covers:
   - scripts/install-chief.sh
 ---

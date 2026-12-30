@@ -50,7 +50,7 @@ It never gets the worker's explanation of the job, plan discussion or confidence
 ## 4. What can block
 
 Every finding about what the job made, changed or broke gets one of four levels, the same in every round. A problem that was
-there before the job goes into the notes, and the worker reports it as a possible new job.
+there before the job goes into the notes without a level, and the worker reports it as a possible new job.
 
 The four meanings come from [Google's review prompt][google]. What blocks, and the rules below the table, are this
 repository's own.
@@ -63,8 +63,8 @@ repository's own.
 | 🟢 Low | Typos, wording, formatting, taste | No, a note |
 
 - At least 🟠: an unmet done criterion, a change nobody asked for, a check that cannot be trusted, two rules that contradict
-  each other. The one exception is in section 1 of [verification](verification.md): the other side could not be changed in
-  this job.
+  each other. The one exception: a document and what it describes disagree, and the other side could not be changed in this
+  job (section 1 of [verification](verification.md)). That is a note.
 - Google gives a finding in a document or a test 🟡 at most. Here both are judged like code, by the harm they do.
 - Each finding has a location, and a way to reproduce it or evidence.
 
@@ -80,6 +80,7 @@ Blocking: ("none" when it passes)
 
 Notes:
 - <🟡 or 🟢> <what does not block>
+- Before the job: <a problem that was already there>
 ```
 
 ## 6. After a block

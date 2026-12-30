@@ -1,9 +1,10 @@
 ---
 name: secrets
 description: 비밀번호, 키, 토큰을 값을 보지 않고 쓰는 방법. 로그인이나 서비스 호출처럼 그것이 필요한 명령을 실행하기 전에 읽는다
-status: draft
+status: agreed
 covers:
   - scripts/with-secret.sh
+  - docs/tokens-example.env
 ---
 
 # 비밀번호, 키, 토큰
@@ -24,8 +25,11 @@ covers:
    값은 사용자가 파일에 `export 이름='값'` 한 줄로 직접 넣는다. 대화에 적어 달라고 하지 않는다. 그다음 사용자와
    대화하는 에이전트가 표에 줄을 더한다.
 
-`scripts/`는 세션이 읽은 [AGENTS.md](../AGENTS.ko.md) 옆에 있다. 다른 폴더에서는 전체 경로로 쓴다. 값이 든 파일은 사용자의
-것이므로 열지 않는다. 어디에 있는지는 `scripts/with-secret.sh --help`에 나온다.
+`scripts/`는 세션이 읽은 [AGENTS.md](../AGENTS.ko.md) 옆에 있다. 다른 폴더에서는 전체 경로로 쓴다.
+
+값은 `~/.config/my-secrets/tokens.env`에 있고, 어느 기계에서나 같은 경로다. 이 파일은 사용자의 것이라 사용자만 읽을 수
+있게 하고(`chmod 600`), 에이전트는 열지 않는다. 에이전트가 검색하고 백업될 수도 있는 `~/chief`나 저장소에는 두지 않는다. 새
+기계에서는 사용자가 이름만 있고 값은 없는 [tokens-example.env](tokens-example.env)를 복사해 만든다.
 
 ## 2. 이름 표
 
@@ -41,6 +45,33 @@ covers:
 - 표에 있는 이름만, 그 줄의 일에만 쓰고, 그 이름이 속한 서비스에만 보낸다.
 - 표에 있다고 허락한 것은 아니다. 남에게 보이거나, 돈이 들거나, 다른 기계를 바꾸는 일은 그대로 [guards](guards.ko.md) 2절을
   따른다.
+
+### 들어갈 수 있는 이름
+
+자주 쓰는 것이고, [tokens-example.env](tokens-example.env)와 같다. 고칠 때는 둘을 함께 고친다. 실제로 갖고 있는 이름은
+`~/chief/secrets.md`에만 적는다.
+
+| 어디에 | 이름 | 넘기는 방법 |
+|---|---|---|
+| Hugging Face | `HF_TOKEN` | 프로그램이 읽는다 |
+| GitHub | `GH_TOKEN` | `gh`가 읽는다. 로그인해 두었으면 필요 없다 |
+| 모델 API | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` | 공식 라이브러리가 읽는다 |
+| 실험 기록 | `WANDB_API_KEY` | 프로그램이 읽는다 |
+| 클라우드 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | 프로그램이 읽는다 |
+| 데이터베이스 | `PGPASSWORD` | `psql`이 읽는다 |
+| 패키지 올리기 | `TWINE_USERNAME`, `TWINE_PASSWORD` | `twine`이 읽는다 |
+| 이미지 저장소 | `REGISTRY_URL`, `REGISTRY_USERNAME`, `REGISTRY_TOKEN` | 토큰은 표준 입력: `docker login --password-stdin` |
+| 이슈 관리 | `JIRA_URL`, `JIRA_USERNAME`, `JIRA_API_TOKEN` | 표준 입력: `curl --config -` |
+| 알림 | `SLACK_WEBHOOK_URL` | 표준 입력: `curl --config -`. 주소 자체가 비밀이다 |
+| 서버 관리(IPMI) | `IPMI_HOST`, `IPMI_USERNAME`, `IPMI_PASSWORD` | 비밀번호는 `ipmitool -E`가 읽는다 |
+
+- 프로그램이 스스로 읽는 이름이 있으면 그 이름을 그대로 쓴다. 없으면 `<서비스>_<종류>`로 짓는다. 종류는 `URL`, `HOST`,
+  `USERNAME`, `PASSWORD`, `TOKEN`, `API_KEY`, `API_TOKEN`, `WEBHOOK_URL` 중 하나다.
+- `URL`, `HOST`, `USERNAME`은 비밀이 아니다. 한 서비스에 쓰는 것을 모아 두려고 같은 파일에 넣은 것이라 인자로 넘겨도 된다:
+  `docker login "$REGISTRY_URL" -u "$REGISTRY_USERNAME" --password-stdin`. 4절의 나머지는 이것에도 지킨다.
+- 같은 서비스에 여러 개면 가운데에 구분을 넣는다: `IPMI_LAB1_PASSWORD`. 프로그램이 정해진 이름만 읽으면 명령 안에서 넘겨 준다:
+  `with-secret.sh IPMI_LAB1_PASSWORD -- bash -c 'IPMI_PASSWORD="$IPMI_LAB1_PASSWORD" ipmitool -E …'`.
+- 넣지 않는 것: SSH 개인 키, 브라우저나 앱의 로그인 세션, 복구 코드. 할 수 있는 일이 너무 많고 기한도 없다.
 
 ## 3. 넘기는 방법
 
@@ -58,7 +89,7 @@ covers:
 
 ## 4. 하지 않는 것
 
-- 값을 인자로 넘긴다: `-p "$PASSWORD"`, `-H "... $API_TOKEN"`.
+- 비밀 정보를 인자로 넘긴다: `-p "$PASSWORD"`, `-H "... $API_TOKEN"`.
 - 보이게 만든다: `echo`, 변수 목록 출력, `set -x`, `curl -v`, 일부만 출력하기, 인코딩해서 출력하기.
 - 어디든 적는다: 파일, 커밋, 기록, `run.md`, `env.txt`, 다른 에이전트에게 주는 지시. 이름만 적는다.
 
