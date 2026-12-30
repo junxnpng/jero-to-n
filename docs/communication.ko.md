@@ -1,7 +1,7 @@
 ---
 name: communication
 description: 사용자에게 답, 보고, 질문을 쓰는 방법. 세션의 첫 답을 하기 전과 사용자가 읽을 문서를 쓰기 전에 읽는다
-status: draft
+status: agreed
 ---
 
 # 사용자에게 말하기

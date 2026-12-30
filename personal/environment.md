@@ -1,6 +1,7 @@
 # 환경
 
-비밀번호, 키, 토큰은 적지 않는다. 실험을 돌리는 규칙은 [docs/experiment](../docs/experiment.ko.md)에 있다.
+내 컴퓨터의 사양을 참고로 적는다. 실험에 쓰는 기계는 여기가 아니라 `~/chief/machines/`에 적는다([docs/experiment](../docs/experiment.ko.md)
+1절).
 
 ## Mac mini
 
@@ -33,8 +34,3 @@
 | 메모리 여유 | 93% | 2026-12-26 |
 | 다운로드 / 업로드 | 484 / 335 Mbps (`networkQuality`, 동시 측정) | 2026-12-25 |
 | 지연 | 평소 5 ms, 부하 시 36 ms | 2026-12-25 |
-
-## 채울 것
-
-- 실험에 쓰는 다른 기계와 GPU
-- 주로 하는 실험과 돌리는 법

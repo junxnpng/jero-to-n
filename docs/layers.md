@@ -39,7 +39,7 @@ Look at the address of the remote, not at the name of the repository or the remo
 
 | Address | Push |
 |---|---|
-| The company's original repository | Never. An exception needs the user's order for that push |
+| The company's original repository | Never. An exception needs the user's order for that push. A PR from the user's fork is no push and is allowed |
 | The user's own fork inside the company | Allowed for the job's own branch, as [git](git.md) says |
 | Any repository outside the company, also the user's own | Not from a company machine: no push, fork or PR. Keep the commits local and tell the user |
 

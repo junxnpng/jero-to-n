@@ -39,9 +39,11 @@ Only what this document says: talk with the user, start agents and pass messages
    ```text
    ~/chief/
    ├── history/log.md   the log
+   ├── machines/        one file per machine (experiment, section 1)
    └── jobs/<job>/
        ├── job.md       the job's file: confirmed fields, decisions, finished, left
        ├── repo/        the job's own working copy, when it needs one
+       ├── runs/        only for experiments (experiment, section 1)
        └── out/         review results and raw output
    ```
 
@@ -63,7 +65,7 @@ Only what this document says: talk with the user, start agents and pass messages
    user the answer or the file.
 8. **Follow up.** Watch the open PR. The same worker makes the fixes of section 5 of [git](git.md).
 9. **Close.** Only now end the worker; with a PR, after the merge. Remove `repo/` as section 6 of [git](git.md) says; keep
-   `job.md` and `out/`.
+   `job.md`, `runs/` and `out/`.
 
 **What the worker is told.** It works as sections 2 to 4 of [workflow](workflow.md) say. But it talks to the chief instead of
 the user, so it is also told:
@@ -92,8 +94,8 @@ the user, so it is also told:
   count. The others wait in order, with a `waiting` line that says there is no free place.
 - A job has one worker. Its reviewers are new for every review, but only one runs at any moment. Before starting a
   replacement, end the agent it replaces.
-- When the risk field says high ([verification](verification.md) section 4), another agent writes the tests before the worker
-  is started.
+- When the risk field says high ([verification](verification.md) section 4), another agent writes the tests first. End that
+  agent, then start the worker.
 - If the tool cannot run agents in the background, do one job after another.
 
 ## 4. Questions from a worker

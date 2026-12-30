@@ -30,7 +30,7 @@ start.
 
 | Subject | Needs permission |
 |---|---|
-| Machine | `sudo` (once per machine, see below), installing or removing programs, changing system settings or a tool's global settings |
+| Machine | `sudo` (not for tests and experiments, see below), installing or removing programs, changing system settings or a tool's global settings |
 | Safety | Changing a tool's permissions, sandbox, hooks or checks: only the exact change ordered |
 | Other machines | Connecting to one. Say which |
 | Git | Pushing to a base branch |
@@ -47,16 +47,19 @@ start.
   [git](git.md). Not when the user said not to open a PR or chose another exit.
 - Company material stays out of personal repositories: [layers](layers.md).
 
-**`sudo` is asked once per machine, not once per job.**
+**For tests and experiments, use `sudo` without asking.** The only exceptions are jobs and machines where the user said no.
+For any other job, ask once per machine.
 
-- Look for the machine's `sudo` line in `personal/allowed.local.md`. `personal/` is next to the [AGENTS.md](../AGENTS.md) that
-  was loaded; if that file is a link, or another file pointed to it, follow that first. If the line is there, use `sudo` for
-  what the job needs.
-- If not, ask the user at the start, naming the machine. After a yes, the agent that talks to the user adds
-  `<YYYY-MM-DD> | <machine> | sudo | <source, as in the log>`, creating the file if it is missing, and removes the line
-  when the user takes it back. Only the user's own answer counts. Never commit the file: machine names can be private.
-- It covers installing programs and changing system settings the job needs, such as a kernel parameter or CPU mode. First
-  write the old value into the log as a `note`, or into the job's file, and put it back as soon as the run is over.
+- Look for the machine's line in `personal/allowed.local.md`. `personal/` is next to the [AGENTS.md](../AGENTS.md) that was
+  loaded; if that file is a link, or another file pointed to it, follow that first. With a `sudo` line, use it in any job, for
+  what the job needs. With a `no sudo` line, do not use it for tests and experiments either.
+- Without a line, ask the user at the start of a job that is no test or experiment, naming the machine. The agent that talks
+  to the user adds the answer as `<YYYY-MM-DD> | <machine> | sudo or no sudo | <source, as in the log>`, creating the file if
+  it is missing, and removes the line when the user takes it back. Only the user's own answer counts. Never commit the file:
+  machine names can be private.
+- Where `sudo` is allowed, that covers installing programs and changing system settings the job needs, such as a kernel
+  parameter or CPU mode. First write the old value into the log as a `note`, or into the job's file, and put it back as soon
+  as the run is over.
 - Ask every time for removing programs, installing or replacing drivers or the kernel, and changing user accounts or the
   network. Section 1 still holds.
 - Report what was changed and how to undo it. If it wants a password, the user types it.

@@ -57,6 +57,7 @@ One word for one thing, in every document.
 | subagent | An agent that a worker starts for a part of its job |
 | plan | What is written before building |
 | log | `~/chief/history/log.md` |
+| document | A file in `docs/` |
 | job's folder, job's file | `~/chief/jobs/<job>/` and the `job.md` in it |
 | working copy | The copy of a repository that a job changes |
 | source | In the log: which session and agent a line comes from |

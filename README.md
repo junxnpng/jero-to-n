@@ -38,25 +38,28 @@ jero-to-n/
 │   ├── skills.md
 │   ├── README.md
 │   └── example.md                copy it to start a new document
-├── personal/                     only for me, only now
+├── personal/                     reference: only for me, only now
 │   ├── models.md
 │   ├── environment.md
 │   ├── people.md
 │   └── allowed.local.md          what I allowed on which machine; not committed
-└── scripts/                      sets up what docs/ asks for
+└── scripts/                      for what docs/ asks for
     ├── install-chief.sh
-    └── test-install-chief.sh
+    ├── test-install-chief.sh
+    ├── collect-env.sh
+    └── test-collect-env.sh
 ```
 
 The Korean versions (`<name>.ko.md`) are left out here. The log of requests, decisions and results, and the folders of the
-chief's jobs, are outside this repository, in `~/chief` on each machine.
+chief's jobs, are outside this repository, in `~/chief` on each machine. So is what concerns the machines and runs of
+experiments.
 
 | Path | Role | When it changes |
 |---|---|---|
 | [AGENTS.md](AGENTS.md) | The entry point for daily work. Loaded in every session: what always holds, and which document to read when | When a rule or a document is added or dropped |
 | [docs/](docs/README.md) | The original of how I work, for any model or tool. Settings, hooks and skills are made from it | When my way of working changes |
-| [personal/](personal/) | What is true only for me and only now: machines, models, people and blogs I follow. Korean only | When a machine or a model changes |
-| [scripts/](scripts/) | Scripts that set up what `docs/` asks for, each for one tool. `install-chief.sh` adds the `chief` command for Claude Code to `~/.zshrc` or `~/.bashrc` | When a tool changes |
+| [personal/](personal/) | For reference, not rules. What is true only for me and only now: models, my computer, people and blogs I follow. Korean only | When a machine or a model changes |
+| [scripts/](scripts/) | Scripts for what `docs/` asks for. `install-chief.sh` adds the `chief` command for Claude Code to `~/.zshrc` or `~/.bashrc`. `collect-env.sh` prints the hardware, software and settings of a machine for an experiment | When a tool changes |
 
 `<name>.ko.md` is the Korean version of `<name>.md`, for me to read. Agents read the English one.
 
@@ -88,12 +91,12 @@ chief's jobs, are outside this repository, in `~/chief` on each machine.
 | [skills](docs/skills.md) | Which skill to use when, and what becomes a skill |
 | [docs/README](docs/README.md) | What the documents are for, and how to write one |
 
-### Personal
+### For reference
 
 | File | Content |
 |---|---|
 | [models](personal/models.md) | Which model builds and which one reviews |
-| [environment](personal/environment.md) | My machines and experiments |
+| [environment](personal/environment.md) | What my computer is |
 | [people](personal/people.md) | The people and blogs I follow |
 
 The `status` at the top of a document in `docs/` says whether I have settled it (`agreed`) or it is still a draft (`draft`).

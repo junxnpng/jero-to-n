@@ -38,7 +38,7 @@ conversation.
 ## 3. When to add a line
 
 - **Every message of the user:** one line, also for a request for a link or a document. `asked` and `agreed` go in before the
-  work starts, all others just before the reply ends.
+  job starts, all others just before the reply ends.
 - **Every step that ends** while the agent works on its own, before the next one starts.
 - An exchange that is also a step gets one line, with the step's name. When no step clearly fits, use `note`.
 - Stay close to the user's words. Do not add a reason they did not give.
@@ -51,7 +51,7 @@ conversation.
 | `reviewed` | One review is finished | The round, passed or blocked, number and gist of the findings |
 | `fixed` | Review findings, a CI failure or PR comments are handled | What was fixed, what was not and why |
 | `pr-open` | The PR is open | The link |
-| `waiting` | The work stopped, or waits for the user. While fields are being filled in, use `note` instead | What it waits for |
+| `waiting` | The job stopped, or waits for the user. While fields are being filled in, use `note` instead | What it waits for |
 | `chief` | A new chief started. Job `-` | That it started, and how many unfinished jobs it took over |
 | `note` | Anything else: a question, an opinion, a decision along the way, a document asked for | What the user said, with their reason → what the agent did |
 | `done` | The whole job is finished: the PR was merged, or, without a PR, the answer, file or direct push was delivered | The result in one sentence, and that a PR was left out if on purpose. A request finished in the same reply needs no `asked`: request → result, after the lines of its steps |

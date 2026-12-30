@@ -1,7 +1,7 @@
 ---
 name: communication
 description: How to write answers, reports and questions to the user. Read it before the first answer of a session and before writing a document the user reads
-status: draft
+status: agreed
 ---
 
 # Talking to the user

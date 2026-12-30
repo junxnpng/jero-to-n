@@ -38,25 +38,27 @@ jero-to-n/
 │   ├── skills.md
 │   ├── README.md
 │   └── example.md                새 문서를 쓸 때 복사하는 견본
-├── personal/                     나에게만, 지금만 맞는 것
+├── personal/                     참고하는 내용. 나에게만, 지금만 맞는 것
 │   ├── models.md
 │   ├── environment.md
 │   ├── people.md
 │   └── allowed.local.md          어느 기계에서 무엇을 허락했는지. 커밋하지 않는다
-└── scripts/                      docs/가 바라는 것을 도구에 갖춘다
+└── scripts/                      docs/가 바라는 것을 갖춘다
     ├── install-chief.sh
-    └── test-install-chief.sh
+    ├── test-install-chief.sh
+    ├── collect-env.sh
+    └── test-collect-env.sh
 ```
 
 한국어판(`<이름>.ko.md`)은 여기서 뺐다. 요청, 결정, 결과의 기록과 chief의 작업 폴더는 이 저장소가 아니라 기계마다
-`~/chief`에 있다.
+`~/chief`에 있다. 실험에 쓰는 기계와 실행에 대한 것도 거기 있다.
 
 | 경로 | 역할 | 바뀌는 때 |
 |---|---|---|
 | [AGENTS.md](AGENTS.ko.md) | 평소에 일할 때의 입구. 세션마다 읽힌다. 언제나 지킬 것과, 언제 어떤 문서를 읽을지 | 규칙이나 문서를 더하거나 뺄 때 |
 | [docs/](docs/README.ko.md) | 일하는 방식의 원본. 어느 모델이나 도구에도 맞다. 설정, hook, 스킬은 여기서 만들어 낸다 | 내가 일하는 방식이 바뀔 때 |
-| [personal/](personal/) | 나에게만, 지금만 맞는 것: 기계, 모델, 챙겨 보는 사람과 블로그. 한국어만 둔다 | 기계나 모델이 바뀔 때 |
-| [scripts/](scripts/) | `docs/`가 바라는 것을 도구에 갖추는 스크립트. 도구마다 따로 둔다. `install-chief.sh`는 Claude Code용 `chief` 명령을 `~/.zshrc`나 `~/.bashrc`에 넣는다 | 도구가 바뀔 때 |
+| [personal/](personal/) | 참고하는 내용이고 규칙은 아니다. 나에게만, 지금만 맞는 것: 모델, 내 컴퓨터, 챙겨 보는 사람과 블로그. 한국어만 둔다 | 기계나 모델이 바뀔 때 |
+| [scripts/](scripts/) | `docs/`가 바라는 것을 갖추는 스크립트. `install-chief.sh`는 Claude Code용 `chief` 명령을 `~/.zshrc`나 `~/.bashrc`에 넣는다. `collect-env.sh`는 실험할 기계의 하드웨어, 소프트웨어, 설정을 뽑는다 | 도구가 바뀔 때 |
 
 `<이름>.ko.md`는 내가 읽는 한국어판이다. 에이전트는 영어판 `<이름>.md`를 읽는다.
 
@@ -88,12 +90,12 @@ jero-to-n/
 | [skills](docs/skills.ko.md) | 언제 어떤 스킬을 쓰고, 무엇을 스킬로 만드는지 |
 | [docs/README](docs/README.ko.md) | 이 문서들의 목적과 쓰는 법 |
 
-### 나에게만 맞는 것
+### 참고하는 내용
 
 | 파일 | 내용 |
 |---|---|
 | [models](personal/models.md) | 어느 모델이 만들고 어느 모델이 리뷰하는지 |
-| [environment](personal/environment.md) | 쓰는 기계와 실험 |
+| [environment](personal/environment.md) | 내 컴퓨터의 사양 |
 | [people](personal/people.md) | 챙겨 보는 사람과 블로그 |
 
 `docs/`의 문서 맨 위에 있는 `status`가 내가 확정한 것(`agreed`)인지 초안(`draft`)인지 알려 준다.
