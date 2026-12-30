@@ -16,7 +16,7 @@
 ## 더하기
 
 이 폴더에는 주제마다 파일 하나를 둔다. 스펙을 더할 때는 [example.md](example.md)를
-`<이름>.md`로 복사해서 쓰고, [맨 위 README](../README.ko.md)의 목록에 더한다. [AGENTS.md](../AGENTS.ko.md)의 표에는
+`<이름>.md`로 복사해서 쓰고, [맨 위 README](../README.ko.md)의 트리와 목록에 더한다. [AGENTS.md](../AGENTS.ko.md)의 표에는
 평소의 일에 필요하고 다른 스펙에서 이어지지 않을 때만 언제 읽는지 한 줄을 더한다. 세션마다 읽히는 파일이기 때문이다.
 
 ## Frontmatter

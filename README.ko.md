@@ -16,6 +16,42 @@ docs/  →  새 모델이 읽는다  →  설정, hook, 스킬을 꾸린다  →
 
 ## 구조
 
+```text
+jero-to-n/
+├── AGENTS.md                     입구. 세션마다 읽힌다
+├── README.md                     이 문서
+├── docs/                         일하는 방식의 원본. 어느 모델이나 도구에도 맞다
+│   ├── workflow.md               여기부터 chief.md까지: 일할 때 읽는다
+│   ├── guards.md
+│   ├── communication.md
+│   ├── verification.md
+│   ├── review.md
+│   ├── verification-methods.md
+│   ├── history.md
+│   ├── git.md
+│   ├── layers.md
+│   ├── experiment.md
+│   ├── scripts.md
+│   ├── chief.md
+│   ├── new-model.md              여기부터 README.md까지: 환경을 꾸릴 때 읽는다
+│   ├── settings.md
+│   ├── skills.md
+│   ├── README.md
+│   └── example.md                새 문서를 쓸 때 복사하는 견본
+├── personal/                     나에게만, 지금만 맞는 것
+│   ├── models.md
+│   ├── environment.md
+│   ├── people.md
+│   └── allowed.local.md          어느 기계에서 무엇을 허락했는지. 커밋하지 않는다
+├── scripts/                      docs/가 바라는 것을 도구에 갖춘다
+│   ├── install-chief.sh
+│   └── test-install-chief.sh
+└── history/                      요청, 결정, 결과의 기록
+    └── log.md                    커밋하지 않는다
+```
+
+한국어판(`<이름>.ko.md`)은 여기서 뺐다.
+
 | 경로 | 역할 | 바뀌는 때 |
 |---|---|---|
 | [AGENTS.md](AGENTS.ko.md) | 평소에 일할 때의 입구. 세션마다 읽힌다. 언제나 지킬 것과, 언제 어떤 문서를 읽을지 | 규칙이나 문서를 더하거나 뺄 때 |
@@ -62,5 +98,6 @@ docs/  →  새 모델이 읽는다  →  설정, hook, 스킬을 꾸린다  →
 | [environment](personal/environment.md) | 쓰는 기계와 실험 |
 | [people](personal/people.md) | 챙겨 보는 사람과 블로그 |
 
-문서는 모두 초안이다. 앞서 만든 것은 다른 브랜치에 있다: `main-before-clean`(jflow 설계)과 `main-before-concept`(설정,
-스킬, 첫 jflow와 jflow3).
+`docs/`의 문서 맨 위에 있는 `status`가 내가 확정한 것(`agreed`)인지 초안(`draft`)인지 알려 준다.
+
+앞서 만든 것은 다른 브랜치에 있다: `main-before-clean`(jflow 설계)과 `main-before-concept`(설정, 스킬, 첫 jflow와 jflow3).

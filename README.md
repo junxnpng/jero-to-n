@@ -16,6 +16,42 @@ To start with a new model or tool, tell it: "Read `README.md` and follow `docs/n
 
 ## Structure
 
+```text
+jero-to-n/
+├── AGENTS.md                     entry point, loaded in every session
+├── README.md                     this page
+├── docs/                         how I work, for any model or tool
+│   ├── workflow.md               from here to chief.md: read while working
+│   ├── guards.md
+│   ├── communication.md
+│   ├── verification.md
+│   ├── review.md
+│   ├── verification-methods.md
+│   ├── history.md
+│   ├── git.md
+│   ├── layers.md
+│   ├── experiment.md
+│   ├── scripts.md
+│   ├── chief.md
+│   ├── new-model.md              from here to README.md: read when setting up
+│   ├── settings.md
+│   ├── skills.md
+│   ├── README.md
+│   └── example.md                copy it to start a new document
+├── personal/                     only for me, only now
+│   ├── models.md
+│   ├── environment.md
+│   ├── people.md
+│   └── allowed.local.md          what I allowed on which machine; not committed
+├── scripts/                      sets up what docs/ asks for
+│   ├── install-chief.sh
+│   └── test-install-chief.sh
+└── history/                      log of requests, decisions and results
+    └── log.md                    not committed
+```
+
+The Korean versions (`<name>.ko.md`) are left out here.
+
 | Path | Role | When it changes |
 |---|---|---|
 | [AGENTS.md](AGENTS.md) | The entry point for daily work. Loaded in every session: what always holds, and which document to read when | When a rule or a document is added or dropped |
@@ -62,5 +98,7 @@ To start with a new model or tool, tell it: "Read `README.md` and follow `docs/n
 | [environment](personal/environment.md) | My machines and experiments |
 | [people](personal/people.md) | The people and blogs I follow |
 
-All the documents are drafts. Earlier work is on other branches: `main-before-clean` (the jflow designs) and
-`main-before-concept` (settings, skills, the first jflow and jflow3).
+The `status` at the top of a document in `docs/` says whether I have agreed to it or it is still a draft.
+
+Earlier work is on other branches: `main-before-clean` (the jflow designs) and `main-before-concept` (settings, skills, the
+first jflow and jflow3).
