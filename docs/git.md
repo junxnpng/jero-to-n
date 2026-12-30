@@ -35,7 +35,7 @@ This decides how a job that changes a repository gets from its base branch to a 
 
 ## 3. The push
 
-- Before a push, a fork or a PR, look at the address of the remote. Section 3 of [layers](layers.md) says where it is
+- Before a push, a fork or a PR, read [layers](layers.md) and look at the address of the remote. Its section 3 says where it is
   allowed; where that is stricter than this document, it holds.
 - The first push comes after the review passed, with exactly the commit that it passed. When
   [verification](verification.md) lets a low-risk job skip the review, it comes after the checks. Later pushes follow

@@ -21,11 +21,14 @@ a tool's settings needs permission, as [guards](guards.md) says.
    reading the documents, or the text is unclear.
 2. **Compare the settings.** Go through [settings](settings.md) and show the user what differs. For each rule in
    [guards](guards.md), see whether the tool itself can block it. Where it cannot, the rule is only text; say so.
-3. **Try it on small work.** Take one or two finished low-risk jobs with a known result, and run them again in a separate
+3. **Set up the environment.** Go through the other specs too, and list what the tool can take over: a setting, a permission, a
+   hook or a skill, each with the rule it comes from. Leave to the text what needs judgment. The user chooses from the list.
+   Build only from `agreed` specs, test that each one works, and add its path to `covers` as [docs/README](README.md) says.
+4. **Try it on small work.** Take one or two finished low-risk jobs with a known result, and run them again in a separate
    copy. Compare the results and what the model did on the way: did it ask, stop and report as the documents say?
-4. **Compare with the skills off.** Run the same job with and without a skill. [skills](skills.md) says what to do with the
+5. **Compare with the skills off.** Run the same job with and without a skill. [skills](skills.md) says what to do with the
    result.
-5. **Record it.** Show the user the findings and propose its place in [personal/models.md](../personal/models.md): what it
+6. **Record it.** Show the user the findings and propose its place in [personal/models.md](../personal/models.md): what it
    builds, what it reviews, and what it is above or below. The user decides.
 
 ## 2. Until it is settled

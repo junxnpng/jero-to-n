@@ -16,7 +16,7 @@ checked", not a pass.**
 1. Before building, choose how to check each done criterion from [verification-methods](verification-methods.md).
 2. Run each new check on the state before the work too. A check that passes there does not detect the change.
 3. The builder runs the cheap checks first and fixes what fails.
-4. A new agent without the context of the work reviews the final result (section 5).
+4. A new agent without the context of the work reviews the final result, as [review](review.md) says.
 5. After any fix, rerun the affected checks on the final result. An earlier pass does not carry over.
 
 When a document describes what was changed, or the other way round, "both sides agree" is a done criterion as well. Section 2
@@ -74,54 +74,14 @@ suite (`regression-test`).
 
 When in doubt, go one level up.
 
-## 5. Review by a new agent
-
-The agent that built the result does not review it. A new agent starts without the conversation, so it does not inherit the
-builder's assumptions.
-
-- **It gets:** the request and done criteria, the result, and how to run the checks. From the second
-  round on it also gets the earlier findings and the builder's written answer to each. It never gets the builder's
-  explanation of the work, plan discussion or confidence.
-- **It does:** rerun the checks itself, open the evidence for each criterion, and see whether the tests really check the
-  criteria. It reads every change, not only the parts it was pointed to. It does not edit the
-  result.
-- **Model:** a higher model than the builder's; another vendor's is fine. The order is in
-  [personal/models.md](../personal/models.md). If there is no higher model, a new agent on the
-  same level reviews: another vendor's if one is available, otherwise the same model. The report says so.
-  When several models built the result, the reviewer is above the highest of them.
-- **If the tool can start a new agent but not choose its model,** treat it as having no higher model.
-- **If it cannot start a new agent:** prepare what the reviewer gets, and ask the user to open a
-  review session with it. Until then the review is "not checked".
-- **Four things can block:** an unmet criterion, a new defect, a change nobody asked for, a check that cannot be trusted.
-  Other opinions are only noted.
-- Each finding has a location and a way to reproduce it or evidence. The builder checks whether a finding is right,
-  fixes it if so, and answers with evidence if not.
-- The reviewer answers in this form. `blocked` when there is at least one blocking finding, otherwise `pass`.
-
-  ```markdown
-  Verdict: pass | blocked
-
-  Blocking: ("none" when it passes)
-  - <file:line or section>: <problem, with evidence>. <proposed fix>
-
-  Notes:
-  - <what does not block>
-  ```
-
-- The builder writes down for each blocking finding how it was fixed, or why not. The next review settles it.
-- When it blocks, the builder fixes the result and a new review looks at it, with the earlier findings and these
-  answers. After three blocks, stop and ask the user.
-
-Do not review every intermediate step. Look at the finished result once, properly.
-
-## 6. What not to do
+## 5. What not to do
 
 - Do not delete or weaken existing tests or checker settings to get a pass. If a test is wrong, stop and ask.
 - Do not rerun a failing check unchanged until it passes. If it fails sometimes, report how many times out of how many.
 - Do not write code that passes only the test inputs, and do not hide errors.
 - Do not guess the result of a check that was not run.
 
-## 7. Report
+## 6. Report
 
 Use this form when a job had a review or more than one done criterion. For a smaller one, a sentence with the check and its
 result is enough. In a report to the user, use the Korean form in [verification.ko.md](verification.ko.md).
@@ -141,4 +101,3 @@ For you to look at: <items, or "none">
 ## Limits
 
 - If a done criterion is wrong, everything can pass and the result can still not be what was wanted.
-- The reviewer is a model too. It can miss things and report wrong findings.

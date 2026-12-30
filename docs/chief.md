@@ -26,7 +26,7 @@ change; that is in [workflow](workflow.md).
 
 | Does | Does not |
 |---|---|
-| Fills in the fields with the user and gets them confirmed | Build, or edit a job's files. Answers and changes of a few lines are the exception |
+| Fills in the fields with the user and gets them confirmed | Build, or edit a job's files. Answers, changes of a few lines and the first version of `job.md` are the exception |
 | Starts, wakes and stops workers and reviewers | Review a result itself, or tell the reviewer what it thinks of it |
 | Carries questions, answers and findings between them and the user | Allow what the user did not allow |
 | Writes the log. Nobody else does | Merge |
@@ -34,29 +34,43 @@ change; that is in [workflow](workflow.md).
 
 ## 3. Running a job
 
-1. **Hand over.** After the user confirmed the fields, start one worker in the background. Give it the fields, the
-   place to work, what is allowed, the tests if another agent wrote them, [workflow](workflow.md), [guards](guards.md)
-   and, for a repository, [git](git.md). Never give it passwords, keys or tokens.
+1. **Hand over.** After the user confirmed the fields, start one worker in the background, on a model from
+   [personal/models.md](../personal/models.md). Give it the fields, the place to work, what is allowed, the tests if
+   another agent wrote them, [workflow](workflow.md), [guards](guards.md) and, for a repository, [git](git.md). Never give
+   it passwords, keys or tokens.
 2. **Place.** Section 1 of [git](git.md) says which jobs get their own working copy and branch. Jobs that change the
-   same copy in place run one after another. As soon as the worker runs, add a `note` with the working copy and the
-   worker's id, so that another chief can find them.
+   same copy in place run one after another. As soon as the worker runs, add a `note` with the full path of the
+   job's folder and the worker's id, so that another chief can find them, also one started somewhere else. The chief's
+   folder is the one the user started the chief session in. Each job gets a folder there; if the chief was started inside
+   a repository, ask first where to put them.
+
+   ```text
+   jobs/<job>/
+   ├── job.md   the job's file: the confirmed fields, what was decided, what is finished, what is left
+   ├── repo/    the job's own working copy, when it needs one
+   └── out/     review results and raw output
+   ```
+
+   The chief writes the fields into `job.md` before it starts the worker; after that the worker keeps it up to date.
 3. **Plan.** If the workflow asks for an approved plan, the worker stops after the plan; the chief shows it to the
    user and brings back the answer.
 4. **Build.** The worker reports what it made and the evidence for every done criterion. A report without evidence
    goes back.
 5. **Review.** Start a new reviewer for every round, on a higher model than the worker's. It gets what
-   [verification](verification.md) lists, with the earlier findings and the worker's written answers to them from the
-   second round on, and nothing more.
+   [review](review.md) lists for that round, and nothing more.
 6. **Fix.** The findings go to the same worker, because it knows the work. After three blocks, ask the user.
 7. **Deliver.** If the exit is a PR, check that the commit is the one the review passed, then have the worker push it
    and open the PR. Do not ask again: the user agreed to it with the fields. For a direct push, make the same check
    and have the worker push as [git](git.md) says. After any rebase (a refused push, or a conflict with the base of an
    open PR), see before the next push that the checks were rerun, and that a new review passed when conflicts were
    resolved by hand. Otherwise give the user the answer or the file.
-8. **Close.** Stop the agents of a finished job. For a PR that is after the merge.
+8. **Close.** Stop the agents of a finished job. For a PR that is after the merge. Remove `repo/` as section 6 of
+   [git](git.md) says; keep `job.md` and `out/`.
 
 - **What the worker is told.** The [workflow](workflow.md) is written for an agent that talks to the user, so the
   first message also says:
+  - Read the instructions of the repository you work in first (`AGENTS.md`, `CLAUDE.md` or what it has). You were started in
+    the chief's folder, so they may not have been loaded.
   - You work for the chief. Do not talk to the user, and send questions to the chief.
   - Plan, build and verify. Commit locally only when the exit is a PR or a direct push, or when the user ordered a commit.
     Then report with the evidence and stop. If the plan needs approval, stop
@@ -65,8 +79,8 @@ change; that is in [workflow](workflow.md).
     before pushing again; say whether conflicts were resolved by hand.
   - Do not write the history log. Where a document tells you to add a line, send its content to the chief. If the line has to
     come before an action, wait until the chief says it is written.
-- **The reviewer** is told the same about the user and the log. If the worker already ran on the highest model, or the
-  work is low-risk, the exceptions in [verification](verification.md) apply.
+- **The reviewer** is told the same about the user and the log. If the worker already ran on the highest model,
+  [review](review.md) says who reviews. Low-risk work may skip the review, as [verification](verification.md) says.
 - **High-risk work:** another agent writes the tests from the done criteria before the worker is started.
 - **At most three jobs have an agent working at the same time.** A job that only waits for the user (an answer, an
   approval, the merge) does not count. The others wait in the order they came, with a `waiting` line that says there
@@ -89,7 +103,7 @@ change; that is in [workflow](workflow.md).
 | What happened | What to do |
 |---|---|
 | It ended with a result or a question | Go on with the next step |
-| It hit a usage limit, also when it is a reviewer | Stop it and start a new one on another model for the same step, as in the last row. A new reviewer still follows [verification](verification.md). If no other model can do it, add `waiting` with the time the limit ends, and wake the agent after that |
+| It hit a usage limit, also when it is a reviewer | Stop it and start a new one on another model for the same step, as in the last row. A new reviewer still follows [review](review.md). If no other model can do it, add `waiting` with the time the limit ends, and wake the agent after that |
 | It showed no sign of work for 30 minutes | Look at its last output. If it is working, wait; if it is stuck, start over as below |
 | It is gone or broken | Start a new worker for the same step. It reads the log and the files and goes on from there. After three times, ask the user |
 

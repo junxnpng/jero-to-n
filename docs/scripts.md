@@ -52,7 +52,7 @@ nothing but committed files in the job's own working copy, because git is the wa
 - Read a script that someone else wrote, and what it calls, before running it.
 - Do not edit a shell script while it runs. The shell reads it as it goes and can run a mix of old and new. Stop the run
   first, or write a new file.
-- A script that is hard to undo is high risk: [verification](verification.md) says how to review it. That review comes before
+- A script that is hard to undo is high risk: [review](review.md) says how to review it. That review comes before
   the first real run.
 - Keep the command, the target, the result and the place of the log.
 

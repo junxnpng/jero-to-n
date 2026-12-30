@@ -34,8 +34,8 @@ status: draft
 
 ## 3. 푸시
 
-- 푸시, fork, PR 전에 remote의 주소를 본다. 해도 되는 곳은 [layers](layers.ko.md) 3절에 있다. 그쪽이 이 문서보다 엄격하면
-  그쪽을 따른다.
+- 푸시, fork, PR 전에 [layers](layers.ko.md)를 읽고 remote의 주소를 본다. 해도 되는 곳은 그 문서 3절에 있다. 그쪽이 이
+  문서보다 엄격하면 그쪽을 따른다.
 - 첫 푸시는 리뷰를 통과한 뒤에, 통과한 바로 그 커밋으로 한다. 위험이 낮아 [verification](verification.ko.md)대로 리뷰를
   생략한 일이면 검사를 통과한 뒤에 한다. 그 뒤의 푸시는 5절을 따른다.
 - 그 일의 브랜치만 푸시한다. 사용자의 fork가 있으면 fork에, 없으면 `origin`에 한다. fork의 원본 저장소에는 하지 않는다.

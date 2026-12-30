@@ -2,27 +2,64 @@
 
 [English](README.md)
 
-코딩 에이전트와 일하는 방식을 적는다. 모델이나 도구가 바뀌어도 그대로 쓰는 것이 목적이다. 이것을 강제하는 프로그램은 없다.
-에이전트가 [AGENTS.md](AGENTS.ko.md)부터 읽고 따른다.
+코딩 에이전트와 일하는 방식을 적는다. 모델이나 도구가 바뀌어도 그대로 쓰는 것이 목적이다.
 
-| 경로 | 내용 |
+모델과 도구는 자주 바뀌고, 거기에 맞춰 만든 설정, hook, 스킬도 함께 바뀐다. 내가 에이전트에게 바라는 것은 잘 바뀌지 않는다.
+그 부분을 `docs/`에 둔다. 새 모델은 이것을 먼저 읽고, 그 내용으로 자기 환경을 꾸린다.
+
+```text
+docs/  →  새 모델이 읽는다  →  설정, hook, 스킬을 꾸린다  →  AGENTS.md부터 읽으며 평소의 일을 한다
+(유지)                        (모델이나 도구마다 새로 만든다)
+```
+
+새 모델이나 도구로 시작할 때는 이렇게 말한다: "`README.md`를 읽고 `docs/new-model.md`대로 해."
+
+## 구조
+
+| 경로 | 역할 | 바뀌는 때 |
+|---|---|---|
+| [AGENTS.md](AGENTS.ko.md) | 평소에 일할 때의 입구. 세션마다 읽힌다. 언제나 지킬 것과, 언제 어떤 문서를 읽을지 | 규칙이나 문서를 더하거나 뺄 때 |
+| [docs/](docs/README.ko.md) | 일하는 방식의 원본. 어느 모델이나 도구에도 맞다. 설정, hook, 스킬은 여기서 만들어 낸다 | 내가 일하는 방식이 바뀔 때 |
+| [personal/](personal/) | 나에게만, 지금만 맞는 것: 기계, 모델, 챙겨 보는 사람과 블로그. 한국어만 둔다 | 기계나 모델이 바뀔 때 |
+| `history/` | 요청, 결정, 결과의 기록. 기계에만 두고 커밋하지 않는다 | 주고받을 때마다 |
+
+`<이름>.ko.md`는 내가 읽는 한국어판이다. 에이전트는 영어판 `<이름>.md`를 읽는다.
+
+## 문서
+
+### 일할 때 읽는 것
+
+| 문서 | 정하는 것 |
 |---|---|
-| [docs/workflow](docs/workflow.ko.md) | 일을 맡기고, 진행하고, 검증하고, 내보내는 방식 |
-| [docs/chief](docs/chief.ko.md) | 세션 하나가 여러 일을 맡기고 보고하는 방식 |
-| [docs/communication](docs/communication.ko.md) | 나에게 답, 보고, 질문을 쓰는 방법 |
-| [docs/verification](docs/verification.ko.md) | 언제 얼마나 확인하는지, 리뷰, 보고 |
-| [docs/verification-methods](docs/verification-methods.ko.md) | 검증 방법 목록과 출처 |
-| [docs/experiment](docs/experiment.ko.md) | 기계에서 실험을 돌리는 방법과 남길 것 |
-| [docs/scripts](docs/scripts.ko.md) | 무언가를 바꾸는 스크립트를 쓰고, 시험하고, 처음 돌리는 방법 |
-| [docs/guards](docs/guards.ko.md) | 절대 하지 않는 것과 허락이 필요한 것 |
-| [docs/git](docs/git.ko.md) | 브랜치, 커밋, PR. 머지까지 |
-| [docs/history](docs/history.ko.md) | 요청, 결정, 결과의 기록. 언제 무엇을 덧붙이는지 |
-| [docs/skills](docs/skills.ko.md) | 언제 어떤 스킬을 쓰고, 무엇을 스킬로 만드는지 |
-| [docs/settings](docs/settings.ko.md) | 모든 도구에 공통으로 두고 싶은 설정 |
-| [docs/new-model](docs/new-model.ko.md) | 새 모델이나 도구로 시작하는 방법 |
-| [docs/layers](docs/layers.ko.md) | 개인 것과 회사 것의 구분, 각각 푸시해도 되는 곳 |
-| [docs/README](docs/README.ko.md) | 이 문서들을 쓰는 법 |
-| [personal/](personal/) | 쓰는 기계, 실험, 모델, 챙겨 보는 사람과 블로그. 한국어만 둔다 |
+| [workflow](docs/workflow.ko.md) | 일을 맡기고, 진행하고, 검증하고, 내보내는 방식 |
+| [guards](docs/guards.ko.md) | 절대 하지 않는 것과 허락이 필요한 것 |
+| [communication](docs/communication.ko.md) | 나에게 답, 보고, 질문을 쓰는 방법 |
+| [verification](docs/verification.ko.md) | 언제 얼마나 확인하는지, 보고 |
+| [review](docs/review.ko.md) | 누가 결과를 리뷰하는지, 무엇이 막을 수 있는지, 막히면 어떻게 하는지 |
+| [verification-methods](docs/verification-methods.ko.md) | 검증 방법 목록과 출처 |
+| [history](docs/history.ko.md) | 기록에 언제 무엇을 덧붙이는지 |
+| [git](docs/git.ko.md) | 브랜치, 커밋, PR. 머지까지 |
+| [layers](docs/layers.ko.md) | 개인 것과 회사 것의 구분, 각각 푸시해도 되는 곳 |
+| [experiment](docs/experiment.ko.md) | 기계에서 실험을 돌리는 방법과 남길 것 |
+| [scripts](docs/scripts.ko.md) | 무언가를 바꾸는 스크립트를 쓰고, 시험하고, 처음 돌리는 방법 |
+| [chief](docs/chief.ko.md) | 세션 하나가 여러 일을 맡기고 보고하는 방식 |
+
+### 환경을 꾸릴 때 읽는 것
+
+| 문서 | 정하는 것 |
+|---|---|
+| [new-model](docs/new-model.ko.md) | 새 모델이나 도구로 시작하는 순서. 여기서 시작한다 |
+| [settings](docs/settings.ko.md) | 모든 도구에 공통으로 두고 싶은 설정 |
+| [skills](docs/skills.ko.md) | 언제 어떤 스킬을 쓰고, 무엇을 스킬로 만드는지 |
+| [docs/README](docs/README.ko.md) | 이 문서들의 목적과 쓰는 법 |
+
+### 나에게만 맞는 것
+
+| 파일 | 내용 |
+|---|---|
+| [models](personal/models.md) | 어느 모델이 만들고 어느 모델이 리뷰하는지 |
+| [environment](personal/environment.md) | 쓰는 기계와 실험 |
+| [people](personal/people.md) | 챙겨 보는 사람과 블로그 |
 
 문서는 모두 초안이다. 앞서 만든 것은 다른 브랜치에 있다: `main-before-clean`(jflow 설계)과 `main-before-concept`(설정,
 스킬, 첫 jflow와 jflow3).

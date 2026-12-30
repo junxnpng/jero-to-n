@@ -1,10 +1,23 @@
-# How to write a spec
+# What the specs are for, and how to write one
 
 [한국어](README.ko.md)
 
+## What they are for
+
+These specs are what I hand to a model that meets my way of working for the first time. From them it sets up its environment:
+settings, permissions, hooks and skills. The order is in [new-model](new-model.md).
+
+- **The specs are the original; the environment is made from them.** They should still hold when the model or the tool
+  changes. What is made from them may be thrown away and made again.
+- A rule stays here also after a hook or a setting enforces it. Another tool or machine may not have that hook.
+- When a rule and what was made from it differ, follow "Documents and the code they describe" in [workflow](workflow.md).
+- What a spec says must make sense to a reader who knows neither the earlier conversations nor the tool in use.
+
+## Adding one
+
 This folder holds one file per subject. To add a spec, copy [example.md](example.md) to
-`<name>.md`, add it to the list in the [main README](../README.md), and add a row that says when to read it to the table in
-[AGENTS.md](../AGENTS.md).
+`<name>.md`, add it to the list in the [main README](../README.md). Only when agents need it in daily work and no other spec leads to it,
+add a row that says when to read it to the table in [AGENTS.md](../AGENTS.md): that file is loaded in every session.
 
 ## Frontmatter
 

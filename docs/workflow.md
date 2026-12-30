@@ -99,7 +99,8 @@ These are two steps, done by different agents. Neither is replaced by the other.
 | Review | A new agent without the context of the work, on a higher model than the builder's | In the first round gets only the request, the done criteria, the result and how to run the checks. Reads the changes, reruns the checks and looks for what is wrong |
 
 - An approved plan does not replace the review.
-- The rules, what happens when a review blocks, and when it may be skipped are in [verification](verification.md).
+- How to review, and what happens when a review blocks, is in [review](review.md). When it may be skipped is in
+  [verification](verification.md).
 
 ## 4. What to decide and what to ask
 
