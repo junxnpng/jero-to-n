@@ -16,7 +16,7 @@ status: draft
 |---|---|---|
 | 맡기기 | `spec-interview` | 정할 것이 많아 한 번 묻는 것으로 끝나지 않는다 |
 | 진행: 조사 | `web-research` | 원문을 확인하고 근거를 파일로 남겨야 한다 |
-| 진행: 글 | `writing-doc` | 영어 기술 문서. `technical-writing`과 `unslop`을 스스로 부른다 |
+| 진행: 글 | `writing-doc` | 영어 기술 문서. `technical-writing`과 `unslop`을 바탕으로 한다 |
 | 진행: 발표 자료 | `making-slides` | 나머지 넷(`outlining-talks`, `drawing-diagrams`, `building-decks`, `reviewing-slides`)을 이끈다 |
 | 진행: 버그 | `tdd` | 실패하는 테스트를 먼저 쓰기 쉬운 버그 |
 | 검증: 작업 에이전트 | `jverify-run` | 커밋한 Go 변경의 코드 검사 |
@@ -24,11 +24,12 @@ status: draft
 | 배우기 | `correct` | 되풀이된 실수를 고치기로 사용자가 정했다([workflow](workflow.ko.md) 6절) |
 
 - [verification](verification.ko.md)은 모든 작업에 적용한다. `jverify-run`은 그 검사의 일부를 돌릴 뿐이다.
-- `jreview`는 [review](review.ko.md)의 리뷰를 대신하지 않는다. 작업 에이전트가 그 전에 돌리고, 출력을 양식의 "이미 돌린
-  검사"에 넣는다. 다른 에이전트를 띄우므로 리뷰 에이전트는 돌리지 않는다. 코드를 바깥 서비스로 보내는 단계에는 허락이
+- `jreview`는 [review](review.ko.md)의 리뷰를 대신하지 않는다. 작업 에이전트가 그 전에 돌리고, 출력을 요청 파일의
+  `already_run`에 넣는다. 다른 에이전트를 띄우므로 리뷰 에이전트는 돌리지 않는다. 코드를 바깥 서비스로 보내는 단계에는 허락이
   필요하다([guards](guards.ko.md) 2절).
 - `jreview-*`와 나머지 `jverify-*`는 위의 둘이 부르는 부품이다. 직접 고를 일은 드물다.
-- `spec-interview`, `tdd`, `correct`는 사용자가 불러야만 시작된다. 이름을 대고 제안한다.
+- `spec-interview`, `tdd`, `correct`, `technical-writing`, `unslop`은 사용자가 불러야만 시작된다. 앞의 셋은 이름을 대고
+  제안한다. `writing-doc`이 뒤의 둘을 부르지 못하면 그 파일을 읽는다.
 - 스킬은 아직 이 저장소에 없다. 설치되어 있지 않으면 문서대로 그 단계를 하고 사용자에게 알린다.
 
 ## 2. 스킬로 만드는 것

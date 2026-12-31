@@ -21,8 +21,8 @@ README](../README.ko.md)의 트리와 목록에 더한다. [AGENTS.md](../AGENTS
 
 ## Frontmatter
 
-이 README를 뺀 모든 문서는 YAML frontmatter로 시작한다. 앞의 세 필드는 늘 쓰고, `covers`는 해당할 때만 쓴다. 그 밖의 필드는
-쓰지 않는다.
+이 폴더 밖에 두는 파일의 형식은 [workflow](workflow.ko.md) 2절에 있다. 여기서는 이 README를 뺀 모든 문서가 YAML frontmatter로
+시작한다. 앞의 세 필드는 늘 쓰고, `covers`는 해당할 때만 쓴다. 그 밖의 필드는 쓰지 않는다.
 
 | 필드 | 적는 것 |
 |---|---|
@@ -61,7 +61,7 @@ README](../README.ko.md)의 트리와 목록에 더한다. [AGENTS.md](../AGENTS
 | 기록 | `~/chief/history/log.jsonl` |
 | 배운 것 | `docs/lessons.jsonl` |
 | 문서 | `docs/`에 있는 `.md` 파일 |
-| 작업 폴더, 작업 파일 | `~/chief/jobs/<작업 이름>/`과 그 안의 `job.md` |
+| 작업 폴더, 작업 파일 | `~/chief/jobs/<작업 이름>/`과 그 안의 `job.json` |
 | 저장소 복사본 | 작업이 고치는, 받아 둔 저장소 |
 | 출처 | 기록에서, 그 줄이 어느 세션과 에이전트에서 왔는지 |
 

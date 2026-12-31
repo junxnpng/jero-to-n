@@ -5,6 +5,7 @@ status: agreed
 covers:
   - scripts/with-secret.sh
   - docs/tokens-example.env
+  - scripts/check-json.sh
 ---
 
 # Passwords, keys and tokens
@@ -16,14 +17,14 @@ forbidden; this says how the work still gets done.
 
 ## 1. Order
 
-1. Find the line for the task in `~/chief/secrets.md`.
+1. Find the line for the task in `~/chief/secrets.jsonl`.
 2. If the tool is already logged in by itself, just run it. No name is needed.
 3. Otherwise check that the name has a value: `scripts/with-secret.sh --check HF_TOKEN`. It says only `set` or `not set`.
 4. Run the command with that name alone: `scripts/with-secret.sh HF_TOKEN -- hf download MODEL`. The script gives the command
    only the names listed, and shows `***` where a value would appear in the output.
 5. If there is no line, or no value, skip that part as [guards](guards.md) section 3 says, and tell the user which name is
    needed and what for. The user puts the value into the file as a line `export NAME='value'`; never ask for it in the
-   conversation. Then the agent that talks to the user adds the line to the table.
+   conversation. Then the agent that talks to the user adds the line to the list.
 
 `scripts/` is next to the [AGENTS.md](../AGENTS.md) that was loaded. From another folder, use its full path.
 
@@ -32,25 +33,31 @@ read it (`chmod 600`), and you do not open it. It never goes into `~/chief`, whi
 nor into a repository. On a new machine the user makes it from [tokens-example.env](tokens-example.env), which has the names
 without values.
 
-## 2. The table of names
+## 2. The list of names
 
-`~/chief/secrets.md` is not in a repository, because names alone can show which services someone uses. It holds no values.
+`~/chief/secrets.jsonl` is not in a repository, because names alone can show which services someone uses. It holds no values.
+Each line is one task:
 
-| Column | What to write |
+```json
+{"task": "Download models and data from Hugging Face", "names": ["HF_TOKEN"], "how": "the program reads it", "limits": "read only"}
+```
+
+| Field | What to write |
 |---|---|
-| Task | What it is used for |
-| Name | The names of the variables, or "logged in" when the tool keeps the login itself |
-| How to pass it | The way from section 3 |
-| Limits | What it must not be used for |
+| `task` | What it is used for |
+| `names` | The names of the variables. Empty when the tool keeps the login itself |
+| `how` | The way from section 3, or `logged in` when the tool keeps the login itself |
+| `limits` | What it must not be used for |
 
-- Use only names that are in the table, only for the task in that line, and send them only to the service they belong to.
+- Use only names that are in the list, only for the task in that line, and send them only to the service they belong to.
+- A line with an empty `task` is a name whose use is not settled yet: do not use it.
 - A line is no permission. Whatever others will see, costs money or changes another machine still needs what
   [guards](guards.md) section 2 says.
 
 ### Names that can be in it
 
 The common ones, the same as in [tokens-example.env](tokens-example.env); change both together. Which names really exist is
-written only in `~/chief/secrets.md`.
+written only in `~/chief/secrets.jsonl`.
 
 | For | Names | How to pass it |
 |---|---|---|
@@ -94,7 +101,7 @@ there.
 
 - Pass a secret as an argument, such as `-p "$PASSWORD"` or `-H "... $API_TOKEN"`.
 - Make it visible: `echo`, listing the variables, `set -x`, `curl -v`, printing a part of it, or encoding it first.
-- Write it anywhere: files, commits, the log, `run.md`, `env.txt`, instructions to another agent. Write the name only.
+- Write it anywhere: files, commits, the log, `run.json`, `env.txt`, instructions to another agent. Write the name only.
 
 ## 5. When a value was seen
 

@@ -41,36 +41,38 @@ a few lines itself. Everything else it hands over.
    ```text
    ~/chief/
    ├── history/log.jsonl  the log
-   ├── allowed.md         what the user allowed on which machine (guards, section 2)
-   ├── secrets.md         names of passwords and tokens, no values (secrets, section 2)
-   ├── machines/          one file per machine (experiment, section 1)
+   ├── allowed.jsonl      what the user allowed on which machine (guards, section 2)
+   ├── secrets.jsonl      names of passwords and tokens, no values (secrets, section 2)
+   ├── machines/          one .json file per machine (experiment, section 1)
    └── jobs/<job>/
-       ├── job.md         the job's file: confirmed fields, decisions, finished, left
+       ├── job.json       the job's file (workflow, section 2)
        ├── repo/          the job's own working copy, when it needs one
        ├── runs/          only for evaluation tests (experiment, section 1)
-       └── out/           review results and raw output
+       └── out/           review requests and answers, report.json, raw output
    ```
 
-   The chief writes the fields into `job.md`; the worker then keeps it up to date.
+   The chief writes `job.json`; the worker then keeps it up to date.
 2. **Hand over.** After the user confirmed the fields, start one worker in the background, on a model from
-   [personal/models.md](../personal/models.md), with: the fields, the job's folder, what is allowed, the tests if another
-   agent wrote them, sections 2 to 4 of [workflow](workflow.md), [verification](verification.md), [review](review.md),
-   [guards](guards.md), [git](git.md) for a repository, and the list below. No passwords, keys or tokens. Then add a
-   `note` with the full path of the job's folder and the worker's id, so that another chief can find them.
+   [personal/models.md](../personal/models.md), with: the path of `job.json`, which holds the confirmed fields and what is
+   allowed, the tests if another agent wrote them, sections 2 to 4 of [workflow](workflow.md), [verification](verification.md),
+   [review](review.md), [guards](guards.md), [git](git.md) for a repository, and the list below. No passwords, keys or tokens.
+   Then add a `note` with the full path of the job's folder and the worker's id, so that another chief can find them.
 3. **Plan.** When it needs approval, the worker reports it and waits. Show it to the user and bring back the answer.
 4. **Build and review.** The worker does all of it by itself: it builds, tests, starts a new reviewer for every round,
    gets its findings directly and fixes them, until the review passes. After each step it sends the chief the result in a
-   few lines and goes on without waiting for an answer. The chief adds it to the log. It steps in only when
+   sentence or two and goes on without waiting for an answer. The chief adds it to the log. It steps in only when
    - a done criterion is reported as met without evidence,
    - the work leaves the confirmed fields or [guards](guards.md),
    - the user paused, changed or dropped the job, or
    - the review blocked three times: then it asks the user.
 5. **Deliver.** When the review passed, or a low-risk job skipped it, the worker goes on to the exit by itself. For a PR or a
-   direct push it does what [git](git.md) says. For another exit the chief gives the user the answer or the file. The chief
-   checks that the verdicts in `out/` and the commit that passed are the ones reported, and that the forms hold only facts.
+   direct push it does what [git](git.md) says. For another exit the chief gives the user the answer or the file. The chief runs
+   `scripts/check-json.sh` on `out/report.json`, checks that the verdicts and the commit in it are those of the review files,
+   and that the requests hold only facts. Then it shows the user the report in Korean, in the form of section 6 of
+   [verification](verification.md).
 6. **Follow up.** Watch the open PR. The same worker makes the fixes of section 5 of [git](git.md).
 7. **Close.** Only now end the worker; with a PR, after the merge. Remove `repo/` as section 6 of [git](git.md) says; keep
-   `job.md`, `runs/` and `out/`.
+   `job.json`, `runs/` and `out/`.
 
 **What the worker is told.** It works as sections 2 to 4 of [workflow](workflow.md) say. But it talks to the chief instead of
 the user, so it is also told:
@@ -78,17 +80,19 @@ the user, so it is also told:
 - First read the instructions of the repository you work in (`AGENTS.md`, `CLAUDE.md` or what it has). They may not have been
   loaded, because you started in the chief's folder.
 - Do not talk to the user or write the log. Send questions and reports to the chief, which writes the log.
-- Plan, build, verify, get the review and deliver without stopping in between. After each step send the chief the result with
-  its evidence in a few lines, and go on without waiting for an answer. If your tool cannot send while you work, write it into
-  `job.md`.
+- Plan, build, verify, get the review and deliver without stopping in between. After each step update `job.json`,
+  send the chief the result in a sentence or two with the path of the evidence, and go on without waiting for an answer. If your
+  tool cannot send while you work, `job.json` is enough.
+- When the job is finished, or the PR is open, write `out/report.json` as section 6 of [verification](verification.md) says, and
+  send its path. When the result changes later, update it.
 - Wait only when the plan needs approval, when the review blocked three times, or when nothing is left that can be done without
   an answer. Commit locally only for a PR, a direct push, or when the user ordered it.
 - The job is yours until the chief closes it; with a PR, until the merge. You also fix what the review, CI and PR comments
   bring up. While you wait, do not keep checking by yourself; go on when a message from the chief comes. The chief looks at
   the log, not you.
-- Start the reviews yourself: a new reviewer for every round, as [review](review.md) says. Give it the form in section 2 there,
-  filled in, and nothing more. It reports to you. Put the form and its answer unchanged into `out/`. If your tool does not let
-  you start it, ask the chief to.
+- Start the reviews yourself: a new reviewer for every round, as [review](review.md) says. Give it the request file
+  of section 2 there and nothing more. It reports to you. Keep the request and the answer unchanged in `out/`. If your tool does
+  not let you start it, ask the chief to.
 - When the review passed and the tests are clean, do not wait for permission: push and open the PR as [git](git.md) says, and
   then report. The only exception is when the user said not to open a PR or chose another exit.
 - After a rebase too, rerun the tests; if they are clean, force push the job's own branch and then report. If you resolved
@@ -148,7 +152,7 @@ A chief can go away without warning. So it does not save things up for when it l
 
 - **All the time:** whenever it starts or replaces an agent, add a `note` with the id and the job's folder. The log alone
   must show what comes next.
-- **Starting:** add the `chief` line, find the unfinished jobs in the log, read their `job.md`, and check which agents still
+- **Starting:** add the `chief` line, find the unfinished jobs in the log, read their `job.json`, and check which agents still
   run. Report the status first, then go on. Replace agents that cannot be reached, as in section 5.
 
 ## Limits

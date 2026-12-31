@@ -1,3 +1,8 @@
+---
+name: environment
+description: 내 컴퓨터의 사양. 이 컴퓨터에서 무엇이 되는지 알아야 할 때 읽는다
+---
+
 # 환경
 
 내 컴퓨터의 사양을 참고로 적는다. 테스트에 쓰는 기계는 여기가 아니라 `~/chief/machines/`에 적는다([docs/experiment](../docs/experiment.ko.md)

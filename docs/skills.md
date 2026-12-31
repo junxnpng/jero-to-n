@@ -16,7 +16,7 @@ The documents say what to keep to; a skill says how to do something. The stages 
 |---|---|---|
 | Handing over | `spec-interview` | There is too much to decide for one round of questions |
 | Doing: research | `web-research` | Sources have to be checked and the evidence kept in a file |
-| Doing: writing | `writing-doc` | English technical documents. It loads `technical-writing` and `unslop` itself |
+| Doing: writing | `writing-doc` | English technical documents. It builds on `technical-writing` and `unslop` |
 | Doing: slides | `making-slides` | It leads the other four (`outlining-talks`, `drawing-diagrams`, `building-decks`, `reviewing-slides`) |
 | Doing: bugs | `tdd` | A bug for which a failing test is easy to write first |
 | Verifying: the worker | `jverify-run` | The code checks of a committed Go change |
@@ -25,10 +25,11 @@ The documents say what to keep to; a skill says how to do something. The stages 
 
 - [verification](verification.md) holds for every job. `jverify-run` only runs a part of its checks.
 - `jreview` does not take the place of the review in [review](review.md). The worker runs it before that and puts its output
-  under "Already run" in the form. A reviewer does not run it, because it starts other agents. Its step that sends the code to
-  an outside service needs permission ([guards](guards.md) section 2).
+  under `already_run` in the request. A reviewer does not run it, because it starts other agents. Its step that sends the code
+  to an outside service needs permission ([guards](guards.md) section 2).
 - `jreview-*` and the other `jverify-*` skills are parts that those two call; they are rarely chosen directly.
-- `spec-interview`, `tdd` and `correct` start only when the user calls them. Propose them by name.
+- `spec-interview`, `tdd`, `correct`, `technical-writing` and `unslop` start only when the user calls them. Propose the first
+  three by name. When `writing-doc` cannot load the last two, read their files.
 - The skills are not in this repository yet. If one is not installed, do the step as the documents say and tell the user.
 
 ## 2. What becomes a skill

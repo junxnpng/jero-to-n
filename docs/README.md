@@ -21,8 +21,8 @@ need the document in daily work and no other document leads to it: that file is 
 
 ## Frontmatter
 
-Every document except this README starts with YAML frontmatter that has the first three fields, `covers` when it applies,
-and no others.
+The formats of files outside this folder are in section 2 of [workflow](workflow.md). Here, every document except this README
+starts with YAML frontmatter that has the first three fields, `covers` when it applies, and no others.
 
 | Field | What to write |
 |---|---|
@@ -61,7 +61,7 @@ One word for one thing, in every document.
 | log | `~/chief/history/log.jsonl` |
 | lessons | `docs/lessons.jsonl` |
 | document | A `.md` file in `docs/` |
-| job's folder, job's file | `~/chief/jobs/<job>/` and the `job.md` in it |
+| job's folder, job's file | `~/chief/jobs/<job>/` and the `job.json` in it |
 | working copy | The copy of a repository that a job changes |
 | source | In the log: which session and agent a line comes from |
 

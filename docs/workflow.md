@@ -2,6 +2,8 @@
 name: workflow
 description: How a job is handed over, done, verified and delivered. Read it when starting a job with any tool or model
 status: agreed
+covers:
+  - scripts/check-json.sh
 ---
 
 # How I work
@@ -52,11 +54,47 @@ A job is anything the user asks to have made, changed, run or researched. A ques
 - Change done criteria only after asking the user.
 - Keep what will be needed later with the job's file or where the user said, not only in a temporary folder. Say where.
 
+### Files that agents share
+
+| What | Format |
+|---|---|
+| What agents keep for each other or hand over: the job's file, review requests and answers, reports, runs, machines, permissions, names of secrets | JSON, in English. One thing is a `.json` file. A list that grows is a `.jsonl` file, one object per line |
+| Text to read, such as a plan or research notes | Markdown that starts with YAML frontmatter: at least `name` and `description` |
+
+- The document about a file shows its fields and says which may be missing. Use exactly those. Where there is nothing to write,
+  put an empty list or text, in `run.json` the word `"none"`.
+- Copy the user's words in the language the user wrote them in. Show the user the content in Korean, not the JSON.
+- After every change run `scripts/check-json.sh <file>`, next to the [AGENTS.md](../AGENTS.md) that was loaded, and fix what it
+  reports. Only the log has its own script ([history](history.md)).
+- A message to another agent is a sentence or two with the path of the file. What the other needs for its work is in the file.
+
 ### Jobs that another session may continue
 
-- **Job's file:** for a long job, write down the confirmed fields, decisions, what is finished and what is left, so that any
-  other model or tool can continue from it alone. Update it after every step, because a usage limit gives no warning. Say
-  where it is.
+- **Job's file:** for a long job, and for every job a chief hands over, write `job.json`, so that any other model or tool can
+  continue from it alone. `fields` holds the confirmed fields of section 1. Update it after every step, because a usage
+  limit gives no warning. Say where it is.
+
+  ```json
+  {
+    "job": "1228-login-bug",
+    "updated": "2026-12-28 14:30",
+    "fields": {
+      "target": "my-app, base main",
+      "goal": "Stay logged in when the token expires, because what was typed is lost now",
+      "done_criteria": ["Login works after the token expires"],
+      "risk": {"level": "high", "why": "authentication"},
+      "do_not": ["Change the login page"],
+      "exit": "PR",
+      "allowed": []
+    },
+    "decided": ["Renew the token on the server: the browser must not hold the key"],
+    "finished": ["plan", "fix in auth/session.go"],
+    "left": ["review", "PR"],
+    "waiting_for": [],
+    "notes": ["worker: claude:5e6f7a8b"]
+  }
+  ```
+
 - **Usage limit:** wait until it ends, then go on in the same session. If that takes more than a day, the user decides
   whether to wait or to change to another model or tool.
 - **When another session takes over:** it reads the job's file and writes into it which session it took over from.
@@ -128,14 +166,14 @@ user about it in Korean.
 - Only the agent that talks to the user writes them. A worker puts what it noticed into its report.
 - When a lesson is there already, raise `times` instead of adding a line. Create the file when it does not exist.
 - Raise the lessons in the briefing and decide with the user. When the time in `ask_again` comes, ask again.
+- After every change run `scripts/check-json.sh` on the file.
 - Once something is decided, change the document it belongs to and remove the line. When the user puts a lesson off, move it to
   `pending.jsonl`.
 - Both files are public: no names of companies, projects, jobs, machines, services or tokens, and nothing that shows what a
   company works on. When a lesson makes no sense without that, keep it in the job's file and tell the user. Do the same where
   this repository is a company's copy, which is not edited ([compartments](compartments.md) section 1).
-- A new line stays uncommitted. Whoever hands over the next job that changes this repository adds
-  the new lines to the handover, and the job takes them along.
-- After every change, check the file: `jq empty <file>` prints nothing when it is right.
+- A new line stays uncommitted. The next job that changes this repository takes the new lines along. With a chief, the chief
+  names them when it hands that job over.
 - What is open in one document only stays in its "Open questions", and what is open in one job in the job's file.
 - Hooks are only for what keeps being broken although it is written down. The rules of [guards](guards.md) are the exception:
   as its section 4 says, the tool blocks them from the start.

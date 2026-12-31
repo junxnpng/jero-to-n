@@ -54,7 +54,9 @@ jero-to-n/
     ├── with-secret.sh
     ├── test-with-secret.sh
     ├── log.sh
-    └── test-log.sh
+    ├── test-log.sh
+    ├── check-json.sh
+    └── test-check-json.sh
 ```
 
 한국어판(`<이름>.ko.md`)은 여기서 뺐다. 요청, 결정, 결과의 기록과 chief의 작업 폴더는 이 저장소가 아니라 기계마다
@@ -65,7 +67,7 @@ jero-to-n/
 | [AGENTS.md](AGENTS.ko.md) | 평소에 일할 때의 입구. 세션마다 읽힌다. 언제나 지킬 것과, 언제 어떤 문서를 읽을지 | 규칙이나 문서를 더하거나 뺄 때 |
 | [docs/](docs/README.ko.md) | 일하는 방식의 원본. 어느 모델이나 도구에도 맞다. 설정, hook, 스킬은 여기서 만들어 낸다 | 내가 일하는 방식이 바뀔 때 |
 | [personal/](personal/) | 참고하는 내용이고 규칙은 아니다. 나에게만, 지금만 맞는 것: 모델, 내 컴퓨터, 챙겨 보는 사람과 블로그. 한국어만 둔다 | 기계나 모델이 바뀔 때 |
-| [scripts/](scripts/) | `docs/`가 바라는 것을 갖추는 스크립트. `install-chief.sh`는 Claude Code용 `chief` 명령을 `~/.zshrc`나 `~/.bashrc`에 넣는다. `collect-env.sh`는 테스트할 기계의 하드웨어, 소프트웨어, 설정을 뽑는다. `with-secret.sh`는 고른 비밀 정보만 넣어 명령을 돌리고 값을 가린다. `log.sh`는 chief의 기록에 한 줄을 더한다 | 도구가 바뀔 때 |
+| [scripts/](scripts/) | `docs/`가 바라는 것을 갖추는 스크립트. `install-chief.sh`는 Claude Code용 `chief` 명령을 `~/.zshrc`나 `~/.bashrc`에 넣는다. `collect-env.sh`는 테스트할 기계의 하드웨어, 소프트웨어, 설정을 뽑는다. `with-secret.sh`는 고른 비밀 정보만 넣어 명령을 돌리고 값을 가린다. `log.sh`는 chief의 기록에 한 줄을 더한다. `check-json.sh`는 에이전트끼리 남기고 주고받는 JSON 파일을 검사한다 | 도구가 바뀔 때 |
 
 `<이름>.ko.md`는 내가 읽는 한국어판이다. 에이전트는 영어판 `<이름>.md`를 읽는다.
 

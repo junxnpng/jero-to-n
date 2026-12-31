@@ -4,3 +4,4 @@
 {"since": "2026-12-30", "what": "A hook that notices a missing line in the history log at the end of a reply", "options": "Add it, for the chief only, or not", "recommended": "Add it, for the chief only", "ask_again": "When setting up a tool"}
 {"since": "2026-12-30", "what": "Where to back up ~/chief", "options": "A private repository (for the user's own machines only), an external disk, or none", "recommended": "The private repository", "ask_again": "When setting up a tool"}
 {"since": "2026-12-30", "what": "Permission to connect to a machine used for tests", "options": "For each job, as guards section 2 says now, or once per machine", "recommended": "", "ask_again": "Before the next test on another machine"}
+{"since": "2026-12-31", "what": "A hook that runs scripts/check-json.sh before a job is reported as finished", "options": "Add it, or leave the check to the chief", "recommended": "Add it", "ask_again": "When setting up a tool"}
