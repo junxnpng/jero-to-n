@@ -1,7 +1,7 @@
 ---
 name: verification-methods
 description: A catalog of what can be verified and how. Read it when choosing how to check a done criterion
-status: draft
+status: agreed
 ---
 
 # Verification methods

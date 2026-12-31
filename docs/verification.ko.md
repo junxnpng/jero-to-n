@@ -1,7 +1,7 @@
 ---
 name: verification
 description: 작업이 끝났다고 말하기 전에 확인하는 방법과 남길 근거. 완료 기준을 정할 때와 결과를 검증할 때 읽는다
-status: draft
+status: agreed
 covers:
   - scripts/check-json.sh
 ---

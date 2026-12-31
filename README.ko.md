@@ -46,6 +46,7 @@ jero-to-n/
 │   ├── models.md
 │   ├── environment.md
 │   └── people.md
+├── skills/                       내 스킬의 원본. 스킬마다 폴더 하나
 └── scripts/                      docs/가 바라는 것을 갖춘다
     ├── install-chief.sh
     ├── test-install-chief.sh
@@ -68,6 +69,7 @@ jero-to-n/
 | [docs/](docs/README.ko.md) | 일하는 방식의 원본. 어느 모델이나 도구에도 맞다. 설정, hook, 스킬은 여기서 만들어 낸다 | 내가 일하는 방식이 바뀔 때 |
 | [personal/](personal/) | 참고하는 내용이고 규칙은 아니다. 나에게만, 지금만 맞는 것: 모델, 내 컴퓨터, 챙겨 보는 사람과 블로그. 한국어만 둔다 | 기계나 모델이 바뀔 때 |
 | [scripts/](scripts/) | `docs/`가 바라는 것을 갖추는 스크립트. `install-chief.sh`는 Claude Code용 `chief` 명령을 `~/.zshrc`나 `~/.bashrc`에 넣는다. `collect-env.sh`는 테스트할 기계의 하드웨어, 소프트웨어, 설정을 뽑는다. `with-secret.sh`는 고른 비밀 정보만 넣어 명령을 돌리고 값을 가린다. `log.sh`는 chief의 기록에 한 줄을 더한다. `check-json.sh`는 에이전트끼리 남기고 주고받는 JSON 파일을 검사한다 | 도구가 바뀔 때 |
+| [skills/](skills/README.ko.md) | 내 스킬의 원본과 그 테스트. 스킬마다 폴더 하나다. 도구에는 링크한다 | 스킬을 더하거나 고치거나 뺄 때 |
 
 `<이름>.ko.md`는 내가 읽는 한국어판이다. 에이전트는 영어판 `<이름>.md`를 읽는다.
 
@@ -111,4 +113,5 @@ jero-to-n/
 
 `docs/`의 문서 맨 위에 있는 `status`가 내가 확정한 것(`agreed`)인지 초안(`draft`)인지 알려 준다.
 
-앞서 만든 것은 다른 브랜치에 있다: `main-before-clean`(jflow 설계)과 `main-before-concept`(설정, 스킬, 첫 jflow와 jflow3).
+앞서 만든 것은 다른 브랜치에 있다: `main-before-clean`(jflow 설계)과 `main-before-concept`(설정, 스킬의 옛 메모, 첫
+jflow와 jflow3).

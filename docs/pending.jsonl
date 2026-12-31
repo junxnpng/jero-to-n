@@ -1,4 +1,3 @@
-{"since": "2026-12-29", "what": "Adding the skills themselves as skills/", "options": "A commit of its own after the documents are reviewed. Only the time is open", "recommended": "", "ask_again": "When all documents are reviewed"}
 {"since": "2026-12-30", "what": "Testing whether models really read the documents the table in AGENTS.md names", "options": "About 30 runs in a temporary repository, or no test", "recommended": "The 30 runs", "ask_again": "When all documents are reviewed"}
 {"since": "2026-12-30", "what": "A hook that shows the unfinished jobs when a session starts", "options": "Add it, or not. The user put it on hold", "recommended": "", "ask_again": "When setting up a tool"}
 {"since": "2026-12-30", "what": "A hook that notices a missing line in the history log at the end of a reply", "options": "Add it, for the chief only, or not", "recommended": "Add it, for the chief only", "ask_again": "When setting up a tool"}

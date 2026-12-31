@@ -1,7 +1,7 @@
 ---
 name: scripts
 description: How to write, test and first run a script that changes existing files, settings or remote state, how to run any script, and how to give the user a command. Read it before writing, running or giving one
-status: draft
+status: agreed
 ---
 
 # Scripts

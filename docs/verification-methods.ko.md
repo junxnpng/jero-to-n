@@ -1,7 +1,7 @@
 ---
 name: verification-methods
 description: 무엇을 어떤 방법으로 검증할 수 있는지 모은 목록. 완료 기준을 확인할 방법을 고를 때 읽는다
-status: draft
+status: agreed
 ---
 
 # 검증 방법 목록

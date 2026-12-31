@@ -1,7 +1,7 @@
 ---
 name: skills
 description: Which skill to use at which stage, and what becomes a skill. Read it when choosing, adding or cleaning up skills
-status: draft
+status: agreed
 ---
 
 # Skills
@@ -28,9 +28,9 @@ The documents say what to keep to; a skill says how to do something. The stages 
   under `already_run` in the request. A reviewer does not run it, because it starts other agents. Its step that sends the code
   to an outside service needs permission ([guards](guards.md) section 2).
 - `jreview-*` and the other `jverify-*` skills are parts that those two call; they are rarely chosen directly.
-- `spec-interview`, `tdd`, `correct`, `technical-writing` and `unslop` start only when the user calls them. Propose the first
-  three by name. When `writing-doc` cannot load the last two, read their files.
-- The skills are not in this repository yet. If one is not installed, do the step as the documents say and tell the user.
+- `spec-interview`, `tdd` and `correct` start only when the user calls them. Propose them by name.
+- The originals are in [skills/](../skills/README.md), which also says what each one needs. If a skill is not linked into the
+  tool you run in, do the step as the documents say and tell the user.
 
 ## 2. What becomes a skill
 
@@ -45,7 +45,8 @@ Do not make one for what the model does well unasked. A rule that always holds g
 
 - Use the `SKILL.md` format, which several tools read. If it needs a feature that only one tool has, say what to do
   without it.
-- Keep the original in one place and link it into each tool. Keep no copies.
+- Keep the original in [skills/](../skills/README.md) and link it into each tool. Keep no copies.
+- Add it to the table there. After every change to a skill, run `skills/tests/run.sh`.
 - Point to the rules in other documents instead of repeating them.
 - When a new model comes out, see whether the result is the same with the skill off. If so on every model still in use,
   propose to delete the skill. If only on the new one, keep it and note that in [personal/models.md](../personal/models.md).

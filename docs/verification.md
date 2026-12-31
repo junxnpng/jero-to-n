@@ -1,7 +1,7 @@
 ---
 name: verification
 description: How to check a job before calling it done, and the evidence to leave. Read it when setting done criteria and when verifying a result
-status: draft
+status: agreed
 covers:
   - scripts/check-json.sh
 ---
