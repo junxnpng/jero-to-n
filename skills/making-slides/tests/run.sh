@@ -15,4 +15,4 @@ if ! "$PY" -c 'import pytest' 2>/dev/null; then
   exit 77
 fi
 cd "$HERE"
-exec "$PY" -m pytest -q -p no:cacheprovider --rootdir "$HERE" tests
+exec "$PY" -m pytest -q -rs -p no:cacheprovider --rootdir "$HERE" tests

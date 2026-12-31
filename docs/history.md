@@ -70,8 +70,8 @@ EOF
 
 **What counts as one job**
 
-- A discussion or research with a conclusion worth finding again is a job; `done` holds the conclusion and its reason. A quick
-  question or a request for a link is a `note`.
+- A discussion or research with a conclusion worth finding again is a job; `done` holds the conclusion and its reason. For a
+  discussion this holds in the log only: it needs no fields and no review. A quick question or a request for a link is a `note`.
 - One job has at most one PR; a PR that replaces a closed one belongs to the same job. A request that needs two PRs is two
   jobs, such as `1228-login-api` and `1228-login-ui`. When it is split after `asked`, end the first with `dropped`, naming
   the new jobs, and add an `asked` or `agreed` line for each in the same reply.

@@ -22,7 +22,7 @@ picture_dpi, svg_missing, figure_text (figure text below 12 pt at shown size).
 Figures from draw.io: `check_figure.py` also runs layout checks (contrast, label_line, box_gap).
 
 ## 2. Visual review (fresh eyes)
-Give a sonnet subagent only the PNG paths (110 dpi), the neighbouring original slides, the lint
+Give a new subagent without your context only the PNG paths (110 dpi), the neighbouring original slides, the lint
 summary lines, the `key:` list of each figure on those slides, and `reference/visual-rubric.md`; ask for `qa/visual-review.md` (verdict line, defect table with
 must/should, 1–5 scores). Do not pass your own reasoning. Fix all "must" items; check whether a
 "must" is a render artefact (font substitution) by reading the slide XML before changing content.
@@ -38,6 +38,8 @@ session (GPT or Claude) to do this: `reference/source-check.md`.
 Append to `qa/metrics.json`: `{run, lint_errors, lint_warnings, visual_must, visual_should}`.
 After the user's PowerPoint pass (H4), keep their saved file as `build/<name>.edited.pptx` and run
 `$PY <bundle>/scripts/edit_count.py build/<name>.pptx build/<name>.edited.pptx --json qa/edit-count.json`;
-put `total` into metrics.json `human_edit_count`. Add new repeat defects to `recurring-defects.md`.
+put `total` into metrics.json `human_edit_count`. Propose a new repeat defect to
+the user as a line for `reference/recurring-defects.md`; do not write it during a deck job (the file belongs to the
+skill, and a deck's names and content never go into it).
 Between versions whose slides moved or were added (v1 → v2), pass the new version's map:
 `edit_count.py ../v1/build/x.pptx build/x.pptx --map build/x.map.json --json qa/edit-count-v1-v2.json`.

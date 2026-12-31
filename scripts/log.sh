@@ -36,10 +36,11 @@ quote() {
   printf '"%s"' "$text"
 }
 
-branch=none
+branch=
 case ${1:-} in
   -h | --help) usage; exit 0 ;;
-  --branch) [ $# -ge 2 ] || { usage >&2; exit 1; }; branch=$2; shift 2 ;;
+  --branch) [ $# -ge 2 ] || { usage >&2; exit 1; }; branch=$2; shift 2
+    [[ $branch =~ ^[^[:space:]:]+:[^[:space:]:]+$ ]] || refuse "not a branch such as my-app:1228-login-bug: $branch" ;;
 esac
 [ $# = 4 ] || { usage >&2; exit 1; }
 job=$1 step=$2 source=$3 what=$4
@@ -53,12 +54,11 @@ case $step in
   *) [ "$job" != - ] || refuse "the step $step needs a job" ;;
 esac
 [[ $source =~ ^[^[:space:]@]+:[^[:space:]@]+@[^[:space:]@]+$ ]] || refuse "not a source such as claude:1a2b3c4d@mac-mini: $source"
-[ "$branch" = none ] || [[ $branch =~ ^[^[:space:]:]+:[^[:space:]:]+$ ]] || refuse "not a branch such as my-app:1228-login-bug: $branch"
-[ "$step" != pr-open ] || [ "$branch" != none ] || refuse 'the step pr-open needs --branch'
+[ "$step" != pr-open ] || [ -n "$branch" ] || refuse 'the step pr-open needs --branch'
 [[ $what == *[![:space:]]* ]] || refuse 'nothing to write'
 
 line="{\"time\":\"$(date '+%Y-%m-%d %H:%M')\",\"job\":$(quote "$job"),\"step\":$(quote "$step")"
-[ "$branch" = none ] || line+=",\"branch\":$(quote "$branch")"
+[ -z "$branch" ] || line+=",\"branch\":$(quote "$branch")"
 line+=",\"what\":$(quote "$what"),\"source\":$(quote "$source")}"
 [[ $line != *[$'\001'-$'\037'$'\177']* ]] || refuse 'the text holds a control character'
 
@@ -66,6 +66,7 @@ if command -v iconv > /dev/null; then
   printf '%s' "$line" | iconv -f UTF-8 -t UTF-8 > /dev/null 2>&1 || refuse 'the text is not valid UTF-8'
 fi
 
+[ ! -d "$file" ] || refuse "the log is a folder: $file"
 umask 077
 mkdir -p "$(dirname "$file")"
 # One at a time: a long line is not written in one go, and another run could write into it.

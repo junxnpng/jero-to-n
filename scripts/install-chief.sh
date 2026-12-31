@@ -4,7 +4,8 @@
 #
 # `chief` opens a session in the chief's folder, names it "chief" and puts into the
 # session's own instructions that it is the chief. Agents started by that session do
-# not get these instructions, except a fork, which copies its parent. Arguments go on to claude: `chief --resume`.
+# not get these instructions, except a fork, which copies its parent (docs/settings.md). Arguments go
+# on to claude: `chief --resume`.
 set -euo pipefail
 : "${HOME:?is not set}"
 
@@ -163,7 +164,8 @@ if [ -e "$rc" ]; then
   cat "$rc" > "$backup"
   echo "backup: $backup"
 fi
-# Written through the file, so that a linked start file stays a link and keeps its mode.
-cat "$tmp/new" > "$rc"
+# Written through the file, so that a linked start file stays a link and keeps its mode. That is not
+# one step: when it breaks off, the backup named above is the way back.
+cat "$tmp/new" > "$rc" || die "$rc was not written whole${backup:+; the old text is in $backup}"
 echo "changed: $rc"
 echo "Open a new terminal, or run: $source_line"

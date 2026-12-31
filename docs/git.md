@@ -41,6 +41,8 @@ How a job that changes a repository gets from its base branch to a merged PR.
   the tests, unchanged. Later pushes follow section 5.
 - Push only the job's own branch: to the user's fork if there is one, otherwise to `origin`. Never push directly to a fork's
   original (usually `upstream`); only open a PR there.
+- When the job's branch may not be pushed to `origin` and the user has no fork, make one under the user's account. The order
+  for a PR there covers that; without such an order, ask.
 - After an amend or a rebase, use `--force-with-lease`, on the job's own branch only.
 
 **When the user ordered a direct push to the base branch:**
@@ -76,7 +78,8 @@ Do this without asking again.
 | Closed without a merge | Ask the user what to do with the job |
 | No change for 7 days | Stop and tell the user |
 
-- After any change to the code, however small, a new agent reviews before the push.
+- After any change to the code, however small, a new agent reviews before the push. Only a job that skipped the review as low
+  risk reruns its checks instead, as long as the change leaves the risk low.
 - A comment posted from the user's account ends with a line that says an agent wrote it.
 
 ## 6. The end

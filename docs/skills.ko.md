@@ -2,6 +2,8 @@
 name: skills
 description: 어느 단계에서 어떤 스킬을 쓰는지, 무엇을 스킬로 만드는지. 스킬을 고르거나 더하거나 정리할 때 읽는다
 status: agreed
+covers:
+  - skills/
 ---
 
 # 스킬

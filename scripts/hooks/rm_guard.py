@@ -3,14 +3,18 @@
 
 Refused, without asking, each also as "everything in it" (`/*`, `/usr/*`, `~/.*`):
   - `/` and a top-level folder (`/etc`, `/opt`, `/tmp`, ...);
-  - a folder directly in a system folder (`/usr/lib`);
+  - a folder directly in one of these: /System, /Library, /usr, /bin, /sbin, /lib, /lib64, /boot and
+    /private (`/usr/lib`);
   - the home folder and any folder above it;
   - a folder directly under /home or /Users.
-A pattern that names some files (`/tmp/job-*`, `~/*.bak`) passes, and so does every other path.
+Capital and small letters count as the same, as on the usual disk of macOS.
+A pattern that names some files (`/tmp/job-*`, `~/*.bak`) passes, and so does every other path, also a
+folder in /etc, /var or /opt (`/var/lib`).
 
-How the command is read is in hook_input.py. Not seen, so these pass: a path with a value that the
-hook cannot know (`"$DIR"/*`), find -delete, a delete through xargs, a script or another program, and
-a command that cannot be read (unbalanced quotes). The hook does not replace the tool's own rules.
+How the command is read, and what is not seen, is in hook_input.py. These pass too: a path with a value
+that the hook cannot know (`"$DIR"/*`), find -delete, a delete through xargs, a script or another
+program, and a command that cannot be read (unbalanced quotes). The hook does not replace the tool's
+own rules.
 
 Input: the JSON of the call on stdin. A refusal exits 2 with the reason on stderr.
 """
@@ -24,19 +28,21 @@ from hook_input import UNKNOWN
 
 ANYTHING = re.compile(r"(?=.*[*?\[])(?:[.*?]|\[[^\]]*\])+")  # a name of wildcards and dots only
 BRACES = re.compile(r"\{([^{}]*,[^{}]*)\}")
-HOMES = ("/home", "/Users")
+# In small letters, as protected() compares.
+HOMES = ("/home", "/users")
 # Without the folders in which single files come and go, such as /etc and /dev.
-SYSTEM = ("/System", "/Library", "/usr", "/bin", "/sbin", "/lib", "/lib64", "/boot", "/private")
+SYSTEM = ("/system", "/library", "/usr", "/bin", "/sbin", "/lib", "/lib64", "/boot", "/private")
 
 
 def protected(path, home):
     """Why deleting this normalized absolute path is refused, or None."""
-    parent = os.path.dirname(path)
+    small, home = path.lower(), home.lower()
+    parent = os.path.dirname(small)
     if path == "/":
         return "the root folder"
     if parent == "/":
         return f"the top-level folder {path}"
-    if path == home or home.startswith(path.rstrip("/") + "/"):
+    if small == home or home.startswith(small + "/"):
         return f"the home folder or a folder above it ({path})"
     if any(fnmatch.fnmatchcase(p, parent) for p in HOMES):
         return f"a home folder ({path})"
@@ -101,7 +107,7 @@ def main():
     home = os.path.normpath(os.environ.get("HOME") or os.path.expanduser("~"))
     try:
         found = reasons(command, hook_input.folder(data), home)
-    except ValueError:
+    except hook_input.UNREADABLE:
         return 0
     if found:
         print("Blocked by rm_guard: this deletes a protected folder: " + "; ".join(found)

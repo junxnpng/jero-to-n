@@ -29,7 +29,7 @@ python3 ~/.claude/skills/jverify-mutation/scripts/mutation.py [--base origin/mai
 
 | exit | meaning |
 |---|---|
-| 0 | pass |
+| 0 | pass; or no Go code or test was changed, and then nothing was checked |
 | 1 | fail: see the checks below |
 | 2 | unknown: gremlins missing or gave no report, go test did not run, no Go, or the change is empty |
 | 3 | usage or git error, or an internal error |

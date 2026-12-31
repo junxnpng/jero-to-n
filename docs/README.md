@@ -61,6 +61,7 @@ One word for one thing, in every document.
 | log | `~/chief/history/log.jsonl` |
 | lessons | `docs/lessons.jsonl` |
 | document | A `.md` file in `docs/` |
+| field | An entry of a JSON file or of the frontmatter, or a row of the table that is confirmed at the start of a job |
 | job's folder, job's file | `~/chief/jobs/<job>/` and the `job.json` in it |
 | working copy | The copy of a repository that a job changes |
 | source | In the log: which session and agent a line comes from |

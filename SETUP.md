@@ -3,7 +3,8 @@
 [한국어](SETUP.ko.md)
 
 The order of connecting this repository to a coding tool on a machine. It is the same for every tool. Afterwards the tool
-works by these documents in any folder, and blocks what they forbid.
+works by these documents in any folder, and blocks what they forbid. This page describes `scripts/connect.py` and
+`scripts/hooks/`; they change together.
 
 What to say to it: "Read `SETUP.md` and set up this tool." If the model is new too, go on with
 [model-onboarding](docs/model-onboarding.md) afterwards.
@@ -44,7 +45,7 @@ Show in a table where each row of [guards](docs/guards.md) goes, and add them wh
 | What the beginning of a command shows (merging and closing a PR, shutting down, stopping processes by a name pattern, printing all environment variables) | A deny rule of the tool |
 | Opening files with logins, keys or tokens | A rule that denies reading them. See whether it also holds for shell commands; if not, the sandbox |
 | What only shows when the command is taken apart | The hooks below |
-| What needs the user's yes (guards section 2) | A rule of the tool that asks before the action |
+| What needs the user's yes (guards section 2) | A rule of the tool that asks before the action. Find out too how to start one session with the permissions of its job only ([chief](docs/chief.md) section 3) |
 | What needs judgment | Stays text |
 
 The shared hooks are in [scripts/hooks/](scripts/hooks/). They work as they are in a tool that calls a hook before a tool call,
@@ -53,8 +54,8 @@ thin script that translates.
 
 | Hook | What it blocks | Attach it to |
 |---|---|---|
-| `rm_guard.py` | Deleting system folders and home folders | Shell commands |
-| `git_push_guard.py` | Deleting a remote branch, a force push to `main` or `master` | Shell commands |
+| `rm_guard.py` | Deleting system folders and home folders; the list is at the top of the file | Shell commands |
+| `git_push_guard.py` | Deleting a remote branch or tag, a force push to `main` or `master` | Shell commands |
 | `secret_guard.py` | Writing something that looks like a token or a private key into a file or a command | Shell commands, and the tools that write or edit files |
 
 Then test them with examples that do no harm even when they are not blocked:

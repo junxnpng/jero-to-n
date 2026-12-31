@@ -98,8 +98,9 @@ Each round (1차, 2차, …) runs the same stages on the named slides only:
 3. Prove only the named slides changed: `edit_count.py qa/pre-…/<name>.round<N>.pptx build/<name>.pptx`.
 4. Append a section per round to one report: what changed per slide, checks, open decisions, and a
    skill-usage table (stage · skill · what was done). Close decisions the user answered.
-5. A remark that a check should have caught → add or widen the check, with a test that fails on
-   the old figure and passes on the fixed one, and a line in `recurring-defects.md`.
+5. A remark that a check should have caught → propose to the user a new or wider check, with a test
+   that fails on the old figure and passes on the fixed one, and a line in `recurring-defects.md`.
+   That is a change of the skill and a job of its own; no names or content of the deck go into it.
 
 ## Rules
 - Only slides named by the user change in reference mode; lint `--base` proves the rest is untouched.

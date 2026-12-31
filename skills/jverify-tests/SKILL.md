@@ -30,7 +30,7 @@ python3 ~/.claude/skills/jverify-tests/scripts/tests.py [--base origin/main] [--
 
 | exit | meaning |
 |---|---|
-| 0 | pass: nothing got worse, or no Go package was touched |
+| 0 | pass: nothing got worse; or no Go package was touched, and then nothing was checked |
 | 1 | fail: see the checks below |
 | 2 | unknown: an unstable test, tests that do not build on the base either, no test ran, no Go, or the change is empty |
 | 3 | usage or git error, or an internal error |

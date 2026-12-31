@@ -242,6 +242,60 @@ class Real(unittest.TestCase):
         self.assertEqual((code, self.status(result)), (1, {"A-0": "pass", "I-7": "pass", "H-1": "fail", "A-1": "pass"}))
         self.assertTrue(result["checks"][2]["evidence"][0].endswith(f": {CACHE}"))
 
+    def one_commit(self):
+        """What `git reset --soft <base>` and a commit leave: the same files in one commit."""
+        g = self.repo.git
+        sha = g("commit-tree", g("rev-parse", "HEAD^{tree}"), "-p", g("merge-base", "origin/main", "HEAD"),
+                "-m", "one")
+        g("reset", "-q", "--hard", sha)
+
+    def test_one_commit_passes_when_the_test_side_locked_its_own_commit(self):
+        self.accept()
+        self.lock(ID)
+        self.implement()
+        self.one_commit()
+        code, result = self.check()
+        self.assertEqual((code, self.status(result)["I-7"], self.status(result)["H-1"]), (0, "pass", "pass"))
+        self.assertIn("one commit", result["checks"][2]["why"])
+
+    def test_one_commit_fails_when_the_locked_commit_mixed_files(self):
+        self.accept(extra={CACHE: self.repo.read(CACHE) + "\n"})
+        self.lock(ID)
+        self.implement({CACHE: self.repo.read(CACHE) + "\n\n"})
+        self.one_commit()
+        code, result = self.check()
+        self.assertEqual((code, self.status(result)["H-1"]), (1, "fail"))
+
+    def test_one_commit_fails_when_only_a_later_lock_is_clean(self):
+        self.accept(extra={CACHE: self.repo.read(CACHE) + "\n"})
+        self.lock(ID)
+        self.decide(GOOD.replace("Wording.", "Tone."))
+        self.lock(ID)
+        self.one_commit()
+        self.assertEqual(self.status(self.check()[1])["H-1"], "fail")
+
+    def test_one_commit_that_differs_from_the_lock_fails(self):
+        self.accept()
+        self.lock(ID)
+        self.implement({TEST: TEST_CODE + "\n", CACHE: self.repo.read(CACHE) + "\n"})
+        self.one_commit()
+        code, result = self.check()
+        self.assertEqual((code, self.status(result)["I-7"], self.status(result)["H-1"]), (1, "fail", "fail"))
+
+    def test_one_commit_is_unknown_when_the_locked_commit_is_gone(self):
+        self.accept()
+        self.lock(ID)
+        self.implement()
+        self.one_commit()
+        file = self.locks / f"{ID}.json"
+        lock = json.loads(file.read_text())
+        for commit in ("0" * 39 + "1", None, "--all"):
+            with self.subTest(commit=commit):
+                lock["history"][0]["commit"] = commit
+                file.write_text(json.dumps(lock))
+                code, result = self.check()
+                self.assertEqual((code, self.status(result)["H-1"]), (2, "unknown"))
+
     def test_replaces_files_may_be_in_the_acceptance_commit_and_go_to_a_person(self):
         old = "internal/cache/cache_test.go"
         text = GOOD + f'[[replaces]]\nfile = "{old}"\naction = "rewrite"\nreason = "pins the old order"\n'

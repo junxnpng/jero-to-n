@@ -281,7 +281,7 @@ def run(repo, base_ref, head_ref, opts, folder):
             if any(f.path.endswith(".go") for f in changes):
                 return _unknown(result, "Go files changed, but no package with a go.mod above it was found")
             notes.append("no Go package is touched by the change; no test was run")
-            result["checks"] = [{"id": "T-run", "status": "pass", "why": "nothing to run", "evidence": []}]
+            result["checks"] = [{"id": "T-run", "status": "pass", "why": "no Go package touched: no test was run", "evidence": []}]
             return result
         # The base first; its folder goes before the head's code runs.
         base_side = run_side(base_tree, folders, whole, log, opts)

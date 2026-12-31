@@ -113,7 +113,8 @@ no file.
   checked, the reason. Long output stays in a file; give its path.
 - `result` of the review is `pass`, `blocked`, `skipped` or `not checked`. `note` says what the blocking findings were and what
   was done; for a skipped or missing review, why.
-- `not_checked` holds what else was not checked and may matter, with the reason. `look_at` holds what the user should look at.
+- `not_checked` holds what else was not checked and may matter, with the reason. `look_at` holds what the user should look at,
+  also problems from before the job that the review found.
 - Do not write the result as a whole. `scripts/check-json.sh out/report.json` works it out: `fail` when a criterion failed or
   the review blocks; otherwise `partly not checked` when a criterion or the review was not checked; otherwise `pass`. It refuses
   a result without evidence, and a report that leaves out a done criterion of the `job.json` one folder up. Whether the evidence

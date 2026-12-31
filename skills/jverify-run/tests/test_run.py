@@ -47,7 +47,7 @@ FAKE = textwrap.dedent('''\
         result = {"schema": 1, "skill": spec.get("skill", skill), "head": spec.get("head", args["--head"]),
                   "base": spec.get("base", "b" * 40), "status": status,
                   "checks": [{"id": "X-1", "status": status, "why": "fake", "evidence": []}],
-                  "needs_person": spec.get("needs_person", []), "notes": []}
+                  "needs_person": spec.get("needs_person", []), "notes": spec.get("notes", [])}
         for k in ("checks", "needs_person"):
             if k + "_raw" in spec:
                 result[k] = spec[k + "_raw"]
@@ -121,6 +121,14 @@ class Fake(unittest.TestCase):
             self.assertEqual((argv["--head"], argv["--base"], argv["--repo"]), (self.head, self.base, str(self.repo)))
             self.assertEqual(argv["--out"], str(self.out / name))
         self.assertIn("jverify-run: pass", text)
+
+    def test_the_notes_of_a_skill_are_passed_on(self):
+        self.skill("jverify-tests", notes=["no test was run", 5])
+        code, result, text = self.run_it()
+        self.assertEqual(code, 0)
+        self.assertIn("jverify-tests: no test was run", result["notes"])
+        self.assertIn("jverify-tests: no test was run", text)
+        self.assertFalse([n for n in result["notes"] if "5" in n])
 
     def test_a_failing_skill_fails_the_run_and_the_others_still_run(self):
         self.skill("jverify-intake", status="fail")

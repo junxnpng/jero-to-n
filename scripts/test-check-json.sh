@@ -123,10 +123,12 @@ ok 'a run with a result' passes run.json '.result = "12 % faster"'
 ok 'a machine under another name' refused machines/lab-1.json '.machine = "lab-2"' 'not the name of the file'
 ok 'a machine without a date' refused machines/lab-1.json '.checked = "today"' 'checked is not a date'
 ok 'a permission without a date' refused allowed.jsonl '.date = ""' 'line 1: date is not a date'
+ok 'a day that does not exist' refused allowed.jsonl '.date = "2026-99-99"' 'line 1: date is not a date'
 ok 'another permission' refused allowed.jsonl '.answer = "anything"' 'line 1: answer is not'
 ok 'that a machine is no company machine' passes allowed.jsonl '.answer = "not a company machine"'
 ok 'a permission without a source' refused allowed.jsonl '.source = ""' 'line 1: source is empty'
 ok 'a name with a value behind it' refused secrets.jsonl '.names = ["HF_TOKEN=abc"]' 'line 1: names is not a list of names'
+ok 'a name in small letters' refused secrets.jsonl '.names = ["hf_token"]' 'names of variables in capitals'
 ok 'a tool that is logged in' passes secrets.jsonl '.names = [] | .how = "logged in"'
 ok 'a name without a use yet' passes secrets.jsonl '.task = "" | .how = ""'
 ok 'a name without limits' refused secrets.jsonl '.limits = ""' 'limits is empty'
@@ -137,6 +139,7 @@ echo '{"since": "2026-12-31", "what": "a", "options": "b", "recommended": "", "a
 ok 'a lesson' passes lessons.jsonl .
 ok 'a lesson without a date' refused lessons.jsonl '.since = "today"' 'since is not a date'
 ok 'a lesson without a number' refused lessons.jsonl '.times = "two"' 'times is not a number'
+ok 'a lesson with half a time' refused lessons.jsonl '.times = 1.5' 'times is not a number'
 ok 'a lesson without a proposal' refused lessons.jsonl '.proposal = ""' 'a field is empty'
 ok 'something put off' passes pending.jsonl .
 ok 'something put off without a date' refused pending.jsonl '.since = 2026' 'since is not a date'
@@ -199,6 +202,9 @@ ok 'a missing file' eval '! check "$tmp/none/report.json" && grep -qF "cannot be
 ok 'a name without a check' eval '! check "$tmp/other.json" && grep -qF "no check for a file of this name" "$tmp/err"'
 change report.json .
 ok 'one bad file among good ones' eval '! check "$tmp/report.json" "$tmp/job.json" && grep -qF "partly not checked" "$tmp/out"'
+cp "$tmp/good/machines/lab-1.json" "$tmp/machines/"
+ok 'a machine named from inside its folder' eval '(cd "$tmp/machines" && check lab-1.json)'
+ok 'an unknown option' eval '! check --nonsense && grep -qF Usage "$tmp/err"'
 ok 'no file' eval '! check && grep -qF Usage "$tmp/err"'
 
 if [ "$fails" != 0 ]; then echo "$fails failed"; exit 1; fi

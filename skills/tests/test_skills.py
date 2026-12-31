@@ -1,7 +1,10 @@
 """Every skill folder has the same shape and points only to what is here."""
+import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -80,6 +83,19 @@ class Skills(unittest.TestCase):
             with self.subTest(script=script.name):
                 r = subprocess.run([python, str(script), "--help"], capture_output=True, text=True)
                 self.assertIn(r.returncode, (0, 3), r.stderr)
+
+    def test_the_runner_names_a_test_that_was_left_out(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder, "skills")
+            for name in ("tests", "making-slides/tests"):
+                (root / name).mkdir(parents=True)
+            shutil.copy(ROOT / "tests" / "run.sh", root / "tests")
+            (root / "making-slides/tests/run.sh").write_text("echo 'SKIPPED [1] a.py:1: no list'; echo '1 passed'\n")
+            r = subprocess.run(["bash", str(root / "tests/run.sh"), "making-slides"], capture_output=True, text=True,
+                               env={**os.environ, "TMPDIR": folder})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.splitlines()[:2],
+                         ["ok       making-slides: 1 passed ", "         SKIPPED [1] a.py:1: no list"])
 
     def test_both_readmes_name_every_skill(self):
         for readme in ("README.md", "README.ko.md"):

@@ -196,6 +196,16 @@ class Steps(unittest.TestCase):
         self.assertIn("worktree", text)
         self.assertTrue((run / "repros" / "F1.json").exists())
 
+    def test_removing_a_worktree_leaves_the_records_of_others(self):
+        trees = [Path(self.repo.path, ".jreview", "worktrees", f"x-repro-{n}") for n in ("mine", "other")]
+        for tree in trees:
+            self.repo.git("worktree", "add", "-q", "--detach", str(tree), self.head)
+            shutil.rmtree(tree)                                 # gone, but git still has its record
+        repros.remove_worktree(self.repo.path, str(trees[0]))
+        self.assertEqual([Path(line).name for line in self.worktrees()], ["x-repro-other"])
+        repros.remove_worktree(self.repo.path, str(trees[1]))
+        self.assertEqual(self.worktrees(), [])
+
     def test_a_second_start_while_the_first_runs_is_refused(self):
         run = self.run_dir()
         real, inner = repros.git, []

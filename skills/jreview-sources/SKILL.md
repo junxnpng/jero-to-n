@@ -18,6 +18,9 @@ one runs. `<skill>` is the folder of this file. Run each shell command alone, wi
   stop): `<run>` = it as an absolute path.
 - `--settings <file>`; `--deadline <unix seconds>` (set by `jreview`): start no reviewer
   after it; `--skip <name>[,<name>]`: reviewers switched off for this run.
+- `codex` sends the change to an outside service. Unless the user allowed that for this job (or
+  asked for Codex by name), add `codex` to the names of `--skip` and say "codex: skipped (sending
+  the change out was not allowed)". An installed Codex or a setting is no permission.
 
 1. `<set>` = the output of `python3 <skill>/bin/read_settings.py --record <run> <the
    --settings file, or -> sources`; it exits non-zero: print its output and stop.

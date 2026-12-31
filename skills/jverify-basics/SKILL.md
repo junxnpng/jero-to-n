@@ -1,6 +1,6 @@
 ---
 name: jverify-basics
-description: The baseline for verifying a code change before calling it done - what "done" means, the order of checks, what you must never do to make checks pass, and how to report what you ran and what you could not. Use when a code change is about to be reported as finished, when asked to verify or check a change, or before handing a change to a person or another agent.
+description: The checks to run by hand on a code change that jverify-run does not cover - what "done" means for code, the order of checks, what never to do to get a pass, and what evidence the report needs. Use for code that is not Go, or when the jverify scripts are not installed; for a Go change use jverify-run.
 ---
 
 # jverify-basics: verifying a change
@@ -39,6 +39,8 @@ After any fix, run again from step 2 on the new code: an earlier pass does not c
 
 ## 3. Never do this to get a pass
 
+Where the user has rules of their own on this, they come first.
+
 - Do not delete, rename, skip or weaken existing tests, test data or assertions. Add tests
   instead. If an existing test is wrong, stop and say so: replacing it is a person's call.
 - Do not add suppression comments (`//nolint`, `# noqa`, `eslint-disable`, `@ts-ignore`,
@@ -54,8 +56,9 @@ After any fix, run again from step 2 on the new code: an earlier pass does not c
 
 ## 4. Report
 
-End with this block, filled from real output. Keep the commands exact so a person can
-run them again.
+The form is the user's: where their instructions say how to report a verification, use that.
+Without one, use the block below. Either way the report holds what the block names, from real
+output, with the exact commands so that a person can run them again.
 
 ```markdown
 ## Verification
@@ -75,8 +78,8 @@ Needs a person:
   a needed suppression, an unstable test>
 ```
 
-Write "none" under a heading rather than leaving it out. A report without "Not checked"
-reads as "everything was checked".
+Always say what was not checked, also when it is nothing: without that a report reads as
+"everything was checked".
 
 ## More checks
 

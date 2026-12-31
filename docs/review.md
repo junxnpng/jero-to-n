@@ -21,8 +21,8 @@ If you are the reviewer, sections 3 to 5 are your job.
 
 - **A higher model than the worker's reviews, or at least one on the same level when no higher one can be used.** The order is
   in [personal/models.md](../personal/models.md).
-- **If the tool cannot start a new agent,** prepare what the reviewer gets, and ask the user to open a review session with
-  it. Until then the review is "not checked".
+- **If the tool cannot start a new agent,** prepare what the reviewer gets, and ask the chief to start it. Without a chief, ask
+  the user to open a review session with it. Until then the review is "not checked".
 
 ## 2. What the reviewer gets
 
@@ -151,6 +151,9 @@ After three blocks, stop and ask the user.
 This is separate from the review of a job. It looks at everything, not at one change.
 
 - A pipeline of its own is to run it regularly. Until there is one, it is done when the user orders it.
+- The request is that of section 2, with `files` as the result. Every defect gets a level in `findings`, however old it is, and
+  `before_the_job` stays empty.
+- When it is split, each part has its own reviewer and its own folder in `out/`. They may run at the same time.
 - What it finds becomes new jobs. It does not block the jobs that are running.
 
 ## Limits

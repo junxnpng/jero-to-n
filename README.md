@@ -47,7 +47,7 @@ jero-to-n/
 │   ├── models.md
 │   ├── environment.md
 │   └── people.md
-├── skills/                       The originals of my skills, one folder each
+├── skills/                       the originals of my skills, one folder each
 └── scripts/                      for what docs/ asks for
     ├── install-chief.sh
     ├── test-install-chief.sh
@@ -78,7 +78,8 @@ tests and the runs of evaluation tests.
 | [scripts/](scripts/) | Scripts for what `docs/` asks for. `install-chief.sh` adds the `chief` command for Claude Code to `~/.zshrc` or `~/.bashrc`. `collect-env.sh` prints the hardware, software and settings of a machine for a test. `with-secret.sh` runs a command with only the named secrets and hides their values. `log.sh` adds a line to the chief's log. `check-json.sh` checks the JSON files that agents keep and hand to each other. `connect.py` links a tool to this repository, with a backup and a way back. `hooks/` blocks what [guards](docs/guards.md) forbids | When a tool changes |
 | [skills/](skills/README.md) | The originals of my skills, one folder each, with their tests. The tools get links to them | When a skill is added, changed or dropped |
 
-`<name>.ko.md` is the Korean version of `<name>.md`, for me to read. Agents read the English one.
+`<name>.ko.md` is the Korean version of `<name>.md`, for me to read. Agents read the English one, and the
+Korean one only for the form of a report to me.
 
 ## Documents
 

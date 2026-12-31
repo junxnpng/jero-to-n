@@ -234,7 +234,7 @@ def run(repo, base_ref, head_ref, opts, folder):
         tests = [f for f in changes if is_test(f.path) and not f.submodule]
         if not code and not tests:
             notes.append("no Go code or test changed; nothing to mutate")
-            result["checks"] = [check("M-run", "pass", "nothing to check")]
+            result["checks"] = [check("M-run", "pass", "no Go code or test changed: nothing was checked")]
             return result
         side = {"base": lambda f: None if f.status == "added" else blobs.data(f.old_blob),
                 "head": lambda f: None if f.status == "deleted" else blobs.data(f.new_blob)}

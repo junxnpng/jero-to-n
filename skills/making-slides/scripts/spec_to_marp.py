@@ -62,8 +62,7 @@ def slide_md(s, rel):
     elif role == "section":
         lines += ["<!-- _class: lead -->", f"## {s.get('caption', '')}", f"# {s.get('title', '')}"]
     elif role == "disclaimer":
-        lines += ["# Disclaimer", "", "All of the information contained in this document is considered confidential. "
-                  "See the PowerPoint version for the full disclaimer."]
+        lines += ["# Disclaimer", "", "See the PowerPoint version for the disclaimer."]
     elif role == "end":
         lines += ["<!-- _class: lead -->", "<!-- _paginate: false -->", "# End of Document"]
     else:

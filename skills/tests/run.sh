@@ -5,7 +5,8 @@
 #
 # Needs Python 3.11 or newer and git. jverify-* also needs Go, gitleaks, gremlins, staticcheck and
 # govulncheck; jreview needs pytest for python3; making-slides needs the Python of its settings. A
-# suite that cannot run says "skipped", and that is not a pass.
+# suite that cannot run says "skipped", and that is not a pass. A single test that a suite left out
+# is named under it; it does not change the exit code.
 # Exit code: 0 all passed, 1 a suite failed, 77 none failed and at least one was skipped.
 set -euo pipefail
 
@@ -60,7 +61,8 @@ for i in "${!names[@]}"; do
   rc=0
   wait "${pids[$i]}" || rc=$?
   case $rc in
-    0) echo "ok       ${names[$i]}: $(grep -E '^Ran |^OK|passed' "$logs/${names[$i]}" | tr '\n' ' ')" ;;
+    0) echo "ok       ${names[$i]}: $(grep -E '^Ran |^OK|passed' "$logs/${names[$i]}" | tr '\n' ' ')"
+       grep -E '^SKIPPED' "$logs/${names[$i]}" | sed 's/^/         /' || true ;;
     77) echo "skipped  ${names[$i]}: $(tail -n 1 "$logs/${names[$i]}")"; skipped=1 ;;
     *) echo "FAIL     ${names[$i]}: $logs/${names[$i]}"; tail -n 15 "$logs/${names[$i]}"; failed=1 ;;
   esac

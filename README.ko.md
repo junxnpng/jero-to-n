@@ -61,7 +61,7 @@ jero-to-n/
     ├── test-check-json.sh
     ├── connect.py
     ├── test-connect.py
-    ├── hooks/                    여러 도구가 함께 쓰는 막는 장치
+    ├── hooks/                    금지된 명령을 막는 hook. 여러 도구가 함께 쓴다
     └── test-hooks.py
 ```
 
@@ -77,7 +77,8 @@ jero-to-n/
 | [scripts/](scripts/) | `docs/`가 바라는 것을 갖추는 스크립트. `install-chief.sh`는 Claude Code용 `chief` 명령을 `~/.zshrc`나 `~/.bashrc`에 넣는다. `collect-env.sh`는 테스트할 기계의 하드웨어, 소프트웨어, 설정을 뽑는다. `with-secret.sh`는 고른 비밀 정보만 넣어 명령을 돌리고 값을 가린다. `log.sh`는 chief의 기록에 한 줄을 더한다. `check-json.sh`는 에이전트끼리 남기고 주고받는 JSON 파일을 검사한다. `connect.py`는 도구를 이 저장소에 연결하고, 백업하고, 되돌린다. `hooks/`는 [guards](docs/guards.ko.md)가 금지한 것을 막는다 | 도구가 바뀔 때 |
 | [skills/](skills/README.ko.md) | 내 스킬의 원본과 그 테스트. 스킬마다 폴더 하나다. 도구에는 링크한다 | 스킬을 더하거나 고치거나 뺄 때 |
 
-`<이름>.ko.md`는 내가 읽는 한국어판이다. 에이전트는 영어판 `<이름>.md`를 읽는다.
+`<이름>.ko.md`는 내가 읽는 한국어판이다. 에이전트는 영어판 `<이름>.md`를 읽고, 나에게 하는 보고의
+형식만 한국어판에서 본다.
 
 ## 문서
 

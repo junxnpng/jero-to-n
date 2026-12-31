@@ -5,8 +5,8 @@ set +x # First of all, so that `bash -x` does not show the values.
 #
 # The values are read from a shell file with lines such as: export HF_TOKEN='...'
 #
-# The command gets no terminal, and its output comes line by line, so binary output belongs in
-# a file. The script ends when everything the command started has closed its output. To stop a
+# The command gets no terminal, and its output comes line by line, the last line with a line end,
+# so binary output belongs in a file. The script ends when everything the command started has closed its output. To stop a
 # long command, stop the command itself and not this script.
 set -u
 
@@ -45,7 +45,10 @@ values() {
 
 # Longest value first, so that a value inside a longer one does not leave the rest of it.
 hide() {
-  LC_ALL=C awk -v names="${names[*]}" '
+  local by_line=()
+  # mawk, the awk of Debian and Ubuntu, waits for 4096 bytes when it reads a pipe.
+  case $(awk -W version 2>&1 < /dev/null) in mawk*) by_line=(-W interactive) ;; esac
+  LC_ALL=C awk ${by_line[@]+"${by_line[@]}"} -v names="${names[*]}" '
     BEGIN {
       count = split(names, name, " ")
       for (i = 1; i <= count; i++) {

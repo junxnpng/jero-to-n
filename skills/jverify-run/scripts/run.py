@@ -61,7 +61,7 @@ def run_skill(skills_dir, skill, repo, head, base_tip, out, log, timeout):
     """{skill, status, exit, why, result, checks, needs_person}. status is pass, fail,
     unknown, error (no valid result) or not-run (not installed)."""
     row = {"skill": skill, "status": "not-run", "exit": None, "why": "", "result": None,
-           "checks": [], "needs_person": [], "recommended": None}
+           "checks": [], "needs_person": [], "recommended": None, "notes": []}
     script = script_of(skills_dir, skill)
     if script is None:
         row["why"] = f"not installed in {skills_dir}"
@@ -104,6 +104,7 @@ def run_skill(skills_dir, skill, repo, head, base_tip, out, log, timeout):
                why="; ".join(f"{c['id']} {c['status']}" for c in result["checks"]
                              if c.get("status") != "pass") or "every check passed")
     row["base"] = result["base"]
+    row["notes"] = [n for n in result.get("notes") or [] if isinstance(n, str)]
     return row
 
 
@@ -178,6 +179,7 @@ def run(repo, base_ref, head_ref, skills_dir, out, timeout):
             rows.append(run_skill(skills_dir, skill, repo, head, base_tip, out, log, timeout))
     else:
         notes.append(f"{FIRST} gave no list of skills to run; nothing else ran")
+    notes += [f"{r['skill']}: {n}" for r in rows for n in r["notes"]]
     outcome, reasons = verdict(rows)
     status = {"pass": "pass", "fail": "fail"}.get(outcome, "unknown")   # exit 2 is unknown in the contract
     result = {

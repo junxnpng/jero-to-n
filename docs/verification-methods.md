@@ -39,7 +39,7 @@ and **what it does not show**. When and how much to verify is decided in [verifi
 | Method | What it shows | How | Evidence | What it does not show | Source |
 |---|---|---|---|---|---|
 | `snapshot-test` | Output has not changed | Save today's output and compare later runs. Useful before touching old code. Read a difference before accepting it | The saved file and the difference | Whether the saved output was right | [Jest](https://jestjs.io/docs/snapshot-testing), rule of thumb |
-| `regression-test` | What worked still works, and a fixed bug stays fixed | Run the whole existing suite. Keep the test that reproduced each bug | Suite output; failures that were there before, shown on the base branch | What no existing test covers | [SRE book](https://sre.google/sre-book/testing-reliability/) |
+| `regression-test` | What worked still works, and a fixed bug stays fixed | Run the whole existing suite. Keep the test that reproduced each bug | Suite output; failures that were there before, shown on the base branch | What no existing test covers | [SRE book](https://sre.google/sre-book/testing-reliability/), rule of thumb |
 | `differential-test` | Two implementations agree | Give the same inputs to the old and new version, or to a reference, and compare | Inputs whose outputs differ | A fault that both share | [Wikipedia](https://en.wikipedia.org/wiki/Differential_testing) |
 | `property-test` | A rule holds for many inputs | State the rule (round trip, order, sum) and let a tool generate inputs | The failing input, or the number of inputs tried | Rules that were not stated, or are too weak | [Hypothesis](https://hypothesis.readthedocs.io/en/latest/quickstart.html), rule of thumb |
 | `metamorphic-test` | Related inputs give related outputs, when the right answer is unknown | Change the input in a way with a known effect and compare the two outputs | Result for each relation | A fault that keeps the relation | [Hillel Wayne](https://www.hillelwayne.com/post/metamorphic-testing/) |
@@ -48,7 +48,7 @@ and **what it does not show**. When and how much to verify is decided in [verifi
 | `static-analysis` | Known kinds of mistakes are absent | Run the type checker, the linters and the check of the formatter that the repository uses. Cheap, so run them first | The list of findings | Wrong logic. There are false alarms and misses | [Wikipedia](https://en.wikipedia.org/wiki/Static_program_analysis), rule of thumb |
 | `sanitizer` | No memory errors or data races in what ran | Build with the sanitizer or race detector and run the tests. Slower, and uses more memory | Report with stack traces | Code that did not run | [Go race](https://go.dev/doc/articles/race_detector), [ASan](https://clang.llvm.org/docs/AddressSanitizer.html) |
 | `fault-injection` | It stays healthy when parts fail | Define normal, break one thing (a server, the network), compare. Keep the reach small | Metrics before and during the fault | Faults nobody injected | [Principles of Chaos](https://principlesofchaos.org/) |
-| `model-checking` | A concurrent or distributed design keeps its rules | Write the design as a formal model and let a checker explore all its states | A pass, or the steps that break the rule | Whether the code follows the design, and faults that only show at sizes larger than the ones explored | [Learn TLA+](https://learntla.com/intro/conceptual-overview.html) |
+| `model-checking` | A concurrent or distributed design keeps its rules | Write the design as a formal model and let a checker explore all its states | A pass, or the steps that break the rule | Whether the code follows the design, and faults that only show at sizes larger than the ones explored | [Learn TLA+](https://learntla.com/intro/conceptual-overview.html), rule of thumb |
 | `bisect` | Which commit brought in the fault | Search by halves between a good and a bad commit with an automatic check that gives the same result every time | The first bad commit and the log | Why that commit broke it, and other faults the check does not see | [Git](https://git-scm.com/docs/git-bisect), rule of thumb |
 
 ## Can the checks be trusted
@@ -65,7 +65,7 @@ and **what it does not show**. When and how much to verify is decided in [verifi
 |---|---|---|---|---|---|
 | `benchmark-compare` | A difference is larger than the noise | At least 10 runs of each version under the same conditions, taken in turns on an idle machine, compared with statistics. For scores of models, runs with different seeds. Settle the number of runs before; do not rerun until a difference shows | Environment, settings, number of runs, median, confidence interval, p-value, where the raw output is | Whether the difference matters | [benchstat](https://pkg.go.dev/golang.org/x/perf/cmd/benchstat), rule of thumb |
 | `setup-randomization` | The result does not come from an accident of the setup | Repeat in several setups (machine, link order, environment variables) and look at the spread | Results for each setup | Causes outside the setups tried | [Mytkowicz 2009](https://users.cs.northwestern.edu/~robby/courses/322-2013-spring/mytkowicz-wrong-data.pdf) |
-| `profiling` | Where time or memory goes | Profile, change the suspect, then profile and time again | Profiles and times before and after | A profile alone does not prove the cause | [Go pprof](https://go.dev/blog/pprof) |
+| `profiling` | Where time or memory goes | Profile, change the suspect, then profile and time again | Profiles and times before and after | A profile alone does not prove the cause | [Go pprof](https://go.dev/blog/pprof), rule of thumb |
 | `use-method` | Which resource is the bottleneck | For every resource, look at utilization, saturation and errors | A table of resources and the three values | Slowness that is not about a resource | [Brendan Gregg](https://www.brendangregg.com/usemethod.html) |
 | `load-test` | It holds under the expected load, and where it stops | Start small (smoke), then average, stress, spike and long runs | Latency, errors and throughput for each load | Load shapes that were not tried | [k6](https://grafana.com/docs/k6/latest/testing-guides/test-types/) |
 
@@ -130,7 +130,7 @@ and **what it does not show**. When and how much to verify is decided in [verifi
 | Method | What it shows | How | Evidence | What it does not show | Source |
 |---|---|---|---|---|---|
 | `fresh-review` | Faults the worker cannot see | A new agent with no context of the job reads every change against the request and reruns the checks | Findings with location and evidence | Faults the reviewer misses too. A clean review proves nothing by itself | [Google](https://google.github.io/eng-practices/review/reviewer/looking-for.html), [NASA IV&V](https://www.nasa.gov/ivv-overview/), rule of thumb |
-| `panel-inspection` | Design problems, from several views | Three to five people or agents look alone against the same list, then merge | Merged list, the most harmful first | What all of them miss, above all agents of the same model. It does not replace trying it with users | [NN/g](https://www.nngroup.com/articles/how-to-conduct-a-heuristic-evaluation/) |
+| `panel-inspection` | Design problems, from several views | Three to five people or agents look alone against the same list, then merge | Merged list, the most harmful first | What all of them miss, above all agents of the same model. It does not replace trying it with users | [NN/g](https://www.nngroup.com/articles/how-to-conduct-a-heuristic-evaluation/), rule of thumb |
 | `user-check` | It is what the user wanted | Show the result and ask one clear question | The user's answer | Faults the user cannot see | Rule of thumb |
 
 ## Adding a method
@@ -144,5 +144,5 @@ and **what it does not show**. When and how much to verify is decided in [verifi
 
 - A source explains the method. It does not promise that the method fits the work at hand.
 - "How" is a summary. Read the source when it is not enough to work by. Not every sentence was compared with its source, so
-  `rule of thumb` may be missing somewhere.
+  `Rule of thumb` may be missing somewhere.
 - The list is not complete. Replace the Wikipedia links when a better source is found.

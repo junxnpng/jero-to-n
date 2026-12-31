@@ -10,7 +10,7 @@ FIX = Path(__file__).parent / "fixtures" / "synthetic"
 
 def test_build_all_roles_on_sample_profile(tmp_path):
     spec = {"meta": {"lang": "kr"}, "slides": [
-        {"role": "cover", "title": "고객 소개 덱", "subtitle": "합성 시험"},
+        {"role": "cover", "title": "예시 발표", "subtitle": "합성 시험"},
         {"role": "toc", "title": "목차", "items": ["문제", "설계", "결과"]},
         {"role": "section", "title": "설계", "caption": "01"},
         {"role": "body-light", "title": "본문", "content": {"bullets": ["하나", {"text": "둘", "level": 1}]},
@@ -23,7 +23,7 @@ def test_build_all_roles_on_sample_profile(tmp_path):
     prs = Presentation(out)
     assert len(prs.slides) == 7 and not warnings
     texts = [" ".join(sh.text_frame.text for sh in s.shapes if sh.has_text_frame) for s in prs.slides]
-    assert "고객 소개 덱" in texts[0] and "문제" in texts[1] and "Disclaimer" in texts[5]
+    assert "예시 발표" in texts[0] and "문제" in texts[1] and "Disclaimer" in texts[5]
     pics = [sh for sh in prs.slides[4].shapes if sh.shape_type == 13]
     assert len(pics) == 1 and b"svgBlip" in pics[0]._element.xml.encode()
     assert prs.slides[3].notes_slide.notes_text_frame.text == "speaker notes"

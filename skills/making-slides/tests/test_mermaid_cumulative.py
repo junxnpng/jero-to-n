@@ -18,7 +18,7 @@ INIT = ('%%{init: {"theme":"base","htmlLabels":false,"markdownAutoWrap":false,'
 HOT = "classDef hot fill:#FFF3D6,stroke:#062052,stroke-width:2px,color:#062052"
 
 tools = config.load()["tools"]
-pytestmark = pytest.mark.skipif(not Path(tools["mmdc"]).exists() or not shutil.which("node"),
+pytestmark = pytest.mark.skipif(not Path(tools.get("mmdc", "/nonexistent")).exists() or not shutil.which("node"),
                                 reason="mermaid-cli or node missing")
 
 

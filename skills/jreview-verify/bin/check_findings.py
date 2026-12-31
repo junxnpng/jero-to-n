@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check a jreview findings.json against the layer-7 format (verification design, 7.8).
+"""Check a jreview findings.json against its format.
 
 Usage: check_findings.py <findings.json>
 

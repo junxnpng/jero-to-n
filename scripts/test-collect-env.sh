@@ -141,6 +141,14 @@ ok 'prints the GPU' has out 'Stand-in GPU'
 ok 'prints the version' has out 'ProductVersion: 99'
 ok 'prints no serial number' not has out serial-secret
 ok 'prints no hardware id' not has out uuid-secret
+if [ "$(command -v make)" = /usr/bin/make ]; then
+  stub xcode-select 'exit 0'
+  ok 'exits 0 with the developer tools' exits 0 collect
+  ok 'then names them' has out 'make (/usr/bin/make)'
+  stub xcode-select 'exit 2'
+  ok 'exits 0 without them' exits 0 collect
+  ok 'then starts none of their stand-ins, which open a window' not has out '(/usr/bin/make)'
+fi
 
 if [ "$fails" != 0 ]; then echo "$fails failed"; exit 1; fi
 echo 'all passed'

@@ -53,7 +53,9 @@ def secret(path):
 
 
 def check_place(path):
-    """Refuse a place that is reached through a link, or in which nothing can be made."""
+    """Refuse a place whose name says secret, that is reached through a link, or in which nothing can be made."""
+    if secret(path) or secret(os.path.realpath(path)):
+        raise Refused(f"{path}: the name says that it holds a login or a secret")
     home = os.path.abspath(os.path.expanduser("~"))
     folder = os.path.dirname(path)
     # The top of the file system has links of its own on some systems, such as /tmp.
@@ -128,22 +130,26 @@ def wanted(args):
     return out
 
 
-def make_folders(path, backup, dry_run):
+def make_folders(path, backup, dry_run, made):
+    """made: the folders of this run, which a dry run only names."""
     missing = []
-    while not os.path.lexists(path):
+    while not os.path.lexists(path) and path not in made:
         missing.append(path)
         path = os.path.dirname(path)
     for folder in reversed(missing):
         print(f"make    {folder}")
+        made.add(folder)
         backup.add({"path": folder, "was": "nothing", "now": "folder"})
         if not dry_run:
             os.mkdir(folder)
 
 
 def link(args):
-    todo, in_the_way = [], []
+    todo, in_the_way, made = [], [], set()
     for path, target in wanted(args):
         check_place(path)
+        if (os.path.realpath(os.path.dirname(path)) + os.sep).startswith(str(REPO) + os.sep):
+            raise Refused(f"{path} is in this repository: a link there would replace what it leads to")
         if os.path.isdir(path) and not os.path.islink(path):
             if target.endswith("AGENTS.md"):
                 raise Refused(f"{path} is a folder: --instructions takes a file")
@@ -165,7 +171,7 @@ def link(args):
     backup = Backup(args.dry_run)
     try:
         for path, target in todo:
-            make_folders(os.path.dirname(path), backup, args.dry_run)
+            make_folders(os.path.dirname(path), backup, args.dry_run, made)
             there = os.path.lexists(path)
             kept = backup.add({"path": path, "was": "moved" if there else "nothing", "now": target})
             if there:
@@ -183,8 +189,6 @@ def link(args):
 def settings(args):
     paths = [clean(p) for p in args.files]
     for path in paths:
-        if secret(path) or secret(os.path.realpath(path)):
-            raise Refused(f"{path}: the name says that it holds a login or a secret")
         check_place(path)
         if os.path.lexists(path) and not os.path.isfile(path):
             raise Refused(f"{path} is not a file, or a link that leads nowhere")
@@ -193,7 +197,7 @@ def settings(args):
         if not os.path.isdir(os.path.dirname(path)):
             raise Refused(f"{os.path.dirname(path)}: no such folder")
         if os.path.islink(path) and os.path.lexists(path + ".new"):
-            raise Refused(f"{path}.new is in the way")
+            raise Refused(f"{path}.new is in the way; a run that broke off can have left it")
     backup = Backup(args.dry_run)
     try:
         for path in paths:
@@ -203,8 +207,8 @@ def settings(args):
                 if not args.dry_run:
                     new = path + ".new"
                     shutil.copy2(path, new)
-                    shutil.move(path, kept)
-                    os.rename(new, path)
+                    os.symlink(os.readlink(path), kept)
+                    os.replace(new, path)  # in one step: there is a settings file at every moment
             elif os.path.exists(path):
                 print(f"copy    {path}")
                 kept = backup.add({"path": path, "was": "copied", "now": "file"})
@@ -246,16 +250,21 @@ def undo(args):
     record = folder / RECORD
     if not record.is_file():
         raise Refused(f"{record}: no such file; undone already, or not a backup of connect.py")
-    entries = [json.loads(line) for line in record.read_text(encoding="utf-8").splitlines()]
+    try:
+        entries = [json.loads(line) for line in record.read_text(encoding="utf-8").splitlines()]
+    except ValueError as e:
+        raise Refused(f"{record}: a line is not JSON ({e}). Nothing was changed") from e
     undone = folder / "undone"
+    gone = set()  # what this undo takes out; in a dry run it is still there
     for e in reversed(entries):
         path, kept = e["path"], str(folder / e["kept"])
         if e["now"] == "folder":
-            if os.path.isdir(path) and not os.listdir(path):
+            if os.path.isdir(path) and all(os.path.join(path, name) in gone for name in os.listdir(path)):
                 print(f"remove  {path}")
+                gone.add(path)
                 if not args.dry_run:
                     os.rmdir(path)
-            elif not args.dry_run and os.path.isdir(path):
+            elif os.path.isdir(path):
                 print(f"stays   {path}: something else is in it")
             continue
         if e["was"] != "nothing" and not os.path.lexists(kept):
@@ -263,6 +272,8 @@ def undo(args):
             continue
         if os.path.lexists(path):
             print(f"aside   {path}")
+            if e["was"] == "nothing":
+                gone.add(path)
             if not args.dry_run:
                 undone.mkdir(exist_ok=True)
                 shutil.move(path, str(undone / e["kept"]))

@@ -27,7 +27,8 @@ instruction file of your tool, find that folder with `readlink` on that link.
 Always:
 
 - If another agent started you, its message is your job. Do not talk to the user or write the log; send questions and
-  reports to that agent. Only a worker starts reviews, and only for its own job. Everything else here still holds.
+  reports to that agent. Only a worker starts reviews, and only for its own job; when its tool cannot, the chief starts it.
+  Everything else here still holds.
 - A project's own instructions come first for jobs in that project. They may add to [guards](docs/guards.md), but not lift
   anything in it.
 - One worker plans, builds and tests. Before delivery, a new agent without that context reviews the result on a higher model;

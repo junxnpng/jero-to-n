@@ -21,6 +21,9 @@ Checks (`person`: passes, listed in needs_person for a person to look at):
        an acceptance file without a lock; another lock that cannot be read     -> unknown
   H-1  a commit (merges aside) that touches acceptance-kind files touches other files
        too, but those of [[replaces]]                                          -> fail
+       A change of one commit may mix them when the head matches the lock and the
+       commits up to each locked commit did not. A locked commit that is gone from
+       this clone                                                            -> unknown
   A-1  the state of each item (items.py): one failed                         -> fail
        one unverified, or disputed (an open objection, objection.py); objections
        that cannot be read or name no item of the file                       -> unknown
@@ -30,6 +33,7 @@ Checks (`person`: passes, listed in needs_person for a person to look at):
 import argparse
 import json
 import os
+import re
 import sys
 
 REEXEC = "JVERIFY_REEXEC"           # set while a rerun under a newer Python starts
@@ -75,6 +79,28 @@ def commits(repo, base, head):
         out = git(repo, "diff-tree", "-z", "-r", "--name-only", "--no-renames", "--root", sha)
         found.append((sha, {p for p in out.split("\0")[1:] if p}))
     return found
+
+
+def before_the_lock(repo, base_tip, lock, kind, allowed):
+    """(mixed, gone) for a change made into one commit: what the commits up to each locked
+    commit mixed, and the locked commits this clone does not have any more."""
+    mixed, gone = [], []
+    for sha in dict.fromkeys(str(e.get("commit")) for e in lock["history"]):
+        found = re.fullmatch(r"[0-9a-f]{40,64}", sha) and \
+            git(repo, "rev-parse", "--verify", "-q", f"{sha}^{{commit}}", ok=(0, 1)).strip()
+        if not found:
+            gone.append(f"{sha[:12]}: the locked commit is not in this clone")
+            continue
+        base = git(repo, "merge-base", base_tip, sha, ok=(0, 1)).strip()
+        if not base:
+            gone.append(f"{sha[:12]}: the locked commit shares no history with the base")
+            continue
+        mixed += mixed_in(commits(repo, base, sha), kind, allowed)
+    return list(dict.fromkeys(mixed)), gone
+
+
+def mixed_in(listed, kind, allowed):
+    return [f"{sha[:12]}: {p}" for sha, paths in listed if paths & kind for p in sorted(paths - allowed)]
 
 
 def the_file(blobs, head, added):
@@ -163,15 +189,22 @@ def run(repo, base_ref, head_ref, root):
     kind = set(accfile.kind_files(data, path)) if data else set()
     kind |= {f.path for f in files if accfile.is_acceptance_file(f.path)}
     allowed = kind | {r["file"] for r in (data or {}).get("replaces", [])}
-    mixed = [f"{sha[:12]}: {p}" for sha, paths in commits(repo, base, head) if paths & kind
-             for p in sorted(paths - allowed)]
-    if mixed and path and (data is None or len(added) > 1):
+    listed = commits(repo, base, head)
+    mixed, gone, one = mixed_in(listed, kind, allowed), [], False
+    if mixed and len(listed) == 1 and acc["lock"] == "matched" and valid:
+        one = True
+        mixed, gone = before_the_lock(repo, base_tip, own, kind, allowed)
+    if gone and not mixed:
+        checks.append(check("H-1", "unknown", "one commit, and what the test side committed "
+                            "cannot be read any more", gone))
+    elif mixed and path and (data is None or len(added) > 1):
         checks.append(check("H-1", "unknown", "the acceptance tests are not known: the acceptance file is "
                             "not valid or not the only one", mixed))
     else:
         checks.append(check("H-1", "fail" if mixed else "pass",
                             "a commit mixes acceptance-kind files with other files" if mixed else
-                            "no commit mixes acceptance-kind files with other files", mixed))
+                            "one commit, as locked by the test side before the implementation joined it" if one
+                            else "no commit mixes acceptance-kind files with other files", mixed))
 
     # A-1: the state of each item
     if valid:

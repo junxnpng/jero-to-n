@@ -44,6 +44,8 @@ a few lines itself. Everything else it hands over.
    ├── allowed.jsonl      what the user allowed on which machine (guards, section 2)
    ├── secrets.jsonl      names of passwords and tokens, no values (secrets, section 2)
    ├── machines/          one .json file per machine (experiment, section 1)
+   ├── backups/           what connecting a tool replaced (SETUP, section 4)
+   ├── specs/             specs from the skill spec-interview
    └── jobs/<job>/
        ├── job.json       the job's file (workflow, section 2)
        ├── repo/          the job's own working copy, when it needs one
@@ -56,6 +58,9 @@ a few lines itself. Everything else it hands over.
    [personal/models.md](../personal/models.md), with: the path of `job.json`, which holds the confirmed fields and what is
    allowed, the tests if another agent wrote them, sections 2 to 4 of [workflow](workflow.md), [verification](verification.md),
    [review](review.md), [guards](guards.md), [git](git.md) for a repository, and the list below. No passwords, keys or tokens.
+   Set the tool permissions of its session to what the user allowed for this job, and nothing more. If the tool cannot do that
+   for one session, tell the worker which actions it will be refused: it prepares each as a script for the user
+   ([scripts](scripts.md) section 5).
    Then add a `note` with the full path of the job's folder and the worker's id, so that another chief can find them.
 3. **Plan.** When it needs approval, the worker reports it and waits. Show it to the user and bring back the answer.
 4. **Build and review.** The worker does all of it by itself: it builds, tests, starts a new reviewer for every round,
@@ -70,15 +75,16 @@ a few lines itself. Everything else it hands over.
    `scripts/check-json.sh` on `out/report.json`, checks that the verdicts and the commit in it are those of the review files,
    and that the requests hold only facts. Then it shows the user the report in Korean, in the form of section 6 of
    [verification](verification.md).
-6. **Follow up.** Watch the open PR. The same worker makes the fixes of section 5 of [git](git.md).
+6. **Follow up.** Check the open PRs, and the agents that show no sign of work (section 5), whenever the user writes or a
+   worker reports, and by a timer where the tool has one. The same worker makes the fixes of section 5 of [git](git.md).
 7. **Close.** Only now end the worker; with a PR, after the merge. Remove `repo/` as section 6 of [git](git.md) says; keep
    `job.json`, `runs/` and `out/`.
 
 **What the worker is told.** It works as sections 2 to 4 of [workflow](workflow.md) say. But it talks to the chief instead of
 the user, so it is also told:
 
-- First read the instructions of the repository you work in (`AGENTS.md`, `CLAUDE.md` or what it has). They may not have been
-  loaded, because you started in the chief's folder.
+- First read the instructions of the repository you work in (`AGENTS.md` or what it has). They may not have been loaded,
+  because you started in the chief's folder.
 - Do not talk to the user or write the log. Send questions and reports to the chief, which writes the log.
 - Plan, build, verify, get the review and deliver without stopping in between. After each step update `job.json`,
   send the chief the result in a sentence or two with the path of the evidence, and go on without waiting for an answer. If your
@@ -106,8 +112,8 @@ the user, so it is also told:
 
 - At most five jobs have an agent working. A job that only waits for the user (an answer, an approval, the merge) does not
   count. The others wait in order, with a `waiting` line that says there is no free place.
-- A job has one worker. Its reviewers are new for every review, but only one runs at any moment. Before starting a
-  replacement, end the agent it replaces.
+- A job has one worker. Its reviewers are new for every review, but only one runs at any moment; a review of a whole
+  repository is the exception ([review](review.md) section 7). Before starting a replacement, end the agent it replaces.
 - When the risk field says high ([verification](verification.md) section 4), another agent writes the tests first. End that
   agent, then start the worker.
 - If the tool cannot run agents in the background, do one job after another.

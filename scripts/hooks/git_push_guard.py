@@ -6,15 +6,17 @@ Refused, in any repository:
     `+:refs/heads/x`);
   - a force push (--force, -f, --force-with-lease, `+x`) to main or master, also when no branch is
     named and main or master is checked out.
-Every `git push` in the command is checked; how the command is read is in hook_input.py. The bare
-`:` / `+:` (push matching branches) is not a deletion.
-Not seen: --prune, --mirror, --all, a pattern of branches, that a branch belongs to somebody else, a
-base branch with another name, a branch in a variable that the command does not set, a push by a
-script, and a command that cannot be read (unbalanced quotes). These pass.
+Every `git push` in the command is checked; how the command is read, and what is not seen, is in
+hook_input.py. The bare `:` / `+:` (push matching branches) is not a deletion.
+These pass too: --prune, --mirror, --all, a pattern of branches, that a branch belongs to somebody
+else, a base branch with another name, a branch whose name the hook cannot know (a variable that the
+command does not set, `$(...)`), a push by a script, and a command that cannot be read (unbalanced
+quotes).
 
 Input: the JSON of the call on stdin. A refusal exits 2 with the reason on stderr.
 """
 import os
+import re
 import subprocess
 import sys
 
@@ -93,8 +95,7 @@ def reasons(command, cwd):
             target = spec.lstrip("+").split(":")[-1]
             if target in ("HEAD", "@"):
                 target = current_branch(where)
-            if target.startswith("refs/heads/"):
-                target = target[len("refs/heads/"):]
+            target = re.sub("^(refs/)?heads/", "", target)
             if target in BASES:
                 out.append(f"a force push to {target}")
     return out
@@ -107,7 +108,7 @@ def main():
         return 0
     try:
         found = reasons(command, hook_input.folder(data))
-    except ValueError:
+    except hook_input.UNREADABLE:
         return 0
     if not found:
         return 0

@@ -34,7 +34,7 @@ A job is anything the user asks to have made, changed, run or researched. A ques
 | Risk | The harm if it goes wrong: low, normal or high, and why. The table in section 4 of [verification](verification.md) settles it |
 | Do not | What must not be touched |
 | Exit | An answer, a file, a PR, or a direct push to the base branch |
-| Allowed | sudo, writing to outside systems, new dependencies and so on; limits on time or cost |
+| Allowed | sudo, writing to outside systems, new dependencies and so on |
 
 - A job of a line or two needs only a clear goal and a way to check it: no table, no confirmation.
 - A job that changes a repository ends in a PR unless the user says otherwise. If the user said not to open one, only change
@@ -94,6 +94,13 @@ A job is anything the user asks to have made, changed, run or researched. A ques
     "notes": ["worker: claude:5e6f7a8b"]
   }
   ```
+
+  | Field | What to write |
+  |---|---|
+  | `decided` | What was decided and why, also the options that were not chosen |
+  | `finished`, `left` | The steps, in order |
+  | `waiting_for` | Open questions and permissions |
+  | `notes` | All else another session needs: ids of agents, a running process with its machine and log, a changed system setting with its old value, a script that was run and its result, a lesson |
 
 - **Usage limit:** wait until it ends, then go on in the same session. If that takes more than a day, the user decides
   whether to wait or to change to another model or tool.
@@ -165,7 +172,8 @@ user about it in Korean.
 
 - Only the agent that talks to the user writes them. A worker puts what it noticed into its report.
 - When a lesson is there already, raise `times` instead of adding a line. Create the file when it does not exist.
-- Raise the lessons in the briefing and decide with the user. When the time in `ask_again` comes, ask again.
+- Raise the lessons in the briefing and decide with the user. Look through `pending.jsonl` then too, and ask again where the
+  time in `ask_again` has come. Name a time that is noticed: a date, the next briefing, or setting up a tool.
 - After every change run `scripts/check-json.sh` on the file.
 - Once something is decided, change the document it belongs to and remove the line. When the user puts a lesson off, move it to
   `pending.jsonl`.

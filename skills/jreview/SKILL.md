@@ -1,6 +1,6 @@
 ---
 name: jreview
-description: Reviews the current branch against a base branch in one call - runs jreview-find, grades the change with jverify-grade, adds the built-in reviewers and Codex through jreview-sources on a yellow or red grade, then jreview-verify on the run folder find made - and prints the report. Use when asked to review a branch or diff with jreview.
+description: Reviews the current branch against a base branch in one call - runs jreview-find, grades the change with jverify-grade, adds the built-in reviewers and, if the user allowed sending the change out, Codex through jreview-sources on a yellow or red grade, then jreview-verify on the run folder find made - and prints the report. Use when asked to review a branch or diff with jreview.
 ---
 
 # jreview
@@ -43,7 +43,8 @@ step 2 (never call it in parallel with a skill).
    `jreview-sources` and args `--run <run> <opts>`, plus `--skip <names>` when given; follow its steps to the end, then come
    back here. No such skill: say "sources: not run: jreview-sources is not installed" and go
    on; its failure does not stop the review. Any other grade: say "sources: skipped (grade
-   <the grade word: green or not graded>)".
+   <the grade word: green or not graded>)". It leaves Codex out unless the user allowed sending the
+   change to an outside service for this job; never decide that for the user.
 6. Call the Skill tool with skill `jreview-verify` and args `--run <run> <opts>`, plus
    `--previous <folder as an absolute path>` when given. Follow its
    steps to the end, then come back here. No such skill: the message of step 2, and stop.

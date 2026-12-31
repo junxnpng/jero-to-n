@@ -44,6 +44,19 @@ list). `cfg.py --check` also flags a python without python-pptx, a validator glo
 and keys left at the built-in default. Answers are saved only after the user agrees, with
 `cfg.py --save key=value …`, into the user config folder. `cfg.py --show` prints what is used and from where.
 
+### What it needs
+`cfg.py --check` finds the settings, the tools below that have a key, and the Python modules but fontTools.
+The rest shows only when a script needs it.
+
+| For | Needs |
+|---|---|
+| every deck | Python with python-pptx, lxml, PyYAML, Pillow, cairosvg; LibreOffice (`tools.soffice`); `pdftoppm` (poppler) |
+| the review, and reading a reference deck | the official `pptx` skill of Anthropic (`official_pptx_glob`); `fc-match` (fontconfig) |
+| draw.io figures | draw.io desktop (`tools.drawio`); on Linux `xvfb-run` |
+| Mermaid figures, SVG from elsewhere | mermaid-cli (`tools.mmdc`), Node with `puppeteer-core`, Chrome (`tools.chrome`) |
+| text diagrams | fontTools and the D2Coding font |
+| Marp export | Marp CLI (`tools.marp`) |
+
 ### Calls
 - `/making-slides 이 내용으로 사내 발표 15장 만들어 줘` (template mode, with a profile)
 - `/making-slides example.pptx 3–5쪽에 사용 예 넣어 줘` (reference mode)

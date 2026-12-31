@@ -31,7 +31,7 @@ USAGE
 common='
   def text: type == "string" and test("[^[:space:]]");
   def texts: type == "array" and all(.[]; text);
-  def date: type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$");
+  def date: type == "string" and test("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$");
   def need($ok; $message): if $ok then empty else $message end;
   # Exactly these fields, those in $optional may be missing. Other checks run only when this holds.
   def fields($names; $optional; $where; checks):
@@ -174,8 +174,8 @@ allowed='
 secrets='
   fields(["task", "names", "how", "limits"]; []; "secrets";
     need(.task | type == "string"; "task is not a text"),
-    need(.names | type == "array" and all(.[]; type == "string" and test("^[A-Za-z_][A-Za-z0-9_]*$"));
-      "names is not a list of names of variables"),
+    need(.names | type == "array" and all(.[]; type == "string" and test("^[A-Z_][A-Z0-9_]*$"));
+      "names is not a list of names of variables in capitals"),
     need(.names != [] or .how == "logged in"; "names is empty and how is not \"logged in\""),
     need(.how | type == "string"; "how is not a text"),
     need((.task | text | not) or (.how | text); "how is empty"),
@@ -186,7 +186,7 @@ lessons='
   fields(["since", "what", "times", "proposal"]; []; "lesson";
     need(.since | date; "since is not a date such as 2026-12-31"),
     need((.what | text) and (.proposal | text); "a field is empty"),
-    need(.times | type == "number" and . >= 1; "times is not a number from 1"))
+    need(.times | type == "number" and . >= 1 and . == floor; "times is not a number from 1"))
 '
 
 pending='
@@ -198,7 +198,7 @@ pending='
 
 case ${1:-} in
   -h | --help) usage; exit 0 ;;
-  '') usage >&2; exit 1 ;;
+  '' | -*) usage >&2; exit 1 ;;
 esac
 command -v jq > /dev/null || { echo 'check-json: jq is not installed' >&2; exit 1; }
 
@@ -218,7 +218,7 @@ left_out() {
 wrong() { echo "$1: $2" >&2; bad=1; }
 
 for file in "$@"; do
-  base=${file##*/} folder=$(basename "$(dirname "$file")")
+  base=${file##*/} folder=$(basename "$(cd "$(dirname -- "$file")" > /dev/null 2>&1 && pwd)")
   case $base in
     job.json) check=$job ;;
     report.json) check=$report ;;

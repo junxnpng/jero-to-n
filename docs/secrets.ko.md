@@ -18,7 +18,7 @@ covers:
 ## 1. 순서
 
 1. `~/chief/secrets.jsonl`에서 할 일에 맞는 줄을 찾는다.
-2. 도구가 스스로 로그인해 둔 것이면 그냥 실행한다. 이름이 필요 없다.
+2. 도구가 스스로 로그인해 둔 것이면 목록에 줄이 없어도 그냥 실행한다. 이름이 필요 없다.
 3. 아니면 그 이름에 값이 있는지 확인한다: `scripts/with-secret.sh --check HF_TOKEN`. `set`이나 `not set`만 나온다.
 4. 그 이름만 넣어 명령을 실행한다: `scripts/with-secret.sh HF_TOKEN -- hf download MODEL`. 스크립트는 적은 이름만 명령에 넣어
    주고, 출력에 값이 나오면 `***`로 가린다.
@@ -69,12 +69,12 @@ covers:
 | 패키지 올리기 | `TWINE_USERNAME`, `TWINE_PASSWORD` | `twine`이 읽는다 |
 | 이미지 저장소 | `REGISTRY_URL`, `REGISTRY_USERNAME`, `REGISTRY_TOKEN` | 토큰은 표준 입력: `docker login --password-stdin` |
 | 이슈 관리 | `JIRA_URL`, `JIRA_USERNAME`, `JIRA_API_TOKEN` | 표준 입력: `curl --config -` |
-| 알림 | `SLACK_WEBHOOK_URL` | 표준 입력: `curl --config -`. 주소 자체가 비밀이다 |
+| 알림 | `SLACK_WEBHOOK_URL` | 표준 입력: `curl --config -`. 주소 자체가 비밀 정보다 |
 | 서버 관리(IPMI) | `IPMI_HOST`, `IPMI_USERNAME`, `IPMI_PASSWORD` | 비밀번호는 `ipmitool -E`가 읽는다 |
 
 - 프로그램이 스스로 읽는 이름이 있으면 그 이름을 그대로 쓴다. 없으면 `<서비스>_<종류>`로 짓는다. 종류는 `URL`, `HOST`,
   `USERNAME`, `PASSWORD`, `TOKEN`, `API_KEY`, `API_TOKEN`, `WEBHOOK_URL` 중 하나다.
-- `URL`, `HOST`, `USERNAME`은 비밀이 아니다. 한 서비스에 쓰는 것을 모아 두려고 같은 파일에 넣은 것이라 인자로 넘겨도 된다:
+- `URL`, `HOST`, `USERNAME`은 비밀 정보가 아니다. 한 서비스에 쓰는 것을 모아 두려고 같은 파일에 넣은 것이라 인자로 넘겨도 된다:
   `docker login "$REGISTRY_URL" -u "$REGISTRY_USERNAME" --password-stdin`. 4절의 나머지는 이것에도 지킨다.
 - 같은 서비스에 여러 개면 가운데에 구분을 넣는다: `IPMI_LAB1_PASSWORD`. 프로그램이 정해진 이름만 읽으면 명령 안에서 넘겨 준다:
   `with-secret.sh IPMI_LAB1_PASSWORD -- bash -c 'IPMI_PASSWORD="$IPMI_LAB1_PASSWORD" ipmitool -E …'`.
@@ -89,7 +89,12 @@ covers:
 |---|---|
 | 도구 자체의 로그인 | `gh`, 에이전트를 쓰는 `ssh` |
 | 프로그램이 변수를 스스로 읽는다 | `with-secret.sh HF_TOKEN -- hf download MODEL` |
-| 표준 입력 | `with-secret.sh API_TOKEN -- bash -c 'printf "header = \"Authorization: Bearer %s\"\n" "$API_TOKEN" \| curl -sS --config - https://api.example.com/items'` |
+| 표준 입력 | 아래 명령 |
+
+```bash
+with-secret.sh API_TOKEN -- bash -c 'printf "header = \"Authorization: Bearer %s\"\n" "$API_TOKEN" |
+  curl -sS --config - https://api.example.com/items'
+```
 
 `$이름`이 든 부분은 위처럼 작은따옴표로 감싼다. 큰따옴표로 감싸면 지금 셸이 먼저 바꾸는데, 거기에는 값이 없어서 빈 채로
 넘어간다.

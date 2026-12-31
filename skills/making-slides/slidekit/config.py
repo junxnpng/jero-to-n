@@ -40,7 +40,8 @@ TOOLS = {
 }
 DEFAULTS = {
     "slides_root": "~/slides",
-    "official_pptx_glob": "~/.claude/skills/*/pptx",
+    # one pattern, or several separated by ":"; the first folder found is used
+    "official_pptx_glob": "~/.claude/skills/pptx:~/.claude/skills/*/pptx:~/.claude/skills/*/*/pptx",
     "tools.lo_profile": "~/.cache/making-slides/lo-profile",
     "tools.puppeteer_cache": "~/.cache/puppeteer",
 }
@@ -136,13 +137,18 @@ def _env(key):
     return os.environ.get("MAKING_SLIDES_" + key.split(".")[-1].upper())
 
 
+def _home(key, value):
+    """~ filled in; official_pptx_glob may hold several patterns."""
+    return ":".join(map(os.path.expanduser, value.split(":" if key == "official_pptx_glob" else "\0")))
+
+
 def get(key, profile=None, required=True):
     """Value for key ('python', 'slides_root', 'tools.soffice', ...), following the order above."""
     bare = key.split(".", 1)[1] if key.startswith("tools.") else None
     for source in (_profile_values(profile), {key: _env(key)}, _user_file()[0]):
         v = source.get(key) or (source.get(bare) if bare else None)    # notes may say "soffice: …"
         if v:
-            return os.path.expanduser(v) if isinstance(v, str) else v
+            return _home(key, v) if isinstance(v, str) else v
     if key == "python":
         return sys.executable
     if key.startswith("tools.") and key.split(".", 1)[1] in TOOLS:
@@ -151,7 +157,7 @@ def get(key, profile=None, required=True):
             if hit:
                 return hit
     if key in DEFAULTS:
-        return os.path.expanduser(DEFAULTS[key])
+        return _home(key, DEFAULTS[key])
     if required:
         raise MissingConfig(missing_message([key]))
     return None
@@ -180,7 +186,7 @@ def missing_message(keys):
     return "\n".join(lines)
 
 
-PY_MODULES = ("pptx", "lxml", "yaml")
+PY_MODULES = ("pptx", "lxml", "yaml", "PIL", "cairosvg")
 
 
 def python_ok(py):
@@ -195,12 +201,12 @@ def python_ok(py):
 
 def check(keys=("tools.soffice", "tools.drawio"), profile=None):
     """Missing keys among those a run needs. 'python' counts as missing when it cannot import
-    python-pptx, lxml and PyYAML (the running interpreter is only a fallback)."""
+    PY_MODULES (the running interpreter is only a fallback)."""
     miss = []
     for k in keys:
         v = get(k, profile=profile, required=False)
         if (not v or (k == "python" and not python_ok(v))
-                or (k == "official_pptx_glob" and not glob.glob(os.path.expanduser(v)))):
+                or (k == "official_pptx_glob" and not pptx_dirs(v))):
             miss.append(k)
     return miss
 
@@ -260,10 +266,15 @@ def load():
     return out
 
 
+def pptx_dirs(patterns):
+    """The folders that the patterns (separated by ":") find, in their order."""
+    return [hit for p in str(patterns).split(":") if p for hit in sorted(glob.glob(p))]
+
+
 def official_pptx_dir():
     """Return the official pptx skill directory, or raise with a fix hint."""
-    pattern = os.path.expanduser(get("official_pptx_glob"))
-    hits = sorted(glob.glob(pattern))
+    pattern = get("official_pptx_glob")
+    hits = pptx_dirs(pattern)
     if not hits:
         raise FileNotFoundError(
             f"official pptx skill not found at {pattern}; set official_pptx_glob (MAKING_SLIDES_OFFICIAL_PPTX_GLOB)")

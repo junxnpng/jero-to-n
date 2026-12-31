@@ -7,9 +7,18 @@ their tools differently, so nothing here looks at `tool_name`:
 
 calls() reads a shell command the way a shell would, as far as that is possible without running it:
 quotes, comments, here-documents, `;` `&&` `||` `|` `&` and newlines, ( ) and { }, if/for/while, `!`,
-$(...), `sh -c`, eval, wrappers such as env and nice, cd, and variables set in the same command.
-Not seen: commands inside ${...} and $((...)), $(...) in a here-document, `env -S` and `env -C`,
-`coproc NAME`, and text that reaches a shell in another way than a here-document.
+$(...), `sh -c`, eval, wrappers such as env and nice, cd, and variables set in the same command. A
+command inside $(...) is read with the folder and the variables of the place where it stands. The text in
+((...)) and $((...)) is read as commands too, because dash can run it; what cannot be read there is passed
+over, and the rest is still checked.
+Not seen:
+  - commands inside ${...}, and $(...) in a here-document;
+  - the sixth and deeper levels of commands in one another;
+  - text that reaches a shell in another way than a here-document: `echo ... | sh`, `bash <<< ...`, and
+    `cat <<EOF | (cd x && sh)`;
+  - the values that a `for` goes through, also when they are written out;
+  - a command name written with a quote or a backslash inside, wrappers that are not in WRAPPERS,
+    `env -S`, `env -C` and `coproc NAME`.
 """
 import json
 import os
@@ -18,6 +27,7 @@ import shlex
 import sys
 
 PATCH = "*** Begin Patch"
+UNREADABLE = (ValueError, RecursionError)  # what reading a call can raise
 NOT_WRITTEN = {"old_string", "file_path", "notebook_path"}
 
 # Characters that stand for something in a word (private use area of Unicode).
@@ -37,7 +47,10 @@ WRAPPERS = {
     "timeout": ("sk", {"--signal", "--kill-after"}),
     "time": ("fo", {"--format", "--output"}),
     "exec": ("a", set()),
-    "nohup": ("", set()), "command": ("", set()), "builtin": ("", set()),
+    "stdbuf": ("ioe", {"--input", "--output", "--error"}),
+    "caffeinate": ("tw", set()),
+    "nohup": ("", set()), "command": ("", set()), "builtin": ("", set()), "setsid": ("", set()),
+    "noglob": ("", set()), "nocorrect": ("", set()),
 }
 SETTERS = {"export", "local", "declare", "typeset", "readonly"}
 NAME = r"[A-Za-z_][A-Za-z0-9_]*"
@@ -48,7 +61,7 @@ def load():
     """The JSON on stdin, or {} when it cannot be read."""
     try:
         data = json.load(sys.stdin)
-    except ValueError:
+    except UNREADABLE:
         return {}
     return data if isinstance(data, dict) else {}
 
@@ -75,8 +88,9 @@ def command(data):
 
 def folder(data):
     """The folder the call runs in."""
-    base = data.get("cwd") or os.getcwd()
-    return os.path.join(base, tool_input(data).get("dir_path") or "")
+    base, inside = data.get("cwd"), tool_input(data).get("dir_path")
+    base = base if isinstance(base, str) and base else os.getcwd()
+    return os.path.join(base, inside if isinstance(inside, str) else "")
 
 
 def new_text(data):
@@ -100,16 +114,25 @@ def new_text(data):
     return "\n".join(parts)
 
 
+class Inner:
+    """The text of a command inside another one: in $(...), backticks, <(...) or a here-document.
+
+    maybe: the text is arithmetic for bash and zsh, but dash runs ((...)) as commands.
+    """
+
+    def __init__(self, text="", maybe=False):
+        self.text, self.maybe = text, maybe
+
+
 class Reader:
     """Splits a shell command into simple commands. ValueError when a quote or bracket is not closed."""
 
     def __init__(self, text):
         self.text, self.i = text, 0
-        self.out = []      # lists of words, and "(" and ")" for a subshell
+        self.out = []      # lists of words, "(" and ")" for a subshell, and Inner before its holder
         self.words, self.word = [], None
-        self.inner = []    # commands inside $(...), backticks and here-documents for a shell
         self.skip = False  # the next word is the target of a redirection
-        self.here = []     # (end mark, strip tabs, pipeline) of here-documents not read yet
+        self.here = []     # (end mark, strip tabs, pipeline, Inner) of here-documents not read yet
         self.pipe = 0      # number of the pipeline
         self.to_shell = set()  # the pipelines with a shell in them
 
@@ -140,7 +163,7 @@ class Reader:
         start = inner.i = self.i
         inner.read(nested=True)
         self.i = inner.i
-        self.inner.append(self.text[start:self.i - 1])
+        self.out.append(Inner(self.text[start:self.i - 1]))
 
     def ansi_quoted(self):
         """At $'...', in which a backslash escapes."""
@@ -184,6 +207,22 @@ class Reader:
             self.i += 1
         raise ValueError("bracket")
 
+    def arithmetic(self):
+        """At "((": go past it when it is arithmetic, and say so. Two subshells do not end in "))"."""
+        start = self.i
+        self.i += 2
+        try:
+            self.until(")")
+        except ValueError:
+            self.i = start
+            return False
+        if self.text[self.i:self.i + 1] != ")":
+            self.i = start
+            return False
+        self.out.append(Inner(self.text[start + 2:self.i - 1], maybe=True))
+        self.i += 1
+        return True
+
     def expansion(self, quoted=False):
         """At a "$" or a backtick."""
         text, i = self.text, self.i
@@ -193,16 +232,14 @@ class Reader:
                 if end >= len(text):
                     raise ValueError("backtick")
                 end += 2 if text[end] == "\\" else 1
-            self.inner.append(text[i + 1:end])
+            self.out.append(Inner(text[i + 1:end]))
             self.i = end + 1
             self.add(UNKNOWN)
-        elif text.startswith("$((", i):
-            self.i += 2
-            self.until(")")
-            self.add(UNKNOWN)
         elif text.startswith("$(", i):
-            self.i += 2
-            self.nested()
+            self.i += 1
+            if not (text.startswith("$((", i) and self.arithmetic()):
+                self.i += 1
+                self.nested()
             self.add(UNKNOWN)
         elif text.startswith("${", i):
             self.i += 2
@@ -244,7 +281,9 @@ class Reader:
             m = re.compile(r"<<(-?)[ \t]*(?:'([^'\n]*)'|\"([^\"\n]*)\"|\\?([^\s;&|<>()]+))").match(text, self.i)
             if not m:
                 raise ValueError("here-document")
-            self.here.append((m.group(2) or m.group(3) or m.group(4) or "", bool(m.group(1)), self.pipe))
+            inner = Inner()
+            self.out.append(inner)
+            self.here.append((m.group(2) or m.group(3) or m.group(4) or "", bool(m.group(1)), self.pipe, inner))
             self.i = m.end()
             return
         if text[self.i:self.i + 2] in ("<(", ">("):
@@ -258,7 +297,7 @@ class Reader:
 
     def here_documents(self):
         """After a newline: take the bodies out."""
-        for mark, strip, pipe in self.here:
+        for mark, strip, pipe, inner in self.here:
             body = []
             while True:
                 if self.i >= len(self.text):
@@ -271,7 +310,7 @@ class Reader:
                     break
                 body.append(line)
             if pipe in self.to_shell:
-                self.inner.append("\n".join(body))
+                inner.text = "\n".join(body)
         self.here = []
 
     def read(self, nested=False):
@@ -302,6 +341,8 @@ class Reader:
                 self.i += 1
             elif c in "<>" or text.startswith("&>", self.i):
                 self.redirection()
+            elif text.startswith("((", self.i) and self.word is None and self.arithmetic():
+                pass
             elif c in "()":
                 self.end_command(c)
                 self.i += 1
@@ -410,17 +451,27 @@ def calls(text, cwd, env=None, depth=0):
     out = []
     if depth > 5:
         return out
-    env = dict(os.environ if env is None else env)
+    if env is None:
+        # The hook's own folder is not the one of the call.
+        env = {**os.environ, "PWD": cwd, "OLDPWD": UNKNOWN}
+    env = dict(env)
     env["HOME"] = os.path.normpath(env.get("HOME") or os.path.expanduser("~"))
     reader = Reader(text).read()
-    stack = []
+    stack, pushed = [], []
     for raw in reader.out:
+        if isinstance(raw, Inner):
+            try:
+                out += calls(raw.text, cwd, env, depth + 1)
+            except ValueError:
+                if not raw.maybe:
+                    raise
+            continue
         if raw == "(":
-            stack.append((cwd, dict(env)))
+            stack.append((cwd, dict(env), list(pushed)))
             continue
         if raw == ")":
             if stack:
-                cwd, env = stack.pop()
+                cwd, env, pushed = stack.pop()
             continue
         rest = after_keywords(raw)
         if len(rest) > 1 and rest[0] == "for":
@@ -439,19 +490,23 @@ def calls(text, cwd, env=None, depth=0):
         name = os.path.basename(words[0])
         if name == "read":
             env.update({w: UNKNOWN for w in words[1:] if re.fullmatch(NAME, w)})
-        elif name in ("cd", "pushd"):
+        elif name in ("cd", "pushd", "popd"):
             to = [w for w in words[1:] if not (w.startswith("-") and w != "-")]
-            to = to[0] if to else env["HOME"]
-            cwd = UNKNOWN if to == "-" or UNKNOWN in to else os.path.join(cwd, to)
+            to = to[0] if to else env["HOME"] if name == "cd" else UNKNOWN
+            if name == "popd":
+                to = pushed.pop() if pushed else UNKNOWN
+            elif name == "pushd":
+                pushed.append(cwd)
+            to = os.path.join(cwd, env["OLDPWD"] if to == "-" else to)
+            env["OLDPWD"] = cwd
+            env["PWD"] = cwd = UNKNOWN if UNKNOWN in to else os.path.normpath(to)
         elif name == "eval":
             out += calls(" ".join(words[1:]), cwd, env, depth + 1)
-        elif name in SHELLS:
+        elif name in SHELLS or name == "su":
             for k, w in enumerate(words[1:-1], 1):
                 if re.fullmatch(r"-[a-z]*c", w):
                     out += calls(words[k + 1], cwd, env, depth + 1)
                     break
         else:
             out.append((words, cwd))
-    for inner in reader.inner:
-        out += calls(inner, cwd, env, depth + 1)
     return out

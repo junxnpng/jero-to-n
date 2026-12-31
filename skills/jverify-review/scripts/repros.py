@@ -199,9 +199,9 @@ def do_clean(run):
 
 
 def remove_worktree(repo, tree):
-    if os.path.lexists(tree):
-        git(repo, "worktree", "remove", "--force", tree, ok=(0, 128))
-    git(repo, "worktree", "prune")
+    # Only this tree, also when its folder is gone already. `worktree prune` would drop the
+    # records of other worktrees too.
+    git(repo, "worktree", "remove", "--force", tree, ok=(0, 128))
     if os.path.lexists(tree):
         raise RunError(f"cannot remove the worktree {tree}")
 

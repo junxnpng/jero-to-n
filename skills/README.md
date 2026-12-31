@@ -26,10 +26,10 @@ The originals of my skills, one folder each. When to use which one, and when to 
 | `jreview` | One review of a branch, with the next four and `jverify-grade` | |
 | `jreview-find` | Suspected defects that the branch adds | |
 | `jreview-intent` | Each acceptance criterion against the code | |
-| `jreview-sources` | The tool's own reviewers and Codex as further sources. Codex is an outside service | |
+| `jreview-sources` | The tool's own reviewers and Codex as further sources. Codex is an outside service and runs only with permission | |
 | `jreview-verify` | An independent check of each suspicion, and the report | |
 | `jverify-run` | All the checks below that a committed Go change needs, with one verdict | |
-| `jverify-basics` | What "done" means, and what never to do to get a pass | |
+| `jverify-basics` | Checking by hand where the scripts do not fit, such as code that is not Go | |
 | `jverify-grade` | How risky the change is, and which checks to run | |
 | `jverify-intake` | Tests deleted, skipped or weakened, settings relaxed, new dependencies | |
 | `jverify-static` | Build, vet, linters, known vulnerabilities and secrets: only what the change adds | |
@@ -43,12 +43,22 @@ The originals of my skills, one folder each. When to use which one, and when to 
 
 ## What they need
 
-- `jreview`: Claude Code, because it calls skills and agents by that tool's names. Codex CLI is optional.
-- `jverify-*`: git and Python 3.11 or newer, and Go, staticcheck, govulncheck, gitleaks and gremlins for the checks that use
-  them. A missing tool gives `unknown`, not a pass. Their texts call the scripts under `~/.claude/skills/`; for another tool,
-  use the path of the linked folder.
-- Slides: Python with python-pptx, LibreOffice, and draw.io or Mermaid for figures. `making-slides/scripts/cfg.py --check` lists
-  what is missing.
+- **Claude Code:** `jreview` and all `jreview-*` call its skills, agents and built-in reviewers by name. In another tool, leave
+  them out and get the review of [docs/review](../docs/review.md) alone. `jverify-review`, `jverify-acceptance`,
+  `making-slides`, `reviewing-slides`, `writing-doc` and `web-research` name its way of starting an agent, loading a skill or
+  asking. In another tool, do that step in the tool's own way.
+- **Codex CLI:** optional, for `jreview-sources`. It sends the change out, so it runs only when the user allowed that for the
+  job.
+- **`jverify-*`:** git and Python 3.9 or newer, for `jverify-grade`, `jverify-intake` and `jverify-acceptance` 3.11 or
+  newer. The checks use Go, staticcheck, govulncheck, gitleaks and gremlins; a missing one gives `unknown`, not a pass.
+  Code that is not Go goes to a person. The texts call the scripts under `~/.claude/skills/`; for another tool, use the
+  path of the linked folder.
+- **Slides:** the table in the [README of making-slides](making-slides/README.md), which also says what
+  `making-slides/scripts/cfg.py --check` finds. The review of a deck, and work from a given deck, need the official `pptx`
+  skill of Anthropic.
+
+What they leave behind in the repository they check: `jreview` makes `.jreview/` and a line for it in `.git/info/exclude`, and
+`jverify-*` make `.git/jverify/`. Both make worktrees of their own in between and remove them.
 
 ## Tests
 
@@ -58,7 +68,9 @@ bash skills/tests/run.sh jreview intake   # only suites with these words in the 
 ```
 
 This calls no model. `skills/jreview/tests/run.sh find` and its other kinds do, and use up the plan's limit. The other skills
-are text only: apart from their form, only use shows whether they work.
+are text only: apart from their form, only use shows whether they work. The search for company words in the slide skills runs
+only where a list of them is at `~/.config/making-slides/forbidden-terms.txt` or in `MAKING_SLIDES_FORBIDDEN_TERMS`; otherwise
+the output says that it was skipped.
 
 ## Where they come from
 

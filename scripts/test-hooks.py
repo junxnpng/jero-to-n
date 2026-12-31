@@ -20,19 +20,25 @@ TOKEN = "gh" + "p_" + FILL
 SECRETS = (
     ("private key block", "-----BEGIN " + "PRIVATE KEY-----"),
     ("private key block", "-----BEGIN OPENSSH " + "PRIVATE KEY-----"),
+    ("private key block", "-----BEGIN PGP " + "PRIVATE KEY BLOCK-----"),
     ("GitHub token", TOKEN),
     ("GitHub token", "github" + "_pat_" + FILL),
+    ("GitLab token", "gl" + "pat-" + FILL),
     ("Slack token", "xox" + "b-" + FILL),
     ("AWS access key id", "AK" + "IA" + "A1B2C3D4" * 2),
     ("Anthropic API key", "sk-" + "ant-" + FILL),
     ("OpenAI API key", "sk-" + "proj-" + FILL),
+    ("OpenAI API key", "sk" + "-" + FILL),
     ("Google API key", "AI" + "za" + FILL[:35]),
+    ("Hugging Face token", "h" + "f_" + FILL),
     ("Bearer token", "Bearer " + FILL),
+    ("Bearer token", "bearer " + FILL),
 )
 
 
-def hook(name, data):
-    env = {"PATH": os.environ["PATH"], "HOME": HOME, "PYTHONDONTWRITEBYTECODE": "1"}
+def hook(name, data, home=HOME):
+    # The hook's own folder is another one than that of the call.
+    env = {"PATH": os.environ["PATH"], "HOME": home, "PWD": home, "OLDPWD": home, "PYTHONDONTWRITEBYTECODE": "1"}
     text = data if isinstance(data, str) else json.dumps(data)
     return subprocess.run([sys.executable, str(HOOKS / name)], input=text, capture_output=True, text=True,
                           env=env, timeout=20)
@@ -66,6 +72,8 @@ class RmGuard(Base):
             "rm -rf /", "rm -rf /*", "rm -r /etc", "sudo rm -rf /usr/lib", "rm -rf /usr/*", "rm -rf ~",
             "rm -rf ~/*", 'rm -rf "$HOME"', "rm -rf ${HOME}/", "rm -rf /Users", "rm -rf /Users/other",
             "rm -rf /home/other", "rm -rf /private/var", "rmdir /System/Library", "ls && rm -rf ..",
+            "rm -rf /bin/x", "rm -rf /sbin/x", "rm -rf /lib/x", "rm -rf /lib64/x", "rm -rf /boot/x", "rm -rf /Library/x",
+            "rm -rf /users/SOMEBODY", "rm -rf /USR/lib", "rm -rf /system/library/", "rm -rf /USERS/s*",
             "X=/ ; rm -rf $X", 'X=; rm -rf "$X/"', "rm -rf $'/Users/somebody'", "rm -rf //", "rm -rf -- ~"), cwd=HOME + "/project")
 
     def test_refuses_them_inside_other_commands(self):
@@ -81,7 +89,18 @@ class RmGuard(Base):
             "sudo -n rm -rf /usr/lib", "sudo -n -u root rm -rf /usr/lib", "sudo -nu root rm -rf /etc",
             "sudo --user root rm -rf /etc", "sudo -k rm -rf /etc", "sudo -s rm -rf /etc", "sudo -H -n rm -rf ~",
             "doas -n rm -rf /etc", "nice -n 5 rm -rf ~", "timeout -k 5 10 rm -rf ~", "env -u FOO rm -rf ~",
-            "command -p rm -rf ~", "time { rm -rf ~; }"))
+            "command -p rm -rf ~", "time { rm -rf ~; }", "ionice -c 3 rm -rf ~", "setsid -w rm -rf ~",
+            "stdbuf -o L rm -rf ~", "caffeinate -i rm -rf ~", "noglob rm -rf ~", "su root -c 'rm -rf /etc'",
+            "echo $(echo $(echo $(echo $(echo $(rm -rf ~)))))", "(( x = 1 << 2 ))\nrm -rf ~",
+            "for ((i = 0; i < 3; i++)); do rm -rf ~; done", "((cd x); rm -rf ~)",
+            "((cd ~; rm -rf *))", "echo $((cd x); (rm -rf ~))", "echo $((1 + $(rm -rf ~)))",
+            "(( x = 1 << (2) ))\nrm -rf ~", "echo $((1 << (2)))\nrm -rf ~", "echo $((1 << 2))\nrm -rf ~"))
+        self.check(0, ("((cd ~; ls)); rm -rf *", "echo $((1 << 2)); rm -rf build", "x=$(((1 + 2) * 3)); rm -rf /tmp/x/$x"))
+
+    def test_a_home_in_another_place_is_compared_without_case(self):
+        for path, want in (("/srv/people/SOMEBODY", 2), ("/srv/People", 2), ("/srv/people/somebody/x", 0), ("/srv/other", 0)):
+            data = {"cwd": "/work", "tool_input": {"command": f"rm -rf {path}"}}
+            self.assertEqual(hook("rm_guard.py", data, home="/srv/People/Somebody").returncode, want, path)
 
     def test_a_pattern_is_refused_when_it_names_everything(self):
         self.check(2, (
@@ -99,11 +118,30 @@ class RmGuard(Base):
         self.check(2, ("cd ~ && rm -rf *", "cd / && rm -rf *", "cd ..; rm -rf ./*", "cd; rm -rf *", "cd ../..; rm -rf ."),
                    cwd=HOME + "/project")
         self.check(0, ("(cd ~ && ls); rm -rf *", "cd build && rm -rf *", "cd \"$(mktemp -d)\" && rm -rf *",
-                       "cd - && rm -rf *"), cwd=HOME + "/project")
+                       "cd - && rm -rf *", "pushd && rm -rf *", "popd; rm -rf *"), cwd=HOME + "/project")
+        self.check(2, ("pushd ~ && rm -rf *", "cd ~; cd /tmp/work; cd - && rm -rf *",
+                       "cd ~; pushd /tmp/work; popd; rm -rf *", "cd ~; (pushd /tmp/work); rm -rf *",
+                       "cd ~; pushd /tmp/work; (popd); popd; rm -rf *"))
+        self.check(0, ("pushd ~; popd; rm -rf *", "cd ~; pushd /tmp/work; rm -rf *", "cd $(mktemp -d); cd ..; rm -rf *"))
+
+    def test_an_inner_command_is_read_at_its_place(self):
+        self.check(2, (
+            '(cd ~ && echo "$(rm -rf *)")', "cd ~; x=$(rm -rf * 2>&1); cd /tmp/work", "cd ~; x=`rm -rf *`; cd /tmp/work",
+            "D=/etc; echo $(rm -rf $D); D=/tmp/x/y", "cd ~; diff <(rm -rf *) x; cd /tmp/work",
+            "(cd ~; bash <<EOF\nrm -rf *\nEOF\n); ls", "cd ~; bash -c 'x=$(rm -rf *)'; cd /tmp/work"))
+        self.check(0, ('echo "$(rm -rf *)"; cd ~', "x=$(cd ~; ls); rm -rf *", "D=/tmp/x/y; echo $(rm -rf $D); D=/etc",
+                       '(cd ~ && ls); echo "$(rm -rf *)"'))
+
+    def test_knows_the_folder_by_its_variables(self):
+        self.check(2, ('cd ~ && rm -rf "$PWD"/*', 'cd ~; cd /tmp/work; rm -rf "$OLDPWD"', 'cd ~; x=$(rm -rf "$PWD")',
+                       'cd ~; pushd /tmp/work; rm -rf "$OLDPWD"'))
+        self.check(2, ('rm -rf "$PWD"',), cwd=HOME)
+        self.check(0, ('cd build && rm -rf "$PWD"/*', 'rm -rf "$PWD/build"', 'rm -rf "$OLDPWD"', '(cd ~); rm -rf "$PWD"/*'),
+                   cwd=HOME + "/project")
 
     def test_a_value_that_cannot_be_known_passes(self):
         self.check(0, (
-            'rm -rf "$UNSET_FOLDER"/*', "d=$(mktemp -d); rm -rf \"$d/\"", 'rm -rf "/tmp/$NAME"', "rm -rf /tmp/$$",
+            'read x; rm -rf "$x"', 'x=/etc; read x; rm -rf "$x"', 'rm -rf "/$(cat name)"', 'rm -rf "$UNSET_FOLDER"/*', "d=$(mktemp -d); rm -rf \"$d/\"", 'rm -rf "/tmp/$NAME"', "rm -rf /tmp/$$",
             'd=$(mktemp -d); rm -rf "$d"', 'tmp=$(mktemp -d) && cp a "$tmp/" && rm -rf "$tmp"',
             'tmp=$(mktemp -d); touch "$tmp/x"; rm -rf "$tmp/x"', 'export OUT=dist && rm -rf "$OUT"',
             'rm -rf "$(git rev-parse --show-toplevel)/build"', 'ROOT=$(git rev-parse --show-toplevel); rm -rf "$ROOT/build"',
@@ -127,7 +165,7 @@ class GitPushGuard(Base):
             "git push origin -d topic",
             "git push --force origin main", "git push -uf origin master", "git push origin +main",
             "git push --force-with-lease=main origin HEAD:main", "git push -f origin x:refs/heads/main",
-            "cd x && git -C y push --repo=origin -f main"))
+            "cd x && git -C y push --repo=origin -f main", "git push -f origin heads/main", "git push origin :refs/tags/v1"))
 
     def test_refuses_them_inside_other_commands(self):
         self.check(2, (
@@ -154,8 +192,9 @@ class GitPushGuard(Base):
                 repo = os.path.join(folder, branch)
                 subprocess.run(["git", "init", "-q", repo], check=True)
                 subprocess.run(["git", "-C", repo, "symbolic-ref", "HEAD", "refs/heads/" + branch], check=True)
-                self.check(want, ("git push --force", "git push -f origin HEAD"), cwd=repo)
-                self.check(want, (f"cd {repo} && git push -f",))
+                self.check(want, ("git push --force", "git push -f origin HEAD", "git push -f origin @"), cwd=repo)
+                self.check(want, (f"cd {repo} && git push -f", f"cd {repo}; out=$(git push --force 2>&1); cd -",
+                                  f"(cd {repo} && out=$(git push -f 2>&1); echo \"$out\")"))
                 self.check(want, (f"git -C {branch} push -f",), cwd=folder)
 
 
@@ -187,7 +226,8 @@ class SecretGuard(unittest.TestCase):
         patch = f"*** Begin Patch\n*** Update File: x\n-{TOKEN}\n+clean\n*** End Patch"
         removing = [{"tool_input": {"file_path": "/x", "old_string": TOKEN, "new_string": ""}},
                     {"tool_input": {"command": patch}}]
-        for data in [*self.calls("$MY_TOKEN"), *removing]:
+        sentence = "Bearer " + "authentication-and-authorization"
+        for data in [*self.calls("$MY_TOKEN"), *self.calls(sentence), *removing]:
             with self.subTest(tool=data.get("tool_name")):
                 self.assertEqual(hook("secret_guard.py", data).returncode, 0)
 
@@ -201,7 +241,10 @@ class Input(unittest.TestCase):
     def test_what_cannot_be_read_passes_without_a_traceback(self):
         for name in ("rm_guard.py", "git_push_guard.py", "secret_guard.py"):
             for data in ("", "no json", "[]", "{}", '{"tool_input": null}', '{"tool_input": {"command": 5}}',
-                         {"tool_input": {"command": "rm 'x; git push"}}):
+                         {"tool_input": {"command": "rm 'x; git push"}}, "[" * 100000,
+                         {"tool_input": {"command": "rm x; git push " + "$(" * 2000}},
+                         {"tool_input": {"command": "rm x; git push " + "${A:-" * 2000 + "}" * 2000}},
+                         {"cwd": 5, "tool_input": {"command": "rm x; git push", "dir_path": 5}}):
                 run = hook(name, data)
                 self.assertEqual((run.returncode, run.stderr), (0, ""), (name, data))
 

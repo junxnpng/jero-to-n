@@ -60,6 +60,9 @@ for shell in zsh bash; do
   ok "$shell: dry run creates no folder" not test -e "$HOME/chief"
   ok "$shell: install succeeds" exits 0 install
   ok "$shell: check passes after" exits 0 install --check
+  rmdir "$HOME/chief"
+  ok "$shell: check fails without the folder" exits 1 install --check
+  mkdir "$HOME/chief"
   ok "$shell: earlier content is kept" grep -qx 'export KEEP=1' "$rc"
   ok "$shell: mode is kept" test -n "$(find "$rc" -perm 600)"
   ok "$shell: backup equals the old file" cmp -s "$HOME"/."${shell}"rc.before-chief-* "$tmp/before"
@@ -137,6 +140,19 @@ export SHELL=/bin/zsh
 ok 'missing start file is created' exits 0 install
 ok 'nothing to back up then' not ls "$HOME"/.zshrc.before-chief-* 2> /dev/null
 
+fresh note
+export SHELL=/bin/bash
+note='on macOS bash reads ~/.bash_profile'
+has_note() { grep -qF "$note" "$tmp/out"; }
+if [ "$(uname)" = Darwin ]; then
+  ok 'bash on macOS: dry run succeeds' exits 0 install --dry-run
+  ok 'bash on macOS: says which file is read' has_note
+  echo '. ~/.bashrc' > "$HOME/.bash_profile"
+  ok 'bash on macOS: dry run succeeds again' exits 0 install --dry-run
+  ok 'bash on macOS: not when that file loads ~/.bashrc' not has_note
+fi
+export SHELL=/bin/zsh
+
 fresh link
 echo 'export KEEP=1' > "$HOME/real"
 ln -s real "$HOME/.zshrc"
@@ -178,6 +194,16 @@ chmod +x "$tmp/bad-sed/sed"
 ok 'stops when quoting fails' exits 1 env PATH="$tmp/bad-sed:$PATH" "$INSTALL_BASH" "$here/install-chief.sh"
 ok 'and changes nothing' cmp -s "$HOME/.zshrc" "$tmp/before"
 ok 'and creates nothing' test "$(ls -A "$HOME")" = .zshrc
+
+# A disk that is full, for example: the last step cannot read the new text, or write it.
+fresh broken-off
+echo 'export KEEP=1' > "$HOME/.zshrc"
+mkdir "$tmp/bad-cat"
+printf '#!/bin/sh\ncase $1 in */new) exit 1 ;; esac\nexec /bin/cat "$@"\n' > "$tmp/bad-cat/cat"
+chmod +x "$tmp/bad-cat/cat"
+ok 'stops when the start file cannot be written whole' exits 2 env PATH="$tmp/bad-cat:$PATH" "$INSTALL_BASH" "$here/install-chief.sh"
+ok 'and names the backup' grep -qF "the old text is in $HOME/.zshrc.before-chief-" "$tmp/out"
+ok 'which holds the old text' grep -qx 'export KEEP=1' "$HOME"/.zshrc.before-chief-*
 
 fresh refuse
 SHELL=/bin/fish ok 'refuses an unknown shell' exits 2 install

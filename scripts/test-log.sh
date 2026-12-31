@@ -23,6 +23,7 @@ fails=0
 
 ok() { if "${@:2}"; then echo "ok    $1"; else echo "FAIL  $1"; fails=$((fails + 1)); fi; }
 log() { "$LOG_BASH" "$script" "$@" 2> "$tmp/err"; }
+not() { ! "$@"; }
 # last FIELD VALUE: whether the last line is JSON whose field has this value.
 last() { [ "$(tail -n 1 "$LOG_FILE" | jq -r --arg f "$1" '.[$f] // "none"')" = "$2" ]; }
 lines() { [ "$(wc -l < "$LOG_FILE")" -eq "$1" ]; }
@@ -72,9 +73,13 @@ wait
 ok 'all lines are there' lines $((before + 12))
 ok 'and whole' [ "$(tail -n 12 "$LOG_FILE" | jq -r '.what | length' | awk '$1 > 3000' | wc -l)" -eq 12 ]
 ok 'and the lock is gone' [ ! -e "$LOG_FILE.lock" ]
-chmod 500 "$tmp/history"
-ok 'a folder that cannot be written is named at once' refused 'cannot write to the folder' 1228-login-bug note "$from" x
-chmod 700 "$tmp/history"
+if [ "$(id -u)" = 0 ]; then
+  echo 'skip  a folder that cannot be written: root can write everywhere'
+else
+  chmod 500 "$tmp/history"
+  ok 'a folder that cannot be written is named at once' refused 'cannot write to the folder' 1228-login-bug note "$from" x
+  chmod 700 "$tmp/history"
+fi
 
 echo '-- refused, with nothing added'
 ok 'a wrong step' refused 'not a step: finished' 1228-login-bug finished "$from" x
@@ -85,11 +90,14 @@ ok 'a step without its job' refused 'needs a job' - "done" "$from" x
 ok 'a chief line with a job' refused 'belongs to no job' 1228-login-bug chief "$from" x
 ok 'an open PR without a branch' refused 'needs --branch' 1228-login-bug pr-open "$from" x
 ok 'a branch without its repository' refused 'not a branch' --branch 1228-login-bug 1228-login-bug built "$from" x
+ok 'the word none as a branch' refused 'not a branch' --branch none 1228-login-bug built "$from" x
 ok 'an empty branch' refused 'not a branch' --branch '' 1228-login-bug built "$from" x
 ok 'a text that is not UTF-8' refused 'not valid UTF-8' 1228-login-bug note "$from" $'bad \xff byte'
 ok 'a wrong source' refused 'not a source' 1228-login-bug asked claude x
 ok 'an empty text' refused 'nothing to write' 1228-login-bug asked "$from" ' '
 ok 'a control character' refused 'control character' 1228-login-bug asked "$from" $'\033[31m'
+LOG_FILE=$tmp not log 1228-login-bug note "$from" x
+ok 'a folder as the log' grep -qF 'the log is a folder' "$tmp/err"
 ok 'a missing argument' refused 'Usage' 1228-login-bug asked "$from"
 
 if [ "$fails" != 0 ]; then echo "$fails failed"; exit 1; fi

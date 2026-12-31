@@ -18,7 +18,7 @@ forbidden; this says how the work still gets done.
 ## 1. Order
 
 1. Find the line for the task in `~/chief/secrets.jsonl`.
-2. If the tool is already logged in by itself, just run it. No name is needed.
+2. If the tool is already logged in by itself, just run it, also when the list has no line. No name is needed.
 3. Otherwise check that the name has a value: `scripts/with-secret.sh --check HF_TOKEN`. It says only `set` or `not set`.
 4. Run the command with that name alone: `scripts/with-secret.sh HF_TOKEN -- hf download MODEL`. The script gives the command
    only the names listed, and shows `***` where a value would appear in the output.
@@ -92,7 +92,12 @@ list of processes. Take the first way that the program supports:
 |---|---|
 | The tool's own login | `gh`, `ssh` with an agent |
 | The program reads the variable itself | `with-secret.sh HF_TOKEN -- hf download MODEL` |
-| Standard input | `with-secret.sh API_TOKEN -- bash -c 'printf "header = \"Authorization: Bearer %s\"\n" "$API_TOKEN" \| curl -sS --config - https://api.example.com/items'` |
+| Standard input | The command below |
+
+```bash
+with-secret.sh API_TOKEN -- bash -c 'printf "header = \"Authorization: Bearer %s\"\n" "$API_TOKEN" |
+  curl -sS --config - https://api.example.com/items'
+```
 
 Put the part with `$NAME` in single quotes, as above. In double quotes, your own shell fills it in too early, and it is empty
 there.

@@ -2,6 +2,8 @@
 name: skills
 description: Which skill to use at which stage, and what becomes a skill. Read it when choosing, adding or cleaning up skills
 status: agreed
+covers:
+  - skills/
 ---
 
 # Skills

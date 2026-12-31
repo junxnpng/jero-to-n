@@ -1,6 +1,6 @@
 ---
 name: jverify-intake
-description: Check the diff of a committed change for ways to get a pass without fixing the code - deleted, skipped or edited existing tests, new suppression comments without a reason, relaxed checker settings, new dependencies. Use before reporting a change as done, when asked to verify a change or run jverify-intake, or when reviewing an agent's change for weakened tests.
+description: Check the diff of a committed change for ways to get a pass without fixing the code - deleted, skipped or edited existing tests, new suppression comments without a reason, relaxed checker settings, new dependencies. Use through jverify-run, or when asked whether a change weakens tests or checks. Its pass alone does not verify a change.
 ---
 
 # jverify-intake: does the change weaken the checks?
@@ -14,7 +14,7 @@ From the repository's work folder, after committing. Under a `python3` older tha
 script reruns itself with `python3.13`, `python3.12` or `python3.11` from PATH; with none, exit 3.
 
 ```bash
-python3 <this skill's folder>/scripts/intake.py [--base origin/main] [--head <ref>]
+python3 ~/.claude/skills/jverify-intake/scripts/intake.py [--base origin/main] [--head <ref>]
 ```
 
 - `--base`: the branch the change goes into (default: the remote's default branch, else

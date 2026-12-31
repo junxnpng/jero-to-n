@@ -1,6 +1,6 @@
 ---
 name: jverify-grade
-description: Grades how risky a committed change is (green, yellow or red) from its diff and lists the jverify skills to run next. Use first when verifying a change, to decide how much checking it needs; reads git only.
+description: Grades how risky a committed change is (green, yellow or red) from its diff and lists the jverify skills to run next. Use through jverify-run or jreview, or when asked how risky a change is; reads git only.
 ---
 
 # jverify-grade
@@ -63,7 +63,8 @@ What counts:
 | yellow | the green ones, `jverify-mutation`, `jverify-review` |
 | red | the yellow ones, `jverify-acceptance`; and a person looks at it (`needs_person`) |
 
-Run only the installed skills; report the ones you could not run as not checked (`jverify-basics`).
+Code that is not Go (test data left out) is `not-go` under `needs_person` at any grade: no jverify
+skill builds or tests it. Report skills you could not run as not checked (`jverify-basics`).
 
 ## Settings
 
@@ -94,7 +95,6 @@ in a `[[sensitive]]` entry adds Go packages whose use makes the change red.
 
 - Fan-in is counted for Go only, from the head's non-test files (not `vendor/`, `testdata/`).
 - Each added line is read alone: `sync` used through a value from another file is missed.
-- The grade sees only the diff, not what the change is for. When you know the change is riskier
-  than it looks, pass `--min-grade`.
+- The grade sees only the diff. When you know the change is riskier, pass `--min-grade`.
 - The sensitive paths are broad on purpose: `**/mem*` also matches `member.go`.
 - Uncommitted and untracked files are not graded; `notes` says so.

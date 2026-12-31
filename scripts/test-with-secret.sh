@@ -38,6 +38,7 @@ key-line-two'
 this-line-is-broken broken-value
 echo printed-by-the-file
 TOKENS
+echo "export OWN_TOKEN=own-value-$$" >> "$SECRETS_FILE" # of this run alone: another run shows its values in the process list
 chmod 600 "$SECRETS_FILE"
 export NOT_IN_FILE=from-the-caller
 
@@ -61,8 +62,26 @@ ok 'hides a longer value whole' exits 0 SECOND_TOKEN LONGER_TOKEN -- sh -c 'echo
 ok 'and not only its start' is out '***'
 ok 'hides every line of a value' exits 0 KEY_TOKEN -- sh -c 'echo "$KEY_TOKEN"'
 ok 'also the second' not has out key-line
-ok 'can list the processes' exits 0 FIRST_TOKEN -- ps -Ao args=
-ok 'no value is among their arguments' not grep -qE 'first-value|\*\*\*' "$tmp/out"
+ok 'can list the processes' exits 0 OWN_TOKEN -- sh -c 'ps -Ao args= | sed s/own-/OWN-/'
+ok 'among them the script' has out with-secret.sh
+ok 'no value is among their arguments' not has out "OWN-value-$$"
+# The command goes on only after its first line came through; it gives up after ten seconds.
+"$SECRET_BASH" "$script" FIRST_TOKEN -- sh -c 'echo early; i=0
+  until [ -e "$1" ] || [ "$i" = 100 ]; do sleep 0.1; i=$((i + 1)); done; echo "$i"' sh "$tmp/seen" \
+  | { read -r line; [ "$line" != early ] || : > "$tmp/seen"; cat; } > "$tmp/out"
+ok 'comes line by line, while the command runs' not is out 100
+mkdir "$tmp/bin"
+awk=$(command -v awk)
+cat > "$tmp/bin/awk" <<STUB
+#!/bin/sh
+[ "\$1 \$2" != '-W version' ] || { echo mawk 1.3.4; exit; }
+[ "\$1 \$2" = '-W interactive' ] || exit 1
+shift 2
+exec "$awk" "\$@"
+STUB
+chmod +x "$tmp/bin/awk"
+PATH=$tmp/bin:$PATH exits 0 FIRST_TOKEN -- sh -c 'echo "a $FIRST_TOKEN"' || :
+ok 'mawk is told to read line by line' is out 'a ***'
 "$SECRET_BASH" -x "$script" FIRST_TOKEN -- true > "$tmp/out" 2>&1
 ok 'tracing the script shows no value' not has out first-value
 

@@ -8,8 +8,8 @@ status: agreed
 
 [English](verification-methods.md)
 
-검증 방법의 단일 출처(SSOT)다. 방법마다 무엇을 알 수 있고, 어떻게 하고, 무엇을 근거로 남기고, **무엇은 알 수 없는지** 적는다.
-언제 얼마나 검증할지는 [verification](verification.ko.md)이 정한다.
+검증 방법은 이 문서 한 곳에만 적는다(single source of truth). 방법마다 무엇을 알 수 있고, 어떻게 하고, 무엇을 근거로 남기고,
+**무엇은 알 수 없는지** 적는다. 언제 얼마나 검증할지는 [verification](verification.ko.md)이 정한다.
 
 ## 쓰는 법
 
@@ -30,7 +30,7 @@ status: agreed
 | `integration-test` | 부분들이 실제로 연결되어 동작한다 | 실제 데이터베이스, 파일 시스템, 서비스를 붙인 시험 환경에서 돌린다. 작은 테스트보다 느리고 불안정하다 | 통과나 실패, 로그 | 사용자가 처음부터 끝까지 쓰는 과정 | [SWE book 14](https://abseil.io/resources/swe-book/html/ch14.html) |
 | `end-to-end` | 전체가 쓰는 방식대로 동작한다 | 만들어진 것을 사용자처럼 쓴다. 올바른 입력과 잘못된 입력을 모두 넣는다. 느리므로 중요한 과정에만 쓴다 | 명령과 출력, 화면 캡처 | 어디가 잘못됐는지 | [SWE book 14](https://abseil.io/resources/swe-book/html/ch14.html) |
 | `contract-test` | 두 서비스가 주고받는 메시지의 내용이 서로 맞다 | 쓰는 쪽의 기대를 기록하고 제공하는 쪽에 그대로 돌려 본다 | 계약 파일과 제공하는 쪽의 결과 | 아무도 쓰지 않는 동작 | [Pact](https://docs.pact.io/) |
-| `visual-diff` | 화면이 승인한 모습 그대로다 | 같은 환경에서 찍은 화면을 승인한 기준 화면과 비교한다. 매번 바뀌는 내용은 가린다 | 기준 화면과 차이 화면 | 승인한 모습이 좋은지 | [Playwright](https://playwright.dev/docs/test-snapshots), 경험 규칙 |
+| `visual-diff` | 화면이 승인한 모습 그대로다 | 같은 환경에서 찍은 화면 캡처를 승인한 기준 화면과 비교한다. 매번 바뀌는 내용은 가린다 | 기준 화면과 차이 화면 | 승인한 모습이 좋은지 | [Playwright](https://playwright.dev/docs/test-snapshots), 경험 규칙 |
 | `accessibility-check` | 접근성 지침을 지켰다 | 자동 도구를 돌린 뒤 W3C의 지침(WCAG)에 맞춰 손으로 확인한다 | 발견한 것의 보고서 | 장애가 있는 사람이 실제로 쓸 수 있는지. 직접 써 보게 해야 안다 | [W3C WAI](https://www.w3.org/WAI/test-evaluate/) |
 
 ## 깨진 것이나 숨은 결함이 있나
@@ -38,7 +38,7 @@ status: agreed
 | 방법 | 알 수 있는 것 | 하는 법 | 근거 | 알 수 없는 것 | 출처 |
 |---|---|---|---|---|---|
 | `snapshot-test` | 출력이 바뀌지 않았다 | 지금 출력을 저장하고 다음 실행과 비교한다. 오래된 코드를 고치기 전에 좋다. 차이는 읽고 나서 받아들인다 | 저장한 파일과 차이 | 저장한 출력이 맞았는지 | [Jest](https://jestjs.io/docs/snapshot-testing), 경험 규칙 |
-| `regression-test` | 되던 것이 계속 되고, 고친 버그가 다시 나오지 않는다 | 기존 테스트 전체를 돌린다. 버그를 재현한 테스트는 남겨 둔다 | 전체 테스트의 출력. 원래 있던 실패는 base 브랜치에서 보인 결과 | 기존 테스트가 다루지 않는 것 | [SRE book](https://sre.google/sre-book/testing-reliability/) |
+| `regression-test` | 되던 것이 계속 되고, 고친 버그가 다시 나오지 않는다 | 기존 테스트 전체를 돌린다. 버그를 재현한 테스트는 남겨 둔다 | 전체 테스트의 출력. 원래 있던 실패는 base 브랜치에서 보인 결과 | 기존 테스트가 다루지 않는 것 | [SRE book](https://sre.google/sre-book/testing-reliability/), 경험 규칙 |
 | `differential-test` | 두 구현의 결과가 같다 | 옛 판과 새 판, 또는 기준 구현에 같은 입력을 주고 비교한다 | 출력이 다른 입력 목록 | 둘이 함께 가진 결함 | [Wikipedia](https://en.wikipedia.org/wiki/Differential_testing) |
 | `property-test` | 규칙이 많은 입력에서 성립한다 | 규칙(되돌리면 같다, 순서, 합)을 적고 도구가 입력을 만들게 한다 | 실패한 입력, 또는 시도한 입력 수 | 적지 않았거나 너무 느슨한 규칙 | [Hypothesis](https://hypothesis.readthedocs.io/en/latest/quickstart.html), 경험 규칙 |
 | `metamorphic-test` | 정답을 모를 때, 관련된 입력이 관련된 출력을 낸다 | 결과를 예상할 수 있게 입력을 바꾸고 두 출력을 비교한다 | 관계마다의 결과 | 관계를 깨지 않는 결함 | [Hillel Wayne](https://www.hillelwayne.com/post/metamorphic-testing/) |
@@ -47,7 +47,7 @@ status: agreed
 | `static-analysis` | 알려진 종류의 실수가 없다 | 그 저장소가 쓰는 타입 검사기, linter, formatter의 검사 기능을 돌린다. 싸므로 먼저 한다 | 지적 목록 | 틀린 논리. 잘못된 경고도 있고 놓치는 것도 있다 | [Wikipedia](https://en.wikipedia.org/wiki/Static_program_analysis), 경험 규칙 |
 | `sanitizer` | 실행된 부분에 메모리 오류나 데이터 경쟁(data race)이 없다 | sanitizer나 race detector를 켜고 빌드해서 테스트를 돌린다. 느려지고 메모리를 더 쓴다 | 호출 경로가 담긴 보고서 | 실행되지 않은 코드 | [Go race](https://go.dev/doc/articles/race_detector), [ASan](https://clang.llvm.org/docs/AddressSanitizer.html) |
 | `fault-injection` | 일부가 고장 나도 버틴다 | 정상 상태를 정하고 하나(서버, 네트워크)를 고장 내 비교한다. 미치는 범위를 작게 한다 | 고장 전과 고장 중의 지표 | 넣어 보지 않은 고장 | [Principles of Chaos](https://principlesofchaos.org/) |
-| `model-checking` | 동시성, 분산 설계가 규칙을 지킨다 | 설계를 형식 모델로 쓰고 검사기가 상태를 모두 따라가게 한다 | 통과, 또는 규칙이 깨지는 순서 | 코드가 설계를 따르는지, 살펴본 것보다 큰 규모에서만 나오는 문제 | [Learn TLA+](https://learntla.com/intro/conceptual-overview.html) |
+| `model-checking` | 동시성, 분산 설계가 규칙을 지킨다 | 설계를 형식 모델로 쓰고 검사기가 상태를 모두 따라가게 한다 | 통과, 또는 규칙이 깨지는 순서 | 코드가 설계를 따르는지, 살펴본 것보다 큰 규모에서만 나오는 문제 | [Learn TLA+](https://learntla.com/intro/conceptual-overview.html), 경험 규칙 |
 | `bisect` | 어느 커밋이 결함을 들여왔는지 | 좋은 커밋과 나쁜 커밋 사이를 반씩 좁힌다. 돌릴 때마다 결과가 같은 자동 검사를 쓴다 | 처음 나빠진 커밋과 로그 | 그 커밋이 왜 망가뜨렸는지, 그 검사로 보이지 않는 다른 결함 | [Git](https://git-scm.com/docs/git-bisect), 경험 규칙 |
 
 ## 검사를 믿을 수 있나
@@ -64,7 +64,7 @@ status: agreed
 |---|---|---|---|---|---|
 | `benchmark-compare` | 차이가 측정 잡음보다 크다 | 쉬고 있는 기계에서 같은 조건으로 두 판을 번갈아 10번 이상씩 돌리고 통계로 비교한다. 모델의 점수이면 seed를 바꿔 가며 돌린다. 횟수는 먼저 정하고, 차이가 나올 때까지 다시 돌리지 않는다 | 환경, 설정, 반복 수, 중앙값, 신뢰구간, p값, 전체 출력이 있는 곳 | 그 차이가 중요한지 | [benchstat](https://pkg.go.dev/golang.org/x/perf/cmd/benchstat), 경험 규칙 |
 | `setup-randomization` | 결과가 테스트 환경의 우연 때문이 아니다 | 여러 환경(기계, 링크 순서, 환경 변수)에서 되풀이하고 흩어진 정도를 본다 | 환경마다의 결과 | 시도하지 않은 환경의 원인 | [Mytkowicz 2009](https://users.cs.northwestern.edu/~robby/courses/322-2013-spring/mytkowicz-wrong-data.pdf) |
-| `profiling` | 시간이나 메모리를 어디에 쓰는지 | 프로파일하고, 의심 가는 곳을 바꾸고, 다시 프로파일하고 시간을 잰다 | 앞뒤의 프로파일과 시간 | 프로파일만으로는 원인이 증명되지 않는다 | [Go pprof](https://go.dev/blog/pprof) |
+| `profiling` | 시간이나 메모리를 어디에 쓰는지 | 프로파일하고, 의심 가는 곳을 바꾸고, 다시 프로파일하고 시간을 잰다 | 앞뒤의 프로파일과 시간 | 프로파일만으로는 원인이 증명되지 않는다 | [Go pprof](https://go.dev/blog/pprof), 경험 규칙 |
 | `use-method` | 어느 자원이 병목인지 | 자원마다 사용률, 포화, 오류를 본다 | 자원과 세 값의 표 | 자원 때문이 아닌 느림 | [Brendan Gregg](https://www.brendangregg.com/usemethod.html) |
 | `load-test` | 예상한 부하를 견디는지, 어디서 무너지는지 | 작게(smoke) 시작해 평균, 과부하, 급증, 장시간 순으로 돌린다 | 부하마다의 지연, 오류, 처리량 | 시도하지 않은 모양의 부하 | [k6](https://grafana.com/docs/k6/latest/testing-guides/test-types/) |
 
@@ -112,7 +112,7 @@ status: agreed
 |---|---|---|---|---|---|
 | `threat-model` | 무엇이 잘못될 수 있고 어떻게 막는지 | 묻는다: 무엇을 만드나, 무엇이 잘못될 수 있나, 어떻게 할 것인가, 충분했나 | 위협과 대책 | 아무도 떠올리지 못한 위협 | [OWASP](https://community.owasp.org/Threat_Modeling) |
 | `vulnerability-scan` | 의존성에 알려진 취약점이 없다 | 그 언어의 검사 도구를 돌린다 | 발견한 것과 버전 | 아직 알려지지 않은 취약점과 직접 쓴 코드의 취약점 | [govulncheck](https://go.dev/doc/security/vuln/) |
-| `secret-scan` | 파일과 지난 커밋에 비밀번호나 키가 없다 | 변경과 지난 커밋을 훑는다 | 발견한 것(비밀 값은 빼고) | 모양이 알려지지 않은 비밀 | [gitleaks](https://github.com/gitleaks/gitleaks) |
+| `secret-scan` | 파일과 지난 커밋에 비밀번호나 키가 없다 | 변경과 지난 커밋을 훑는다 | 발견한 것(값은 빼고) | 모양이 알려지지 않은 비밀 정보 | [gitleaks](https://github.com/gitleaks/gitleaks) |
 
 ## 실제로 적용하고 되돌릴 수 있나
 
@@ -129,7 +129,7 @@ status: agreed
 | 방법 | 알 수 있는 것 | 하는 법 | 근거 | 알 수 없는 것 | 출처 |
 |---|---|---|---|---|---|
 | `fresh-review` | 작업 에이전트가 보지 못하는 결함 | 작업의 맥락이 없는 새 에이전트가 요청에 비추어 모든 변경을 읽고 검사를 다시 돌린다 | 위치와 근거가 있는 지적 | 리뷰 에이전트도 놓친 결함. 지적이 없다는 것만으로는 증명이 되지 않는다 | [Google](https://google.github.io/eng-practices/review/reviewer/looking-for.html), [NASA IV&V](https://www.nasa.gov/ivv-overview/), 경험 규칙 |
-| `panel-inspection` | 여러 눈으로 본 설계의 문제 | 사람이나 에이전트 셋에서 다섯이 같은 목록으로 따로 보고 합친다 | 피해가 큰 순서로 합친 목록 | 모두가 놓친 것. 같은 모델의 에이전트들이면 더 그렇다. 사용자에게 써 보게 하는 것을 대신하지 못한다 | [NN/g](https://www.nngroup.com/articles/how-to-conduct-a-heuristic-evaluation/) |
+| `panel-inspection` | 여러 눈으로 본 설계의 문제 | 사람이나 에이전트 셋에서 다섯이 같은 목록으로 따로 보고 합친다 | 피해가 큰 순서로 합친 목록 | 모두가 놓친 것. 같은 모델의 에이전트들이면 더 그렇다. 사용자에게 써 보게 하는 것을 대신하지 못한다 | [NN/g](https://www.nngroup.com/articles/how-to-conduct-a-heuristic-evaluation/), 경험 규칙 |
 | `user-check` | 사용자가 원하던 것이다 | 결과를 보여 주고 분명한 질문 하나를 한다 | 사용자의 답 | 사용자 눈에 보이지 않는 결함 | 경험 규칙 |
 
 ## 더하는 법

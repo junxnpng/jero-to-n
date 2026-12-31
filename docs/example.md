@@ -6,7 +6,7 @@ status: draft
 
 # Example
 
-[한국어](<name>.ko.md)
+`[한국어](<name>.ko.md)`, as a link
 
 One or two sentences on what this document decides.
 

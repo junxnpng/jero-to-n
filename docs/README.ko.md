@@ -61,6 +61,7 @@ README](../README.ko.md)의 트리와 목록에 더한다. [AGENTS.md](../AGENTS
 | 기록 | `~/chief/history/log.jsonl` |
 | 배운 것 | `docs/lessons.jsonl` |
 | 문서 | `docs/`에 있는 `.md` 파일 |
+| 칸, 필드 | 칸은 작업을 시작할 때 확인받는 표의 항목이다. 필드는 JSON 파일이나 frontmatter의 항목이다 |
 | 작업 폴더, 작업 파일 | `~/chief/jobs/<작업 이름>/`과 그 안의 `job.json` |
 | 저장소 복사본 | 작업이 고치는, 받아 둔 저장소 |
 | 출처 | 기록에서, 그 줄이 어느 세션과 에이전트에서 왔는지 |

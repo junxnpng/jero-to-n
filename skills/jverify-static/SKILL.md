@@ -1,6 +1,6 @@
 ---
 name: jverify-static
-description: Runs the Go build, go vet, go mod tidy, staticcheck, govulncheck, gofmt and a gitleaks secret scan on a committed change and on its merge-base, and reports only the findings the change adds. Runs none of the repository's tests or programs. Use after jverify-intake when verifying a change.
+description: Runs the Go build, go vet, go mod tidy, staticcheck, govulncheck, gofmt and a gitleaks secret scan on a committed change and on its merge-base, and reports only the findings the change adds. Runs none of the repository's tests or programs. Use after jverify-intake when verifying a Go change.
 ---
 
 # jverify-static

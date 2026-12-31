@@ -110,6 +110,21 @@ class Limits(unittest.TestCase):
         result = self.grade_of(files)
         self.assertEqual((result["grade"], step(result, "size")["rule"]), ("yellow", "files"))
 
+    def test_code_that_is_not_go_goes_to_a_person_at_any_grade(self):
+        result = self.grade_of({"tools/calc.py": "def add(a, b):\n    return a - b\n"})
+        self.assertEqual(result["grade"], "green")
+        self.assertEqual([(p["rule"], p["evidence"]) for p in result["needs_person"]],
+                         [("not-go", "tools/calc.py")])
+        many = {f"tools/{n:02}.sh": "true\n" for n in range(12)}       # also beside Go code
+        result = self.grade_of({CACHE: self.cache + "\n", **many})
+        self.assertEqual(len(result["needs_person"]), 1)
+        self.assertTrue(result["needs_person"][0]["evidence"].endswith("tools/09.sh and 2 more"))
+
+    def test_go_docs_and_test_data_need_no_person_for_their_language(self):
+        result = self.grade_of({CACHE: self.cache + "\n", "README.md": "x\n",
+                                "internal/cache/testdata/gen.py": "x = 1\n"})
+        self.assertEqual(result["needs_person"], [])
+
     def test_two_packages_are_not_green(self):
         result = self.grade_of({CACHE: self.cache + "\n", "internal/api/extra.go": "package api\n"})
         self.assertEqual((result["grade"], step(result, "size")["rule"]), ("yellow", "packages"))

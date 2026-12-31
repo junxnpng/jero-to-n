@@ -18,6 +18,7 @@ The rules, in order:
      path: the grade is at least yellow and jverify-acceptance is added to the skills to
      run. Changing or deleting one of the base, or any other file under .jverify/, is red.
   5. --min-grade raises the grade; nothing lowers it.
+Code that is not Go goes to a person at any grade: no jverify skill builds or tests it.
 The numbers and patterns are in rules.toml; the base's .jverify/config.toml may set them.
 """
 import argparse
@@ -59,6 +60,8 @@ RULES = Path(__file__).resolve().parent / "rules.toml"
 SKILL = "jverify-grade"
 GRADES = ("green", "yellow", "red")
 NOT_IN_LINES = ("test", "generated", "lock", "docs")
+TEST_DATA = ["**/testdata/**", "**/fixtures/**"]
+SHOWN = 10
 IMPORT_BLOCK = re.compile(r'^\s*import\s*\((.*?)\)', re.M | re.S)
 IMPORT_ONE = re.compile(r'^\s*import\s+((?:[\w.]+\s+)?"[^"]+")', re.M)
 IMPORT_SPEC = re.compile(r'(?:([\w.]+)\s+)?"([^"]+)"')
@@ -267,7 +270,8 @@ def file_facts(f, rules):
     return {"path": ev(f.path), "kind": k, "language": lang, "added": len(f.added),
             "deleted": len(f.deleted), "sensitive": sensitive, "content": content,
             "package": os.path.dirname(f.path) if code_like else None, "acceptance": acceptance,
-            "go": lang == "go" and code_like}
+            "go": lang == "go" and code_like,
+            "unchecked": lang != "go" and code_like and not matches(f.path, TEST_DATA)}
 
 
 def go_fan_in(repo, head, blobs, packages):
@@ -379,6 +383,12 @@ def run(repo, base_ref, head_ref, min_grade=None):
         recommended = list(rules["recommended"][grade])
         if accepted and "jverify-acceptance" not in recommended:
             recommended.append("jverify-acceptance")      # the other skills trust its [[replaces]]
+        other = [f["path"] for f in files if f["unchecked"]]
+        if other:
+            person.append({"rule": "not-go", "evidence": ", ".join(other[:SHOWN])
+                           + (f" and {len(other) - SHOWN} more" if len(other) > SHOWN else ""),
+                           "why": "no jverify skill builds, lints or tests code that is not Go: "
+                                  "run the repository's own checks for it"})
         if grade == "red":
             why_red = next(st for st in steps if st["result"] in ("red", "wide", grade))
             person.append({"rule": "grade-red",

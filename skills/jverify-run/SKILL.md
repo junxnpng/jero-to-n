@@ -1,6 +1,6 @@
 ---
 name: jverify-run
-description: Runs every jverify skill a committed change needs - jverify-grade first, then the skills it recommends (intake, static, tests, mutation, ...) - on the same commits, and gives one verdict, pass, fail or person, with the reasons. Runs the repository's tests through those skills. Use to verify a change in one step before reporting it as done or handing it on.
+description: Runs every jverify skill a committed Go change needs - jverify-grade first, then the skills it recommends (intake, static, tests, mutation, ...) - on the same commits, and gives one verdict, pass, fail or person, with the reasons. Runs the repository's tests through those skills. Use when asked to verify or check a Go change, or before reporting one as done or handing it on. Code in another language is not tested; it goes to a person.
 ---
 
 # jverify-run
@@ -42,7 +42,7 @@ given the same ones. A skill that fails does not stop the others.
 The result is `.git/jverify/<head>/jverify-run/result.json`, removed when a run starts, so
 after exit 3 there is none: `verdict`, `status` (pass, fail, or unknown for `person`), `reasons`, one
 check per skill (its status and the path of its own result), and every `needs_person`
-entry of every skill, its rule prefixed with the skill's name. Each skill's output is in
+entry and note of every skill, prefixed with the skill's name. Each skill's output is in
 `run.log` next to it.
 
 A skill's result counts only when it was written by this run (an old one is removed
@@ -72,6 +72,8 @@ grade's rules or a skill, or run the skills one by one to leave a failing one ou
 
 ## Limits
 
+- **Go only:** nothing here builds, lints or tests code in another language. A change that holds
+  such code is `person` at best; run the repository's own checks for it and name them.
 - **Skills:** a recommended skill that is not installed is `not-run`. A red change runs
   `jverify-acceptance`; without an acceptance file it goes to a person. `jverify-review` reads
   a jreview run: run `/jreview` and jverify-review's repro step before `jverify-run`, or review
