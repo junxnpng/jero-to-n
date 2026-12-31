@@ -4,6 +4,7 @@ description: The settings that should be the same in every coding tool, whatever
 status: agreed
 covers:
   - scripts/install-chief.sh
+  - scripts/connect.py
 ---
 
 # Common settings

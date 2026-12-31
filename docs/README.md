@@ -5,7 +5,7 @@
 ## What they are for
 
 These documents are what I hand to a model that meets my way of working for the first time. From them it sets up its
-environment: settings, permissions, hooks and skills. The order is in [model-onboarding](model-onboarding.md).
+environment: settings, permissions, hooks and skills. The order is in [SETUP](../SETUP.md).
 
 - **The documents are the original; the environment is made from them.** They should still hold when the model or the tool
   changes. What is made from them may be thrown away and made again.

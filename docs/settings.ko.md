@@ -4,6 +4,7 @@ description: 어느 회사의 코딩 도구든 같게 두고 싶은 설정. 도�
 status: agreed
 covers:
   - scripts/install-chief.sh
+  - scripts/connect.py
 ---
 
 # 공통 설정

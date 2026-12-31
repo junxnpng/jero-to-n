@@ -4,6 +4,7 @@ description: What an agent must never do, and what it may do only when the user 
 status: agreed
 covers:
   - scripts/check-json.sh
+  - scripts/hooks/
 ---
 
 # Guards

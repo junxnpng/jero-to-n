@@ -6,6 +6,9 @@ Read the document that fits before you act. The rules are in them; the list at t
 "First" also means the first time after the conversation was compacted: what you read before that is gone, so read the
 documents you still need again.
 
+Links here start from the folder this file is really in. If you read it through a link, such as the
+instruction file of your tool, find that folder with `readlink` on that link.
+
 | Before you | Read |
 |---|---|
 | run your first command or change a file | [guards](docs/guards.md) |
@@ -18,7 +21,8 @@ documents you still need again.
 | run a command that needs a password, key or token | [secrets](docs/secrets.md) |
 | write or run a script | [scripts](docs/scripts.md) |
 | do anything, when your start instructions or the user say that you are the chief | [chief](docs/chief.md) |
-| set up a tool, change these documents, or do something not listed here | [README](README.md) |
+| set up or change the settings of a coding tool | [SETUP](SETUP.md) |
+| change these documents, or do something not listed here | [README](README.md) |
 
 Always:
 

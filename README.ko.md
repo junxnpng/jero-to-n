@@ -12,7 +12,7 @@ docs/  →  새 모델이 읽는다  →  설정, hook, 스킬을 꾸린다  →
 (유지)                        (모델이나 도구마다 새로 만든다)
 ```
 
-새 모델이나 도구로 시작할 때는 이렇게 말한다: "`README.md`를 읽고 `docs/model-onboarding.md`대로 해."
+새 모델이나 도구로 시작할 때는 이렇게 말한다: "`SETUP.md`를 읽고 이 도구를 설정해."
 
 ## 구조
 
@@ -20,6 +20,7 @@ docs/  →  새 모델이 읽는다  →  설정, hook, 스킬을 꾸린다  →
 jero-to-n/
 ├── AGENTS.md                     입구. 세션마다 읽힌다
 ├── README.md                     이 문서
+├── SETUP.md                      도구를 이 모든 것에 연결하는 순서
 ├── docs/                         일하는 방식의 원본. 어느 모델이나 도구에도 맞다
 │   ├── workflow.md               여기부터 chief.md까지: 일할 때 읽는다
 │   ├── guards.md
@@ -57,7 +58,11 @@ jero-to-n/
     ├── log.sh
     ├── test-log.sh
     ├── check-json.sh
-    └── test-check-json.sh
+    ├── test-check-json.sh
+    ├── connect.py
+    ├── test-connect.py
+    ├── hooks/                    여러 도구가 함께 쓰는 막는 장치
+    └── test-hooks.py
 ```
 
 한국어판(`<이름>.ko.md`)은 여기서 뺐다. 요청, 결정, 결과의 기록과 chief의 작업 폴더는 이 저장소가 아니라 기계마다
@@ -66,9 +71,10 @@ jero-to-n/
 | 경로 | 역할 | 바뀌는 때 |
 |---|---|---|
 | [AGENTS.md](AGENTS.ko.md) | 평소에 일할 때의 입구. 세션마다 읽힌다. 언제나 지킬 것과, 언제 어떤 문서를 읽을지 | 규칙이나 문서를 더하거나 뺄 때 |
+| [SETUP.md](SETUP.ko.md) | 코딩 도구를 이 저장소에 연결하는 순서: 지시, 권한, 설정, 스킬 | 도구에서 해 보니 빠지거나 틀린 단계가 있을 때 |
 | [docs/](docs/README.ko.md) | 일하는 방식의 원본. 어느 모델이나 도구에도 맞다. 설정, hook, 스킬은 여기서 만들어 낸다 | 내가 일하는 방식이 바뀔 때 |
 | [personal/](personal/) | 참고하는 내용이고 규칙은 아니다. 나에게만, 지금만 맞는 것: 모델, 내 컴퓨터, 챙겨 보는 사람과 블로그. 한국어만 둔다 | 기계나 모델이 바뀔 때 |
-| [scripts/](scripts/) | `docs/`가 바라는 것을 갖추는 스크립트. `install-chief.sh`는 Claude Code용 `chief` 명령을 `~/.zshrc`나 `~/.bashrc`에 넣는다. `collect-env.sh`는 테스트할 기계의 하드웨어, 소프트웨어, 설정을 뽑는다. `with-secret.sh`는 고른 비밀 정보만 넣어 명령을 돌리고 값을 가린다. `log.sh`는 chief의 기록에 한 줄을 더한다. `check-json.sh`는 에이전트끼리 남기고 주고받는 JSON 파일을 검사한다 | 도구가 바뀔 때 |
+| [scripts/](scripts/) | `docs/`가 바라는 것을 갖추는 스크립트. `install-chief.sh`는 Claude Code용 `chief` 명령을 `~/.zshrc`나 `~/.bashrc`에 넣는다. `collect-env.sh`는 테스트할 기계의 하드웨어, 소프트웨어, 설정을 뽑는다. `with-secret.sh`는 고른 비밀 정보만 넣어 명령을 돌리고 값을 가린다. `log.sh`는 chief의 기록에 한 줄을 더한다. `check-json.sh`는 에이전트끼리 남기고 주고받는 JSON 파일을 검사한다. `connect.py`는 도구를 이 저장소에 연결하고, 백업하고, 되돌린다. `hooks/`는 [guards](docs/guards.ko.md)가 금지한 것을 막는다 | 도구가 바뀔 때 |
 | [skills/](skills/README.ko.md) | 내 스킬의 원본과 그 테스트. 스킬마다 폴더 하나다. 도구에는 링크한다 | 스킬을 더하거나 고치거나 뺄 때 |
 
 `<이름>.ko.md`는 내가 읽는 한국어판이다. 에이전트는 영어판 `<이름>.md`를 읽는다.
@@ -97,7 +103,8 @@ jero-to-n/
 
 | 문서 | 정하는 것 |
 |---|---|
-| [model-onboarding](docs/model-onboarding.ko.md) | 새 모델이나 도구에 이 문서들을 적용하는 순서. 여기서 시작한다 |
+| [SETUP](SETUP.ko.md) | 도구를 연결하는 순서. 여기서 시작한다 |
+| [model-onboarding](docs/model-onboarding.ko.md) | 새 모델을 시험하고 무엇에 쓸지 정하는 법 |
 | [settings](docs/settings.ko.md) | 모든 도구에 공통으로 두고 싶은 설정 |
 | [skills](docs/skills.ko.md) | 언제 어떤 스킬을 쓰고, 무엇을 스킬로 만드는지 |
 | [pending.jsonl](docs/pending.jsonl) | 아직 정하지 않은 것과 더 낫게 만들 아이디어(영어). 이 문서들을 고치거나 도구를 설정할 때 읽는다. 쓰는 법은 [workflow](docs/workflow.ko.md) 6절 |

@@ -12,7 +12,7 @@ docs/  →  a new model reads it  →  it sets up settings, hooks and skills  �
 (stays)                            (made again for each model or tool)
 ```
 
-To start with a new model or tool, tell it: "Read `README.md` and follow `docs/model-onboarding.md`."
+To start with a new model or tool, tell it: "Read `SETUP.md` and set up this tool."
 
 ## Structure
 
@@ -20,6 +20,7 @@ To start with a new model or tool, tell it: "Read `README.md` and follow `docs/m
 jero-to-n/
 ├── AGENTS.md                     entry point, loaded in every session
 ├── README.md                     this page
+├── SETUP.md                      the order of connecting a tool to all this
 ├── docs/                         how I work, for any model or tool
 │   ├── workflow.md               from here to chief.md: read while working
 │   ├── guards.md
@@ -57,7 +58,11 @@ jero-to-n/
     ├── log.sh
     ├── test-log.sh
     ├── check-json.sh
-    └── test-check-json.sh
+    ├── test-check-json.sh
+    ├── connect.py
+    ├── test-connect.py
+    ├── hooks/                    guards that several tools can share
+    └── test-hooks.py
 ```
 
 The Korean versions (`<name>.ko.md`) are left out here. The log of requests, decisions and results, and the folders of the
@@ -67,9 +72,10 @@ tests and the runs of evaluation tests.
 | Path | Role | When it changes |
 |---|---|---|
 | [AGENTS.md](AGENTS.md) | The entry point for daily work. Loaded in every session: what always holds, and which document to read when | When a rule or a document is added or dropped |
+| [SETUP.md](SETUP.md) | The order of connecting a coding tool to this repository: instructions, permissions, settings, skills | When a tool shows that a step is missing or wrong |
 | [docs/](docs/README.md) | The original of how I work, for any model or tool. Settings, hooks and skills are made from it | When my way of working changes |
 | [personal/](personal/) | For reference, not rules. What is true only for me and only now: models, my computer, people and blogs I follow. Korean only | When a machine or a model changes |
-| [scripts/](scripts/) | Scripts for what `docs/` asks for. `install-chief.sh` adds the `chief` command for Claude Code to `~/.zshrc` or `~/.bashrc`. `collect-env.sh` prints the hardware, software and settings of a machine for a test. `with-secret.sh` runs a command with only the named secrets and hides their values. `log.sh` adds a line to the chief's log. `check-json.sh` checks the JSON files that agents keep and hand to each other | When a tool changes |
+| [scripts/](scripts/) | Scripts for what `docs/` asks for. `install-chief.sh` adds the `chief` command for Claude Code to `~/.zshrc` or `~/.bashrc`. `collect-env.sh` prints the hardware, software and settings of a machine for a test. `with-secret.sh` runs a command with only the named secrets and hides their values. `log.sh` adds a line to the chief's log. `check-json.sh` checks the JSON files that agents keep and hand to each other. `connect.py` links a tool to this repository, with a backup and a way back. `hooks/` blocks what [guards](docs/guards.md) forbids | When a tool changes |
 | [skills/](skills/README.md) | The originals of my skills, one folder each, with their tests. The tools get links to them | When a skill is added, changed or dropped |
 
 `<name>.ko.md` is the Korean version of `<name>.md`, for me to read. Agents read the English one.
@@ -98,7 +104,8 @@ tests and the runs of evaluation tests.
 
 | Document | What it decides |
 |---|---|
-| [model-onboarding](docs/model-onboarding.md) | The order of applying these documents to a new model or tool. Start here |
+| [SETUP](SETUP.md) | The order of connecting a tool. Start here |
+| [model-onboarding](docs/model-onboarding.md) | How to try a new model and settle what it is used for |
 | [settings](docs/settings.md) | The settings every tool should share |
 | [skills](docs/skills.md) | Which skill to use when, and what becomes a skill |
 | [pending.jsonl](docs/pending.jsonl) | What is not decided yet, and ideas for making this better. Read it when changing these documents or setting up a tool. How to keep it: [workflow](docs/workflow.md) section 6 |

@@ -4,6 +4,7 @@ description: 에이전트가 절대 하지 않는 것과, 그 작업에 대해 �
 status: agreed
 covers:
   - scripts/check-json.sh
+  - scripts/hooks/
 ---
 
 # 금지와 허락
